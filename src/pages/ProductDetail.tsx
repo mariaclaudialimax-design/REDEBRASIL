@@ -88,6 +88,9 @@ export function ProductDetail() {
       event_type: 'click'
     });
 
+    // Technical delay for Pixel transmission
+    await new Promise(resolve => setTimeout(resolve, 300));
+
     // Redirect to affiliate URL
     window.location.href = product.affiliate_url;
   };
