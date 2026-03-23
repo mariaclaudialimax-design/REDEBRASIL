@@ -21,16 +21,19 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
+      setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      setLoading(false);
     });
 
     return () => subscription.unsubscribe();
@@ -130,7 +133,9 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
           </div>
           
           <div className="hidden md:flex items-center gap-2">
-            {user ? (
+            {loading ? (
+               <div className="w-24 h-10 bg-gray-100 rounded-xl animate-pulse" />
+            ) : user ? (
                <button 
                  onClick={handleLogout}
                  className="p-2.5 bg-gray-50 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all border border-gray-100"
@@ -202,7 +207,9 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
                     <X size={20} />
                   </button>
                </div>
-               {user ? (
+               {loading ? (
+                 <div className="w-full h-12 bg-white/10 rounded-xl animate-pulse" />
+               ) : user ? (
                  <button 
                    onClick={handleLogout}
                    className="w-full bg-white/10 hover:bg-red-500/20 text-white py-3 rounded-xl font-black text-[10px] uppercase tracking-widest relative z-10 transition-all border border-white/10 mt-2"

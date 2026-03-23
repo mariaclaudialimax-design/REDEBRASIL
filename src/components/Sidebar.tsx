@@ -13,16 +13,26 @@ import { AuthModal } from './AuthModal';
 
 export function Sidebar() {
   const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
-    });
+    // Check session immediately
+    const checkUser = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        setUser(user);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkUser();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      setLoading(false);
     });
 
     return () => subscription.unsubscribe();
@@ -33,11 +43,13 @@ export function Sidebar() {
     setIsUserMenuOpen(false);
   };
 
-  const handleGoogleLogin = async () => {
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin }
-    });
+  const handleGoogleLogin = () => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) return;
+    const redirectUri = `${window.location.origin}/api/auth/callback`;
+    const scope = 'openid profile email';
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}`;
+    window.location.href = authUrl;
   };
 
   const MenuLink = ({ icon, label, badge, to, onClick }: { icon: React.ReactNode, label: string, badge?: string, to?: string, onClick?: () => void }) => {
@@ -64,8 +76,14 @@ export function Sidebar() {
 
   return (
     <aside className="hidden lg:flex flex-col gap-6 w-80 shrink-0">
-      {/* Login Card */}
-      {!user ? (
+      {/* Auth Section with Loading Guard */}
+      {loading ? (
+        <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 h-[300px] animate-pulse flex flex-col gap-4">
+           <div className="w-full h-8 bg-gray-100 rounded-lg" />
+           <div className="w-full h-16 bg-gray-100 rounded-2xl" />
+           <div className="w-full h-16 bg-gray-100 rounded-2xl" />
+        </div>
+      ) : !user ? (
         <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center">
           <h3 className="font-bold text-gray-900 mb-8 leading-tight">
             Libere o seu acesso gratuito e <br /> ilimitado às melhores promoções
