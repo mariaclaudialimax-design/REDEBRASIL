@@ -4,7 +4,8 @@ import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import { 
   ShoppingBag, Search, Menu, X, ChevronRight, 
-  User, Home, Ticket, MessageCircle, Send, ShieldCheck, LogOut 
+  User, Home, Ticket, MessageCircle, Send, ShieldCheck, LogOut,
+  Bookmark, ThumbsUp
 } from 'lucide-react';
 
 
@@ -200,7 +201,9 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
                      </div>
                      <div>
                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Bem-vindo(a)</p>
-                        <h4 className="text-lg font-black tracking-tight">{user ? user.email.split('@')[0] : 'Visitante'}</h4>
+                        <h4 className="text-lg font-black tracking-tight">
+                          {user ? (user.user_metadata?.full_name?.split(' ')[0] || user.email.split('@')[0]) : 'Visitante'}
+                        </h4>
                      </div>
                   </div>
                   <button onClick={() => setIsMenuOpen(false)} className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-all">
@@ -304,8 +307,29 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
               </div>
             </div>
 
-            {/* Admin Quick Action */}
-            {user?.role === 'admin' && (
+               {/* User Specific Section */}
+               {user && (
+                 <div className="space-y-4 mb-6">
+                    <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] px-2">Sua Experiência</h5>
+                    <div className="grid grid-cols-1 gap-2">
+                       <Link to="/perfil" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-4 p-4 bg-gray-100/50 rounded-2xl text-[10px] font-black uppercase tracking-widest text-gray-600 hover:bg-white hover:shadow-sm transition-all border border-transparent hover:border-gray-100 group">
+                          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm group-hover:text-primary transition-colors">
+                            <User size={16} />
+                          </div>
+                          Meu Perfil
+                       </Link>
+                       <button onClick={() => setIsMenuOpen(false)} className="flex items-center gap-4 p-4 bg-gray-100/50 rounded-2xl text-[10px] font-black uppercase tracking-widest text-gray-600 hover:bg-white hover:shadow-sm transition-all border border-transparent hover:border-gray-100 group">
+                          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm group-hover:text-primary transition-colors">
+                            <Bookmark size={16} />
+                          </div>
+                          Meus Salvos
+                       </button>
+                    </div>
+                 </div>
+               )}
+
+               {/* Admin Quick Action */}
+               {user?.role === 'admin' && (
               <div className="p-6 pt-0 shrink-0">
                  <Link 
                    to="/admin" 

@@ -131,7 +131,9 @@ export function Sidebar() {
               />
               <div className="text-left">
                 <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Olá,</p>
-                <p className="font-bold text-gray-900 truncate w-32">@{user.email.split('@')[0]}</p>
+                <p className="font-bold text-gray-900 truncate w-32">
+                  {user.user_metadata?.full_name?.split(' ')[0] || user.email.split('@')[0]}
+                </p>
               </div>
             </div>
             <ChevronDown size={20} className={`text-gray-400 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
@@ -146,7 +148,9 @@ export function Sidebar() {
                 className="absolute top-full left-0 right-0 mt-4 bg-white rounded-[2rem] shadow-2xl border border-gray-100 overflow-hidden z-50 py-4"
               >
                 <div className="px-6 py-2">
-                  <p className="text-orange-500 font-bold text-sm">@{user.email.split('@')[0]}</p>
+                  <p className="text-orange-500 font-bold text-sm">
+                    {user.user_metadata?.full_name || user.email.split('@')[0]}
+                  </p>
                 </div>
 
                 <div className="mt-4 space-y-1">
