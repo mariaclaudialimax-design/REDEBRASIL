@@ -49,6 +49,17 @@ export async function onRequestGet(context) {
 
     if (sbError) throw sbError;
 
+    // 2.1 Garantir que o perfil existe no banco de dados
+    if (user) {
+      await supabase.from('profiles').upsert({
+        id: user.id,
+        email: user.email,
+        full_name: user.user_metadata?.full_name || user.email?.split('@')[0],
+        avatar_url: user.user_metadata?.avatar_url,
+        updated_at: new Date().toISOString(),
+      });
+    }
+
     // 3. Redirecionamento Inteligente com Persistência
     // Devolvemos os tokens no hash (#) da URL para o Supabase Client pescar no navegador
     const isAdmin = user?.app_metadata?.role === 'admin' || user?.user_metadata?.role === 'admin';

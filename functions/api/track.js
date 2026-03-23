@@ -8,7 +8,12 @@ export async function onRequestPost(context) {
       gclid,
       fbp,
       fbc,
-      user_agent
+      user_agent,
+      email,
+      external_id,
+      value,
+      currency,
+      user_data // Novos dados de matching avançado
     } = body;
 
     const ip = context.request.headers.get("CF-Connecting-IP") || "0.0.0.0";
@@ -57,7 +62,11 @@ export async function onRequestPost(context) {
         fbp,
         fbc,
         user_agent,
-        ip
+        ip,
+        user_id: external_id,
+        email: email,
+        value: value || 0,
+        currency: currency || 'BRL'
       })
     });
 
@@ -72,11 +81,16 @@ export async function onRequestPost(context) {
             client_ip_address: ip,
             client_user_agent: user_agent,
             fbp,
-            fbc
+            fbc,
+            em: user_data?.em,
+            fn: user_data?.fn,
+            external_id: external_id
           },
           custom_data: {
             content_ids: [product_id],
-            content_type: "product"
+            content_type: "product",
+            value: value || 0,
+            currency: currency || 'BRL'
           }
         }]
       };

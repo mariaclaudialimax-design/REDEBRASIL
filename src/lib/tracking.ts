@@ -46,6 +46,8 @@ export async function trackEvent(data: {
   event_type: 'view' | 'click';
 }) {
   const settings = await getSettings();
+  const { data: { user } } = await supabase.auth.getUser();
+  
   const gads_id = settings?.gads_id || import.meta.env.VITE_GADS_ID;
   const gads_label = settings?.gads_label || import.meta.env.VITE_GADS_LABEL;
 
@@ -64,6 +66,15 @@ export async function trackEvent(data: {
 
   // Browser Tracking (Pixel/GA4)
   if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
+    // Advanced Matching: Enviar dados do usuário logado se houver
+    if (user?.email) {
+      window.fbq('set', 'user_data', { 
+        em: user.email.toLowerCase().trim(),
+        fn: user.user_metadata?.full_name?.split(' ')[0],
+        external_id: user.id
+      });
+    }
+
     if (data.event_type === 'view') {
       window.fbq('track', 'PageView', {
         content_ids: [product?.id],
@@ -125,7 +136,15 @@ export async function trackEvent(data: {
         fbc,
         user_agent,
         value: product?.price,
-        currency: 'BRL'
+        currency: 'BRL',
+        email: user?.email,
+        external_id: user?.id,
+        user_data: {
+          client_ip_address: null, // O servidor Cloudflare Function pode preencher isso
+          client_user_agent: user_agent,
+          em: user?.email ? user.email.toLowerCase().trim() : null,
+          fn: user?.user_metadata?.full_name?.split(' ')[0] || null
+        }
       })
     });
   } catch (err) {
