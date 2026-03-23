@@ -35,3 +35,24 @@ export interface Settings {
   gads_id: string;
   gads_label: string;
 }
+
+export interface Coupon {
+  id: string;
+  title: string;
+  code: string;
+  description?: string;
+  discount_value?: string;
+  platform: string;
+  affiliate_url: string;
+  expiry_date?: string;
+  created_at: string;
+}
+
+export interface Profile {
+  id: string;
+  full_name?: string;
+  avatar_url?: string;
+  role: 'admin' | 'editor' | 'user';
+  updated_at: string;
+}
+

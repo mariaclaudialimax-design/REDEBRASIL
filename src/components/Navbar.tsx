@@ -2,7 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
-import { ShoppingBag, Search, Menu, X, ChevronRight } from 'lucide-react';
+import { 
+  ShoppingBag, Search, Menu, X, ChevronRight, 
+  User, Home, Ticket, MessageCircle, Send, ShieldCheck 
+} from 'lucide-react';
+
 import { motion, AnimatePresence } from 'motion/react';
 
 interface NavbarProps {
@@ -15,8 +19,22 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
   const [products, setProducts] = useState<Product[]>([]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [user, setUser] = useState<any>(null);
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setUser(user);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
 
   useEffect(() => {
     async function fetchProducts() {
@@ -114,61 +132,131 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setIsMenuOpen(false)}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60]"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[60]"
           />
           <motion.div
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed right-0 top-0 bottom-0 w-[80%] max-w-sm bg-white z-[70] shadow-2xl p-8 overflow-y-auto"
+            className="fixed right-0 top-0 bottom-0 w-[85%] max-w-sm bg-white z-[70] shadow-2xl overflow-y-auto flex flex-col"
           >
-            <div className="flex justify-between items-center mb-12">
-              <span className="text-xl font-black text-gray-900 tracking-tighter">MENU</span>
-              <button onClick={() => setIsMenuOpen(false)} className="p-2 text-gray-400 hover:text-gray-900">
-                <X size={24} />
-              </button>
+            {/* User Profile Header */}
+            <div className="bg-slate-900 p-8 text-white relative overflow-hidden shrink-0">
+               <div className="absolute right-0 top-0 w-32 h-32 bg-primary/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl" />
+               <div className="flex justify-between items-start mb-6 relative z-10">
+                  <div className="flex items-center gap-3">
+                     <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center border border-white/10">
+                        <User size={24} className="text-primary" />
+                     </div>
+                     <div>
+                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Bem-vindo(a)</p>
+                        <h4 className="text-lg font-black tracking-tight">{user ? user.email.split('@')[0] : 'Visitante'}</h4>
+                     </div>
+                  </div>
+                  <button onClick={() => setIsMenuOpen(false)} className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-all">
+                    <X size={20} />
+                  </button>
+               </div>
+               {!user && (
+                 <button className="w-full bg-primary text-gray-900 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest relative z-10">
+                   Entrar ou Cadastrar
+                 </button>
+               )}
             </div>
 
-            <div className="mb-8 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-              <input
-                type="text"
-                placeholder="Buscar ofertas..."
-                value={searchQuery}
-                onChange={handleSearch}
-                className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:ring-2 focus:ring-primary outline-none"
-              />
+            <div className="p-6 space-y-8 flex-grow">
+              {/* Search Section */}
+              <div className="relative group">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary transition-colors" size={18} />
+                <input
+                  type="text"
+                  placeholder="Buscar ofertas imperdíveis..."
+                  value={searchQuery}
+                  onChange={handleSearch}
+                  className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-transparent focus:border-primary/20 focus:bg-white rounded-2xl text-sm font-medium outline-none transition-all"
+                />
+              </div>
+
+              {/* Navigation Section */}
+              <div className="space-y-3">
+                 <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] px-2 mb-4">Navegação Principal</h5>
+                 <button
+                   onClick={() => handlePlatformClick(null)}
+                   className={`w-full flex items-center gap-4 p-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${!selectedPlatform && location.pathname === '/' ? 'bg-primary text-gray-900 shadow-lg shadow-yellow-100' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+                 >
+                   <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm">
+                      <Home size={16} />
+                   </div>
+                   Início
+                 </button>
+                 <Link
+                   to="/cupons"
+                   onClick={() => setIsMenuOpen(false)}
+                   className={`w-full flex items-center gap-4 p-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${location.pathname === '/cupons' ? 'bg-primary text-gray-900 shadow-lg shadow-yellow-100' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+                 >
+                    <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm">
+                      <Ticket size={16} />
+                   </div>
+                   Cupons <span className="ml-auto bg-emerald-500 text-white text-[8px] px-1.5 py-0.5 rounded-full">NOVO</span>
+                 </Link>
+              </div>
+
+              {/* Lojas Section */}
+              <div className="space-y-3">
+                 <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] px-2 mb-4">Lojas Parceiras</h5>
+                 <div className="grid grid-cols-1 gap-2">
+                    {availablePlatforms.map(platform => (
+                      <button
+                        key={platform}
+                        onClick={() => handlePlatformClick(platform)}
+                        className={`group flex items-center justify-between p-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all ${selectedPlatform === platform ? 'bg-slate-900 text-white shadow-xl' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+                      >
+                        <div className="flex items-center gap-3">
+                           <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center text-[8px]">
+                              {platform.charAt(0)}
+                           </div>
+                           {platform}
+                        </div>
+                        <ChevronRight size={14} className="opacity-40 group-hover:translate-x-1 transition-transform" />
+                      </button>
+                    ))}
+                 </div>
+              </div>
+
+              {/* Community Section */}
+              <div className="space-y-3">
+                 <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] px-2 mb-4">Comunidades VIP</h5>
+                 <div className="grid grid-cols-2 gap-3">
+                    <a href="#" className="flex flex-col items-center justify-center p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-emerald-600 gap-2 hover:bg-emerald-500 hover:text-white transition-all group">
+                       <MessageCircle size={24} className="group-hover:scale-110 transition-transform" />
+                       <span className="text-[9px] font-black uppercase tracking-tighter">WhatsApp</span>
+                    </a>
+                    <a href="#" className="flex flex-col items-center justify-center p-4 bg-sky-50 rounded-2xl border border-sky-100 text-sky-600 gap-2 hover:bg-sky-500 hover:text-white transition-all group">
+                       <Send size={24} className="group-hover:scale-110 transition-transform" />
+                       <span className="text-[9px] font-black uppercase tracking-tighter">Telegram</span>
+                    </a>
+                 </div>
+              </div>
             </div>
 
-            <nav className="space-y-4">
-              <button
-                onClick={() => handlePlatformClick(null)}
-                className={`w-full flex items-center justify-between p-4 rounded-xl font-bold transition-all ${!selectedPlatform && location.pathname === '/' ? 'bg-primary text-gray-900' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}
-              >
-                Início <ChevronRight size={18} />
-              </button>
-              <Link
-                to="/cupons"
-                onClick={() => setIsMenuOpen(false)}
-                className={`w-full flex items-center justify-between p-4 rounded-xl font-bold transition-all ${location.pathname === '/cupons' ? 'bg-primary text-gray-900' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}
-              >
-                Cupons <ChevronRight size={18} />
-              </Link>
-              {availablePlatforms.map(platform => (
-                <button
-                  key={platform}
-                  onClick={() => handlePlatformClick(platform)}
-                  className={`w-full flex items-center justify-between p-4 rounded-xl font-bold transition-all ${selectedPlatform === platform ? 'bg-primary text-gray-900' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'}`}
-                >
-                  {platform} <ChevronRight size={18} />
-                </button>
-              ))}
-            </nav>
+            {/* Admin Quick Action */}
+            {user?.role === 'admin' && (
+              <div className="p-6 pt-0 shrink-0">
+                 <Link 
+                   to="/admin" 
+                   onClick={() => setIsMenuOpen(false)}
+                   className="w-full flex items-center justify-center gap-2 p-4 bg-slate-100 text-slate-900 rounded-2xl font-black text-[10px] uppercase tracking-widest border border-slate-200"
+                 >
+                    <ShieldCheck size={16} /> Painel Administrativo
+                 </Link>
+              </div>
+            )}
           </motion.div>
         </>
       )}
     </AnimatePresence>
+
   </>
 );
 }

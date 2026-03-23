@@ -4,7 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import { trackEvent } from '@/src/lib/tracking';
-import { CheckCircle, ExternalLink, ChevronDown, ChevronUp, ChevronRight, ShoppingBag, TrendingUp } from 'lucide-react';
+import { CheckCircle, ExternalLink, ChevronDown, ChevronUp, ChevronRight, ShoppingBag, TrendingUp, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Comments } from '@/src/components/Comments';
 import { ProductListCard } from '@/src/components/ProductListCard';
@@ -60,7 +60,7 @@ export function ProductDetail() {
       
       // Track Page View
       trackEvent({
-        product_id: data.id,
+        product: data,
         event_type: 'view'
       });
     }
@@ -84,12 +84,22 @@ export function ProductDetail() {
 
     // Track Click
     await trackEvent({
-      product_id: product.id,
+      product: product,
       event_type: 'click'
     });
 
     // Redirect to affiliate URL
     window.location.href = product.affiliate_url;
+  };
+
+  const getPlatformStyles = (platform: string) => {
+    const p = platform.toLowerCase();
+    if (p.includes('shopee')) return { bg: 'bg-[#ee4d2d]', text: 'text-white', hover: 'hover:bg-[#e04020]', shadow: 'shadow-orange-100' };
+    if (p.includes('amazon')) return { bg: 'bg-[#232f3e]', text: 'text-white', hover: 'hover:bg-[#1a242f]', shadow: 'shadow-slate-200' };
+    if (p.includes('mercado livre')) return { bg: 'bg-[#fff159]', text: 'text-[#2d3277]', hover: 'hover:bg-[#f5e640]', shadow: 'shadow-yellow-100' };
+    if (p.includes('aliexpress')) return { bg: 'bg-[#ff4747]', text: 'text-white', hover: 'hover:bg-[#e63e3e]', shadow: 'shadow-red-100' };
+    if (p.includes('magalu')) return { bg: 'bg-[#0086ff]', text: 'text-white', hover: 'hover:bg-[#0076e0]', shadow: 'shadow-blue-100' };
+    return { bg: 'bg-primary', text: 'text-gray-900', hover: 'hover:bg-primary-dark', shadow: 'shadow-yellow-100' };
   };
 
   const getPlatformText = (platform: string) => {
@@ -101,6 +111,8 @@ export function ProductDetail() {
     if (noPlatforms.some(name => p.includes(name))) return `Ver no ${platform}`;
     return `Ver no(a) ${platform}`;
   };
+
+  const platformStyles = product ? getPlatformStyles(product.platform) : null;
 
   if (loading) {
     return (
@@ -123,13 +135,16 @@ export function ProductDetail() {
   return (
     <div className="max-w-7xl mx-auto px-6 py-4 md:py-8">
       <Helmet>
-        <title>{product.name} | RedeBrasilOfertas</title>
-        <meta name="description" content={product.description} />
-        <meta property="og:title" content={product.name} />
-        <meta property="og:description" content={product.description} />
+        <title>{`🔥 ${product.name} por R$ ${product.price.toLocaleString('pt-BR')} na ${product.platform} | RedeBrasil`}</title>
+        <meta name="description" content={`Oferta Imperdível! ${product.name} por apenas R$ ${product.price.toLocaleString('pt-BR')}. Confira essa e outras promoções na RedeBrasil.`} />
+        <meta property="og:title" content={`${product.name} - R$ ${product.price.toLocaleString('pt-BR')}`} />
+        <meta property="og:description" content={`Confira agora essa oferta garimpada da ${product.platform} na RedeBrasil.`} />
         <meta property="og:image" content={product.image_url} />
+        <meta property="og:url" content={window.location.href} />
         <meta property="og:type" content="product" />
+        <meta name="twitter:card" content="summary_large_image" />
       </Helmet>
+
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-start">
         <motion.div 
@@ -140,8 +155,12 @@ export function ProductDetail() {
           <img
             src={product.image_url}
             alt={product.name}
-            className="w-full h-auto rounded-2xl object-cover"
+            className="w-full h-auto rounded-2xl object-cover shadow-2xl shadow-gray-100"
             referrerPolicy="no-referrer"
+            // @ts-ignore
+            fetchpriority="high"
+            decoding="async"
+            loading="eager"
           />
         </motion.div>
 
@@ -150,38 +169,41 @@ export function ProductDetail() {
           animate={{ opacity: 1, x: 0 }}
           className="space-y-6"
         >
-          <div>
-            <span className="inline-block bg-indigo-50 text-indigo-600 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mb-2">
-              {product.platform}
-            </span>
-            <div className="flex flex-col gap-1">
-              <span className="inline-block bg-amber-100 text-amber-700 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-tighter w-fit animate-pulse">
-                🔥 Oferta por tempo limitado
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <span className={`px-3 py-1 ${platformStyles?.bg} ${platformStyles?.text} text-[10px] font-black uppercase tracking-[0.2em] rounded-lg shadow-sm`}>
+                {product.platform}
               </span>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight">
-                {product.name}
-              </h1>
+              <span className="flex items-center gap-1.5 text-amber-600 text-[10px] font-black uppercase tracking-widest">
+                <Clock size={14} className="animate-pulse" /> Oferta Limitada
+              </span>
             </div>
+            
+            <h1 className="text-3xl md:text-5xl font-black text-slate-900 leading-[1.1] tracking-tight">
+              {product.name}
+            </h1>
           </div>
 
-          <div className="flex items-baseline gap-3 bg-gray-50 p-3 rounded-2xl border border-gray-100">
+          <div className="flex items-center gap-6 py-6 border-y border-gray-100">
             <div className="flex flex-col">
-              <span className="text-xs text-gray-500 font-bold uppercase tracking-tighter">Preço Especial</span>
-              <span className="text-4xl font-black text-primary-dark leading-none">
-                R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              <span className="text-[40px] md:text-[56px] font-black text-slate-900 leading-none tracking-tighter">
+                <span className="text-lg md:text-2xl align-top mr-1">R$</span>
+                {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
               </span>
             </div>
+            
             {product.old_price > product.price && (
-              <div className="flex flex-col">
-                <span className="text-xs text-gray-400 line-through font-medium">
+              <div className="flex flex-col gap-1">
+                <span className="text-sm md:text-lg text-slate-300 line-through font-bold">
                   R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
-                <span className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.5 rounded font-bold">
-                  -{Math.round((1 - product.price / product.old_price) * 100)}%
+                <span className="bg-emerald-500 text-white text-[10px] md:text-xs font-black px-2 py-1 rounded-lg w-fit shadow-lg shadow-emerald-100">
+                  SAVE {Math.round((1 - product.price / product.old_price) * 100)}%
                 </span>
               </div>
             )}
           </div>
+
 
           {product.bullet_points && product.bullet_points.length > 0 && (
             <div className="space-y-4">
@@ -200,7 +222,7 @@ export function ProductDetail() {
           <div className="pt-2" ref={mainCtaRef}>
             <button
               onClick={handleBuyClick}
-              className="relative overflow-hidden w-full bg-primary text-gray-900 py-5 px-8 rounded-2xl font-black text-xl flex items-center justify-center gap-3 hover:bg-primary-dark transition-all shadow-xl shadow-yellow-100 transform hover:scale-[1.02] active:scale-[0.98] group/btn"
+              className={`relative overflow-hidden w-full ${platformStyles?.bg} ${platformStyles?.text} py-5 px-8 rounded-2xl font-black text-xl flex items-center justify-center gap-3 ${platformStyles?.hover} transition-all shadow-xl ${platformStyles?.shadow} transform hover:scale-[1.02] active:scale-[0.98] group/btn`}
             >
               <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full animate-shimmer" />
               <span className="relative z-10 flex items-center gap-3">
@@ -278,7 +300,7 @@ export function ProductDetail() {
           >
             <button
               onClick={handleBuyClick}
-              className="w-full bg-primary text-gray-900 py-4 px-6 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-yellow-100"
+              className={`w-full ${platformStyles?.bg} ${platformStyles?.text} py-4 px-6 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg ${platformStyles?.shadow}`}
             >
               {getPlatformText(product.platform)} <ExternalLink size={20} />
             </button>

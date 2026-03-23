@@ -21,16 +21,8 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   const [activeFilter, setActiveFilter] = useState('Destaques');
   const location = useLocation();
 
-  const platforms = [
-    { name: 'Amazon', icon: 'https://www.google.com/s2/favicons?domain=amazon.com.br&sz=32' },
-    { name: 'Mercado Livre', icon: 'https://www.google.com/s2/favicons?domain=mercadolivre.com.br&sz=32' },
-    { name: 'Shopee', icon: 'https://www.google.com/s2/favicons?domain=shopee.com.br&sz=32' },
-    { name: 'AliExpress', icon: 'https://www.google.com/s2/favicons?domain=aliexpress.com&sz=32' },
-    { name: 'Magalu', icon: 'https://www.google.com/s2/favicons?domain=magazineluiza.com.br&sz=32' },
-    { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
-  ];
-
   const filters = [
+
     { name: 'Destaques', icon: <Star size={14} /> },
     { name: 'Recentes', icon: <Clock size={14} /> },
     { name: 'Quentes', icon: <Flame size={14} /> },
@@ -59,6 +51,23 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     fetchData();
   }, []);
 
+  const availablePlatforms = useMemo(() => {
+    const defaultPlatforms = [
+      { name: 'Amazon', icon: 'https://www.google.com/s2/favicons?domain=amazon.com.br&sz=32' },
+      { name: 'Mercado Livre', icon: 'https://www.google.com/s2/favicons?domain=mercadolivre.com.br&sz=32' },
+      { name: 'Shopee', icon: 'https://www.google.com/s2/favicons?domain=shopee.com.br&sz=32' },
+      { name: 'AliExpress', icon: 'https://www.google.com/s2/favicons?domain=aliexpress.com&sz=32' },
+      { name: 'Magalu', icon: 'https://www.google.com/s2/favicons?domain=magazineluiza.com.br&sz=32' },
+      { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
+    ];
+
+    // Get unique platforms that have at least one product
+    const platformNamesInProducts = Array.from(new Set(products.map(p => p.platform)));
+    
+    // Filter the default list to show only those present in products
+    return defaultPlatforms.filter(p => platformNamesInProducts.includes(p.name));
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
       const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -71,9 +80,14 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   return (
     <div className="min-h-screen bg-gray-50">
       <Helmet>
-        <title>RedeBrasilOfertas | Melhores Ofertas e Produtos</title>
-        <meta name="description" content="Encontre as melhores ofertas da Shopee, Amazon e Mercado Livre em um só lugar." />
+        <title>RedeBrasil Ofertas | Melhores Cupons e Ofertas Shopee e Marketplace</title>
+        <meta name="description" content="Economize agora na RedeBrasil! Encontre os melhores cupons de desconto e ofertas garimpadas da Shopee, Amazon e Mercado Livre em um só lugar." />
+        <meta property="og:title" content="RedeBrasil Ofertas | Melhores Cupons e Promoções" />
+        <meta property="og:description" content="Os menores preços da internet garimpados diariamente para você." />
+        <meta property="og:type" content="website" />
+        <meta property="og:image" content="/og-image.jpg" />
       </Helmet>
+
 
       <main className="max-w-7xl mx-auto px-6 py-8">
         {/* Platform Category Bar */}
@@ -86,7 +100,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           >
             Todas as Lojas
           </button>
-          {platforms.map((platform) => (
+          {availablePlatforms.map((platform) => (
             <button
               key={platform.name}
               onClick={() => onPlatformSelect?.(platform.name)}
@@ -99,6 +113,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
             </button>
           ))}
         </div>
+
 
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Main Content Column */}

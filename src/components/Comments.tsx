@@ -91,32 +91,33 @@ export function Comments({ productId }: CommentsProps) {
         <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary-dark">
           <MessageSquare size={20} />
         </div>
-        <h3 className="text-xl font-bold text-gray-900">Comentários ({comments.length})</h3>
+        <h3 className="text-xl font-bold text-gray-900">Comentários {comments.length > 0 && `(${comments.length})`}</h3>
       </div>
-
-      {/* Comment Form */}
+      {/* Comment Form */}
       {user ? (
-        <form onSubmit={handleSubmit} className="mb-10">
-          <div className="relative">
-            <textarea
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder="O que você achou dessa oferta?"
-              className="w-full bg-gray-50 border-2 border-transparent focus:border-primary/30 focus:bg-white rounded-2xl p-4 min-h-[100px] outline-none transition-all text-sm"
-            />
+        <form onSubmit={handleSubmit} className="mb-10 space-y-3">
+          <textarea
+            value={newComment}
+            onChange={(e) => setNewComment(e.target.value)}
+            placeholder="Sua opinião é importante: O que você achou dessa oferta? Vale a pena?"
+            className="w-full bg-slate-50 border-2 border-transparent focus:border-primary/30 focus:bg-white rounded-2xl p-5 min-h-[120px] outline-none transition-all text-sm font-medium shadow-inner"
+          />
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={submitting || !newComment.trim()}
-              className="absolute bottom-4 right-4 bg-primary hover:bg-primary-dark disabled:opacity-50 text-gray-900 p-2 rounded-xl transition-all shadow-lg shadow-yellow-100"
+              className="bg-primary hover:bg-primary-dark disabled:opacity-50 text-gray-900 py-3 px-8 rounded-xl transition-all shadow-xl shadow-yellow-100 font-black text-xs uppercase tracking-widest flex items-center gap-2 group"
             >
-              <Send size={18} />
+              Enviar <Send size={16} className="group-hover:translate-x-1 transition-transform" />
             </button>
           </div>
         </form>
       ) : (
-        <div className="mb-10 p-6 bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-center">
-          <AlertCircle className="mx-auto text-gray-400 mb-2" size={24} />
-          <p className="text-sm text-gray-500 font-medium">Faça login para participar da conversa.</p>
+        <div className="mb-10 p-6 bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-center group hover:bg-white transition-all">
+          <AlertCircle className="mx-auto text-gray-300 mb-2 group-hover:text-primary transition-colors" size={24} />
+          <p className="text-sm text-gray-400 font-bold uppercase tracking-widest">
+            Faça login para participar da conversa
+          </p>
         </div>
       )}
 
@@ -134,7 +135,7 @@ export function Comments({ productId }: CommentsProps) {
               </div>
             ))}
           </div>
-        ) : comments.length > 0 ? (
+        ) : comments.length > 0 && (
           comments.map((comment) => (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -144,32 +145,28 @@ export function Comments({ productId }: CommentsProps) {
             >
               <div className="shrink-0">
                 {comment.profiles?.avatar_url ? (
-                  <img src={comment.profiles.avatar_url} className="w-10 h-10 rounded-full border border-gray-100" alt="Avatar" />
+                  <img src={comment.profiles.avatar_url} className="w-10 h-10 rounded-full border border-gray-100 object-cover" alt="Avatar" />
                 ) : (
-                  <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-400">
+                  <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 border border-slate-200">
                     <User size={20} />
                   </div>
                 )}
               </div>
               <div className="flex-grow">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-bold text-sm text-gray-900">
-                    {comment.profiles?.full_name || 'Usuário'}
+                  <span className="font-bold text-sm text-gray-900 tracking-tight text-primary">
+                    {comment.profiles?.full_name || 'Usuário RedeBrasil'}
                   </span>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">
-                    {new Date(comment.created_at).toLocaleDateString('pt-BR')}
+                  <span className="text-[10px] text-gray-300 font-bold uppercase tracking-tighter">
+                    • {new Date(comment.created_at).toLocaleDateString('pt-BR')}
                   </span>
                 </div>
-                <p className="text-sm text-gray-600 leading-relaxed bg-gray-50 p-4 rounded-2xl rounded-tl-none">
+                <div className="text-sm text-gray-600 leading-relaxed bg-gray-50 p-4 rounded-2xl rounded-tl-none border border-gray-100/50">
                   {comment.content}
-                </p>
+                </div>
               </div>
             </motion.div>
           ))
-        ) : (
-          <div className="text-center py-10">
-            <p className="text-sm text-gray-400 italic">Nenhum comentário ainda. Seja o primeiro!</p>
-          </div>
         )}
       </div>
     </div>

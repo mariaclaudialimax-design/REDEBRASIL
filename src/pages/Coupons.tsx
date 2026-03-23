@@ -40,9 +40,13 @@ export function Coupons() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Helmet>
-        <title>Cupons de Desconto | RedeBrasilOfertas</title>
-        <meta name="description" content="Economize ainda mais com os melhores cupons de desconto das maiores lojas do Brasil." />
+        <title>Cupons de Desconto Shopee, Amazon e Mais | Válidos 2024 - RedeBrasil</title>
+        <meta name="description" content="Economize agora com os melhores cupons de desconto válidos para Shopee, Amazon, Mercado Livre e mais. Códigos promocionais testados diariamente." />
+        <meta property="og:title" content="Cupons de Desconto Válidos 2024 | RedeBrasil" />
+        <meta property="og:description" content="Garimpamos os melhores códigos de desconto das grandes lojas para você economizar." />
+        <meta property="og:type" content="website" />
       </Helmet>
+
 
       <main className="max-w-7xl mx-auto px-6 py-8">
         <div className="flex flex-col lg:flex-row gap-8">

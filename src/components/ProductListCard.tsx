@@ -58,6 +58,18 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
     setLoading(false);
   }
 
+  const getPlatformStyles = (platform: string) => {
+    const p = platform.toLowerCase();
+    if (p.includes('shopee')) return { bg: 'bg-[#ee4d2d]', text: 'text-white', hover: 'hover:bg-[#e04020]', shadow: 'shadow-orange-100', badge: 'bg-[#ee4d2d]/10 text-[#ee4d2d]' };
+    if (p.includes('amazon')) return { bg: 'bg-[#232f3e]', text: 'text-white', hover: 'hover:bg-[#1a242f]', shadow: 'shadow-slate-200', badge: 'bg-[#232f3e]/10 text-[#232f3e]' };
+    if (p.includes('mercado livre')) return { bg: 'bg-[#fff159]', text: 'text-[#2d3277]', hover: 'hover:bg-[#f5e640]', shadow: 'shadow-yellow-100', badge: 'bg-[#fff159]/30 text-[#2d3277]' };
+    if (p.includes('aliexpress')) return { bg: 'bg-[#ff4747]', text: 'text-white', hover: 'hover:bg-[#e63e3e]', shadow: 'shadow-red-100', badge: 'bg-[#ff4747]/10 text-[#ff4747]' };
+    if (p.includes('magalu')) return { bg: 'bg-[#0086ff]', text: 'text-white', hover: 'hover:bg-[#0076e0]', shadow: 'shadow-blue-100', badge: 'bg-[#0086ff]/10 text-[#0086ff]' };
+    return { bg: 'bg-primary', text: 'text-gray-900', hover: 'hover:bg-primary-dark', shadow: 'shadow-yellow-100', badge: 'bg-primary/10 text-primary-dark' };
+  };
+
+  const styles = getPlatformStyles(product.platform);
+
   const discount = product.old_price > product.price 
     ? Math.round((1 - product.price / product.old_price) * 100) 
     : 0;
@@ -77,6 +89,8 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
           alt={product.name}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
           referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
         />
         {discount > 0 && (
           <div className="absolute top-2 left-2 bg-emerald-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-sm">
@@ -90,7 +104,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
         <div>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-primary-dark bg-primary/10 px-2 py-0.5 rounded-full">
+              <span className={`text-[10px] font-black uppercase tracking-widest ${styles.badge} px-2 py-0.5 rounded-full`}>
                 {product.platform}
               </span>
               <span className="flex items-center gap-1 text-[10px] text-gray-400 font-bold uppercase tracking-tighter">
@@ -106,9 +120,9 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-4 mt-4">
+        <div className="flex flex-col gap-4 mt-4 w-full">
           <div className="flex items-baseline gap-2">
-            <span className="text-xl md:text-3xl font-black text-gray-900">
+            <span className="text-xl md:text-3xl font-black text-gray-900 leading-none">
               R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             </span>
             {product.old_price > product.price && (
@@ -118,30 +132,53 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
             )}
           </div>
 
-          <div className="flex items-center gap-3 md:gap-6">
-            <button 
-              onClick={toggleSave}
-              disabled={loading}
-              className={`flex items-center gap-1 font-bold text-xs transition-colors p-2 rounded-xl border-2 ${
-                isSaved 
-                  ? 'bg-orange-50 border-orange-200 text-orange-600' 
-                  : 'bg-gray-50 border-gray-100 text-gray-400 hover:border-orange-200 hover:text-orange-500'
-              }`}
-            >
-              {isSaved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
-              <span className="hidden md:inline">{isSaved ? 'Salva' : 'Salvar'}</span>
-            </button>
-            <div className="flex items-center gap-1 text-gray-400 font-bold text-xs hover:text-primary-dark transition-colors cursor-pointer">
-              <MessageSquare size={16} /> 12
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 md:gap-4 w-full">
+            <div className="flex items-center justify-between sm:justify-start gap-4 flex-grow sm:flex-initial">
+               <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-1.5 text-gray-400 font-bold text-[9px] uppercase tracking-tighter hover:text-primary transition-colors cursor-pointer group/msg">
+                    <MessageSquare size={14} className="group-hover/msg:scale-110 transition-transform" /> 
+                    <span className="hidden xs:inline">Comentar</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-emerald-500 font-bold text-[9px] uppercase tracking-tighter">
+                    <TrendingUp size={14} /> 1.8K
+                  </div>
+               </div>
+
+               
+               <div className="flex items-center gap-2">
+                 <button 
+                   onClick={toggleSave}
+                   disabled={loading}
+                   className={`flex items-center gap-1 font-black text-[10px] uppercase tracking-widest transition-all p-2.5 rounded-xl border-2 ${
+                     isSaved 
+                       ? 'bg-orange-50 border-orange-200 text-orange-600 shadow-sm' 
+                       : 'bg-white border-gray-100 text-gray-400 hover:border-primary/30 hover:text-primary'
+                   }`}
+                 >
+                   {isSaved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
+                   <span className="hidden lg:inline">{isSaved ? 'Salva' : 'Salvar'}</span>
+                 </button>
+                 
+                 <button 
+                   onClick={(e) => {
+                     e.preventDefault();
+                     e.stopPropagation();
+                     const text = `🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui: ${window.location.origin}/r/${product.id}\n\n🇧🇷 *Rede Brasil Ofertas*`;
+                     navigator.clipboard.writeText(text);
+                     alert('🚀 Oferta copiada!');
+                   }}
+                   className="p-2.5 bg-gray-50 text-gray-400 border border-gray-100 rounded-xl hover:bg-slate-900 hover:text-white transition-all flex items-center justify-center shrink-0"
+                 >
+                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                 </button>
+               </div>
             </div>
-            <div className="flex items-center gap-1 text-emerald-500 font-bold text-xs">
-              <TrendingUp size={16} /> 1886°
-            </div>
+
             <Link
               to={`/produto/${product.slug}`}
-              className="bg-primary hover:bg-primary-dark text-gray-900 px-4 md:px-6 py-2 md:py-3 rounded-xl font-bold text-xs md:text-sm flex items-center gap-2 transition-all shadow-lg shadow-yellow-100 group-hover:shadow-yellow-200"
+              className={`${styles.bg} ${styles.hover} ${styles.text} px-6 py-4 sm:py-3 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all shadow-lg ${styles.shadow} text-center group/cta`}
             >
-              Ver promoção <ExternalLink size={14} />
+              Ver promoção <ExternalLink size={14} className="group-hover/cta:translate-x-0.5 transition-transform" />
             </Link>
           </div>
         </div>
@@ -149,3 +186,4 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
     </motion.div>
   );
 }
+

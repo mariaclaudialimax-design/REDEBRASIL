@@ -42,7 +42,7 @@ export async function getSettings() {
 }
 
 export async function trackEvent(data: {
-  product_id: string;
+  product: any;
   event_type: 'view' | 'click';
 }) {
   const settings = await getSettings();
@@ -60,33 +60,52 @@ export async function trackEvent(data: {
 
   const fbp = getFbp();
   const user_agent = navigator.userAgent;
+  const product = data.product;
 
   // Browser Tracking (Pixel/GA4)
   if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
     if (data.event_type === 'view') {
-      window.fbq('track', 'PageView');
-    } else {
-      window.fbq('track', 'ViewContent', { // Optimized for Ads: ViewContent on CTA click
-        content_ids: [data.product_id],
+      window.fbq('track', 'PageView', {
+        content_ids: [product?.id],
         content_type: 'product'
+      });
+    } else {
+      window.fbq('track', 'ViewContent', { 
+        content_ids: [product?.id],
+        content_name: product?.name,
+        content_category: product?.platform,
+        content_type: 'product',
+        value: product?.price || 1.0,
+        currency: 'BRL'
       });
     }
   }
 
   if (window.gtag) {
     if (data.event_type === 'view') {
-      window.gtag('event', 'page_view');
+      window.gtag('event', 'page_view', {
+        page_title: product?.name,
+        page_location: window.location.href,
+        content_id: product?.id
+      });
     } else {
       // GA4 Event
-      window.gtag('event', 'add_to_cart', {
-        items: [{ item_id: data.product_id }]
+      window.gtag('event', 'view_item', {
+        currency: 'BRL',
+        value: product?.price || 1.0,
+        items: [{
+          item_id: product?.id,
+          item_name: product?.name,
+          item_brand: product?.platform,
+          price: product?.price
+        }]
       });
 
       // Google Ads Conversion
       if (gads_id && gads_label) {
         window.gtag('event', 'conversion', {
           'send_to': `${gads_id}/${gads_label}`,
-          'value': 1.0,
+          'value': product?.price || 1.0,
           'currency': 'BRL'
         });
       }
@@ -99,14 +118,18 @@ export async function trackEvent(data: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...data,
+        product_id: product?.id,
+        event_type: data.event_type,
         gclid,
         fbp,
         fbc,
-        user_agent
+        user_agent,
+        value: product?.price,
+        currency: 'BRL'
       })
     });
   } catch (err) {
     console.error('Tracking error:', err);
   }
 }
+
