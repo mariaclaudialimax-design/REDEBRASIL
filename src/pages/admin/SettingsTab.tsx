@@ -16,19 +16,35 @@ export function SettingsTab() {
 
   async function fetchSettings() {
     setLoading(true);
+    const defaults = { 
+      id: 'global', 
+      meta_pixel_id: import.meta.env.VITE_META_PIXEL_ID || '', 
+      meta_access_token: import.meta.env.VITE_META_ACCESS_TOKEN || '',
+      meta_test_event_code: import.meta.env.VITE_META_TEST_EVENT_CODE || '',
+      ga_id: import.meta.env.VITE_GA4_MEASUREMENT_ID || '', 
+      ga_api_secret: import.meta.env.VITE_GA4_API_SECRET || '',
+      gads_id: import.meta.env.VITE_GADS_ID || '', 
+      gads_label: import.meta.env.VITE_GADS_LABEL || '',
+      shopee_app_id: import.meta.env.VITE_SHOPEE_APP_ID || '',
+      shopee_affiliate_id: import.meta.env.VITE_SHOPEE_AFFILIATE_ID || '',
+      shopee_secret: import.meta.env.VITE_SHOPEE_SECRET || '',
+      whatsapp_instance_id: import.meta.env.VITE_WHATSAPP_INSTANCE_ID || '',
+      whatsapp_api_token: import.meta.env.VITE_WHATSAPP_API_TOKEN || ''
+    };
+
     try {
       const { data, error } = await supabase.from('settings').select('*').eq('id', 'global').single();
-      if (data) setSettings(data);
-      else setSettings({ 
-        id: 'global', 
-        meta_pixel_id: '', 
-        meta_access_token: '',
-        meta_test_event_code: '',
-        ga_id: '', 
-        ga_api_secret: '',
-        gads_id: '', 
-        gads_label: '' 
-      });
+      
+      const mergedSettings = { ...defaults };
+      if (data) {
+        // Only override default if the database has a non-empty value
+        Object.keys(data).forEach(key => {
+          if (data[key] !== null && data[key] !== undefined && data[key] !== '') {
+            mergedSettings[key] = data[key];
+          }
+        });
+      }
+      setSettings(mergedSettings);
     } catch (err: any) {
       console.error('Fetch settings error:', err);
     } finally {
