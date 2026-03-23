@@ -41,7 +41,7 @@ export async function onRequestGet(context) {
 
     // 2. Autenticar no Supabase usando o ID Token do Google
     const supabase = createClient(supabaseUrl, supabaseAnonKey);
-    const { data, error: sbError } = await supabase.auth.signInWithIdToken({
+    const { data: { user }, error: sbError } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: tokens.id_token,
       access_token: tokens.access_token,
@@ -49,11 +49,12 @@ export async function onRequestGet(context) {
 
     if (sbError) throw sbError;
 
-    // 3. Redirecionar de volta para o App com a sessão (ou deixar o Client SDK lidar se houver cookie)
-    // Nota: O Supabase signInWithIdToken geralmente cria o cookie se estiver no mesmo domínio.
-    // Como estamos no mesmo domínio (Pages), o Supabase Auth deve "pescar" a sessão.
+    // 3. Redirecionamento Inteligente
+    // Se for admin, vai pro dashboard. Se for user, volta pra home.
+    const isAdmin = user?.app_metadata?.role === 'admin' || user?.user_metadata?.role === 'admin';
+    const redirectPath = isAdmin ? '/admin' : '/';
     
-    return Response.redirect(`${url.origin}/admin?login=success`, 302);
+    return Response.redirect(`${url.origin}${redirectPath}?login=success`, 302);
 
   } catch (err) {
     console.error('Auth Error:', err);
