@@ -4,7 +4,6 @@ import { supabase } from '@/src/lib/supabase';
 import { Ticket, Search, ShoppingBag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CouponCard } from '@/src/components/CouponCard';
-import { Sidebar } from '@/src/components/Sidebar';
 
 export function Coupons() {
   const [coupons, setCoupons] = useState<any[]>([]);
@@ -38,21 +37,9 @@ export function Coupons() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Helmet>
-        <title>Cupons de Desconto Shopee, Amazon e Mais | Válidos 2024 - RedeBrasil</title>
-        <meta name="description" content="Economize agora com os melhores cupons de desconto válidos para Shopee, Amazon, Mercado Livre e mais. Códigos promocionais testados diariamente." />
-        <meta property="og:title" content="Cupons de Desconto Válidos 2024 | RedeBrasil" />
-        <meta property="og:description" content="Garimpamos os melhores códigos de desconto das grandes lojas para você economizar." />
-        <meta property="og:type" content="website" />
-      </Helmet>
-
-
-      <main className="max-w-7xl mx-auto px-6 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Main Content Column */}
-          <div className="flex-grow space-y-8">
-            {/* Header Section */}
+    <>
+      <div className="space-y-8">
+        {/* Header Section */}
             <div className="bg-gray-900 rounded-[2.5rem] p-8 md:p-12 text-white relative overflow-hidden">
               <div className="absolute -right-12 -top-12 opacity-10 rotate-12">
                 <Ticket size={240} />
@@ -136,11 +123,6 @@ export function Coupons() {
               </div>
             )}
           </div>
-
-          {/* Sidebar Column */}
-          <Sidebar />
-        </div>
-      </main>
-    </div>
-  );
-}
+      </>
+    );
+  }

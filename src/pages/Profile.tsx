@@ -2,14 +2,47 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
-import { User, Bookmark, Settings, LogOut, ChevronRight, ShoppingBag } from 'lucide-react';
+import { User, Bookmark, Settings, LogOut, ChevronRight, ShoppingBag, Camera, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Helmet } from 'react-helmet-async';
+
+// Helper for WebP conversion
+async function convertToWebP(file: File): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas context not found'));
+        
+        const size = 512;
+        canvas.width = size;
+        canvas.height = size;
+        
+        const minDim = Math.min(img.width, img.height);
+        const sx = (img.width - minDim) / 2;
+        const sy = (img.height - minDim) / 2;
+        
+        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+        
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('WebP conversion failed'));
+        }, 'image/webp', 0.85);
+      };
+      img.src = e.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function Profile() {
   const [user, setUser] = useState<any>(null);
   const [savedProducts, setSavedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [activeTab, setActiveTab] = useState<'saved' | 'settings'>('saved');
 
   useEffect(() => {
@@ -39,6 +72,47 @@ export default function Profile() {
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setUploading(true);
+      const webpBlob = await convertToWebP(file);
+      const fileName = `${user.id}/avatar-${Date.now()}.webp`;
+      
+      const { data, error } = await supabase.storage
+        .from('avatars')
+        .upload(fileName, webpBlob, {
+          contentType: 'image/webp',
+          upsert: true
+        });
+      
+      if (error) throw error;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(fileName);
+
+      await supabase.auth.updateUser({
+        data: { avatar_url: publicUrl }
+      });
+      
+      const newUser = { 
+        ...user, 
+        user_metadata: { ...user.user_metadata, avatar_url: publicUrl } 
+      };
+      
+      setUser(newUser);
+      alert('Foto de perfil atualizada!');
+    } catch (err: any) {
+      console.error('Upload error:', err);
+      alert('Erro ao carregar foto: Verifique se o bucket "avatars" existe no Supabase.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   if (loading) {
@@ -74,15 +148,34 @@ export default function Profile() {
         {/* Sidebar do Perfil */}
         <aside className="w-full lg:w-80 shrink-0">
           <div className="bg-white rounded-[2.5rem] p-8 shadow-sm border border-gray-100 text-center mb-6">
-            <div className="relative inline-block mb-6">
-              <img 
-                src={user.user_metadata.avatar_url || `https://ui-avatars.com/api/?name=${user.email}&background=f97316&color=fff&size=128`} 
-                className="w-32 h-32 rounded-full border-4 border-primary shadow-xl"
-                alt="Avatar"
+            <div className="relative inline-block mb-6 group cursor-pointer">
+              <input 
+                type="file" 
+                id="avatar-input" 
+                className="hidden" 
+                accept="image/*"
+                onChange={handleAvatarChange}
+                disabled={uploading}
               />
-              <div className="absolute bottom-0 right-0 bg-emerald-500 text-white p-2 rounded-full border-4 border-white">
-                <User size={16} />
-              </div>
+              <label htmlFor="avatar-input" className="cursor-pointer block relative">
+                <img 
+                  src={user.user_metadata.avatar_url || `https://ui-avatars.com/api/?name=${user.email}&background=f97316&color=fff&size=128`} 
+                  className="w-32 h-32 rounded-full border-4 border-primary shadow-xl object-cover transition-opacity group-hover:opacity-75"
+                  alt="Avatar"
+                />
+                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                   <Camera className="text-white" size={32} />
+                </div>
+                {uploading ? (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/20 rounded-full">
+                    <Loader2 className="animate-spin text-white" size={24} />
+                  </div>
+                ) : (
+                  <div className="absolute bottom-0 right-0 bg-emerald-500 text-white p-2 rounded-full border-4 border-white shadow-lg">
+                    <User size={16} />
+                  </div>
+                )}
+              </label>
             </div>
             <h2 className="text-2xl font-black text-gray-900 mb-1 truncate">
               @{user.email.split('@')[0]}

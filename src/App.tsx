@@ -12,7 +12,9 @@ import { Disclaimer } from './pages/legal/Disclaimer';
 import { useTrackingParams } from './hooks/useTrackingParams';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
-import { useState } from 'react';
+import { MainLayout } from './components/MainLayout';
+import { useState, useEffect } from 'react';
+import { getSettings } from './lib/tracking';
 
 function AppContent() {
   useTrackingParams();
@@ -20,6 +22,37 @@ function AppContent() {
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const location = useLocation();
   const isDashboardRoute = location.pathname === '/admin/dashboard';
+
+  useEffect(() => {
+    async function initTracking() {
+      try {
+        const settings = await getSettings();
+        const pixelId = settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID;
+        const gaId = settings?.ga_id || import.meta.env.VITE_GA4_MEASUREMENT_ID;
+
+        if (window.fbq && pixelId) {
+          window.fbq('init', pixelId);
+          window.fbq('track', 'PageView');
+          console.log('Pixel Initialized:', pixelId);
+        }
+        
+        if (window.gtag && gaId) {
+          window.gtag('config', gaId);
+          console.log('GA4 Initialized:', gaId);
+        }
+      } catch (err) {
+        console.error('Tracking init error:', err);
+      }
+    }
+    initTracking();
+  }, []);
+
+  // Track PageView on route change
+  useEffect(() => {
+    if (window.fbq && !isDashboardRoute) {
+      window.fbq('track', 'PageView');
+    }
+  }, [location.pathname, isDashboardRoute]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -34,14 +67,16 @@ function AppContent() {
       <main className="flex-grow">
         <Routes>
           <Route path="/" element={
-            <Home 
-              searchQuery={searchQuery} 
-              selectedPlatform={selectedPlatform}
-              onPlatformSelect={setSelectedPlatform}
-            />
+            <MainLayout>
+              <Home 
+                searchQuery={searchQuery} 
+                selectedPlatform={selectedPlatform}
+                onPlatformSelect={setSelectedPlatform}
+              />
+            </MainLayout>
           } />
           <Route path="/produto/:slug" element={<ProductDetail />} />
-          <Route path="/cupons" element={<Coupons />} />
+          <Route path="/cupons" element={<MainLayout><Coupons /></MainLayout>} />
           <Route path="/perfil" element={<Profile />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />

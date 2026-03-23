@@ -5,7 +5,6 @@ import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import { ShoppingBag, Flame, Clock, MessageSquare, Star, Ticket, ChevronRight } from 'lucide-react';
 import { motion } from 'motion/react';
-import { Sidebar } from '@/src/components/Sidebar';
 import { ProductListCard } from '@/src/components/ProductListCard';
 
 interface HomeProps {
@@ -78,18 +77,8 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   }, [products, searchQuery, selectedPlatform]);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Helmet>
-        <title>RedeBrasil Ofertas | Melhores Cupons e Ofertas Shopee e Marketplace</title>
-        <meta name="description" content="Economize agora na RedeBrasil! Encontre os melhores cupons de desconto e ofertas garimpadas da Shopee, Amazon e Mercado Livre em um só lugar." />
-        <meta property="og:title" content="RedeBrasil Ofertas | Melhores Cupons e Promoções" />
-        <meta property="og:description" content="Os menores preços da internet garimpados diariamente para você." />
-        <meta property="og:type" content="website" />
-        <meta property="og:image" content="/og-image.jpg" />
-      </Helmet>
-
-
-      <main className="max-w-7xl mx-auto px-6 py-8">
+    <>
+      <div className="space-y-6">
         {/* Platform Category Bar */}
         <div className="flex items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar">
           <button
@@ -115,9 +104,8 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         </div>
 
 
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Main Content Column */}
-          <div className="flex-grow space-y-6">
+        {/* Main Content Column */}
+        <div className="space-y-6">
             {/* Featured Coupons Section */}
             {!selectedPlatform && !searchQuery && featuredCoupons.length > 0 && (
               <div className="bg-white rounded-[2.5rem] p-8 border border-gray-100 shadow-sm overflow-hidden relative group">
@@ -216,11 +204,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
               </div>
             )}
           </div>
-
-          {/* Sidebar Column */}
-          <Sidebar />
-        </div>
-      </main>
-    </div>
+      </div>
+    </>
   );
 }
