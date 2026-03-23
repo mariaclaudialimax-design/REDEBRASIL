@@ -1,5 +1,3 @@
-import crypto from 'crypto';
-
 export async function onRequestPost(context) {
   const { request, env } = context;
   
@@ -52,7 +50,12 @@ export async function onRequestPost(context) {
     
     // Shopee Signature: SHA256(AppId + Timestamp + Body + AppSecret)
     const signaturePayload = appId + timestamp + body + secret;
-    const signature = crypto.createHash('sha256').update(signaturePayload).digest('hex');
+    
+    // Web Crypto API SHA256 (Native for Cloudflare Workers)
+    const msgUint8 = new TextEncoder().encode(signaturePayload);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const signature = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 
     const response = await fetch(apiBase, {
       method: 'POST',
