@@ -86,7 +86,7 @@ export async function onRequestPost(context) {
     if (metaPixelId && metaAccessToken) {
       const metaBody = {
         data: [{
-          event_name: (event_type === "view" || event_type === "click") ? "ViewContent" : "PageView",
+          event_name: event_type === "click" ? "ViewContent" : "PageView",
           event_time: Math.floor(Date.now() / 1000),
           action_source: "website",
           user_data: {

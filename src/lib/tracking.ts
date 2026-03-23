@@ -80,17 +80,16 @@ export async function trackEvent(data: {
         content_ids: [product?.id],
         content_type: 'product'
       });
+    } else {
+      window.fbq('track', 'ViewContent', { 
+        content_ids: [product?.id],
+        content_name: product?.name,
+        content_category: product?.platform,
+        content_type: 'product',
+        value: product?.price || 1.0,
+        currency: 'BRL'
+      });
     }
-
-    // Every product interaction (view or click) should count as ViewContent for FB
-    window.fbq('track', 'ViewContent', { 
-      content_ids: [product?.id],
-      content_name: product?.name,
-      content_category: product?.platform,
-      content_type: 'product',
-      value: product?.price || 1.0,
-      currency: 'BRL'
-    });
   }
 
   if (window.gtag) {
