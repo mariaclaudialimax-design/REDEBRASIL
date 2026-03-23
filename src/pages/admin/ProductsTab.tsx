@@ -37,10 +37,19 @@ export function ProductsTab() {
     }
   }
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const [dragActive, setDragActive] = useState(false);
 
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const processFile = async (file: File) => {
     setUploading(true);
     try {
       const fileExt = file.name.split('.').pop();
@@ -62,6 +71,22 @@ export function ProductsTab() {
       alert('Erro no upload: ' + err.message);
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      processFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      processFile(e.target.files[0]);
     }
   };
 
@@ -289,8 +314,26 @@ export function ProductsTab() {
                 <div className="space-y-6">
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-2">Upload de Imagem</label>
-                    <label className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-50 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-primary-dark transition-all">
-                      {uploading ? <Loader2 className="animate-spin text-primary" /> : <><Upload size={18} /> Selecionar Arquivo</>}
+                    <label 
+                      onDragEnter={handleDrag}
+                      onDragLeave={handleDrag}
+                      onDragOver={handleDrag}
+                      onDrop={handleDrop}
+                      className={`flex flex-col items-center justify-center gap-2 px-4 py-8 bg-gray-50 border-2 border-dashed ${dragActive ? 'border-primary bg-primary/10' : 'border-gray-200'} rounded-xl cursor-pointer hover:border-primary-dark transition-all`}
+                    >
+                      {uploading ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <Loader2 className="animate-spin text-primary" size={32} />
+                          <span className="text-sm font-bold text-gray-500">Fazendo upload...</span>
+                        </div>
+                      ) : (
+                        <>
+                          <Upload size={32} className={dragActive ? "text-primary" : "text-gray-400"} />
+                          <span className="text-gray-600 font-bold">
+                            {dragActive ? "Solte a imagem aqui..." : "Clique ou arraste a imagem (.webp, .png, .jpg)"}
+                          </span>
+                        </>
+                      )}
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading} />
                     </label>
                   </div>
