@@ -161,3 +161,60 @@ export async function trackEvent(data: {
   }
 }
 
+export async function initAdvancedTracking(pixelId: string) {
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (window.fbq) {
+    if (user?.email) {
+      window.fbq('init', pixelId, {
+        em: user.email.toLowerCase().trim(),
+        fn: user.user_metadata?.full_name?.split(' ')[0],
+        external_id: user.id
+      });
+    } else {
+      window.fbq('init', pixelId);
+    }
+  }
+}
+
+export async function trackPageView(url: string) {
+  const event_id = crypto.randomUUID();
+  const settings = await getSettings();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  let fbc = getCookie('_fbc');
+  const fbclid = getUrlParam('fbclid');
+  if (fbclid) {
+    fbc = generateFbc(fbclid);
+    setCookie('_fbc', fbc);
+  }
+  const fbp = getFbp();
+
+  if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
+    // @ts-ignore - Allow eventID for deduplication
+    window.fbq('track', 'PageView', {}, { eventID: event_id });
+  }
+
+  // Server Tracking for PageView
+  try {
+    await fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_id,
+        event_type: 'page_view',
+        gclid: getCookie('gclid') || getUrlParam('gclid'),
+        fbp,
+        fbc,
+        user_agent: navigator.userAgent,
+        email: user?.email,
+        external_id: user?.id,
+        user_data: {
+          client_user_agent: navigator.userAgent,
+          em: user?.email ? user.email.toLowerCase().trim() : null,
+          fn: user?.user_metadata?.full_name?.split(' ')[0] || null
+        }
+      })
+    });
+  } catch (err) {}
+}

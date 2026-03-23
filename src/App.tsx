@@ -31,8 +31,10 @@ function AppContent() {
         const gaId = settings?.ga_id || import.meta.env.VITE_GA4_MEASUREMENT_ID;
 
         if (window.fbq && pixelId) {
-          window.fbq('init', pixelId);
-          window.fbq('track', 'PageView');
+          // Initialize tracking properly via lib function
+          import('./lib/tracking').then(({ initAdvancedTracking }) => {
+            initAdvancedTracking(pixelId);
+          });
           console.log('Pixel Initialized:', pixelId);
         }
         
@@ -47,10 +49,12 @@ function AppContent() {
     initTracking();
   }, []);
 
-  // Track PageView on route change
+  // Track PageView on route change via centralized tracking
   useEffect(() => {
-    if (window.fbq && !isDashboardRoute) {
-      window.fbq('track', 'PageView');
+    if (!isDashboardRoute) {
+      import('./lib/tracking').then(({ trackPageView }) => {
+        trackPageView(location.pathname);
+      });
     }
   }, [location.pathname, isDashboardRoute]);
 
