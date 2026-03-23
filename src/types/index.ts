@@ -1,0 +1,37 @@
+export interface Product {
+  id: string;
+  name: string;
+  slug: string;
+  short_url?: string;
+  image_url: string;
+  price: number;
+  old_price: number;
+  description: string;
+  bullet_points: string[];
+  affiliate_url: string;
+  platform: string;
+  created_at: string;
+}
+
+export interface TrackingEvent {
+  id: string;
+  product_id: string;
+  event_type: 'view' | 'click';
+  gclid?: string;
+  fbp?: string;
+  fbc?: string;
+  user_agent?: string;
+  ip?: string;
+  created_at: string;
+}
+
+export interface Settings {
+  id: string;
+  meta_pixel_id: string;
+  meta_access_token?: string;
+  meta_test_event_code?: string;
+  ga_id: string;
+  ga_api_secret?: string;
+  gads_id: string;
+  gads_label: string;
+}

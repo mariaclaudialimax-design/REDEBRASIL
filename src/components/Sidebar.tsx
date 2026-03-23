@@ -1,0 +1,225 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { supabase } from '@/src/lib/supabase';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  LogIn, MessageCircle, TrendingUp, ShoppingBag, 
+  User, Flame, Users, Settings, Bookmark, 
+  MessageSquare, Sun, ThumbsUp, Store, 
+  HelpCircle, FileText, Shield, LogOut,
+  Mail, Apple, Chrome, ChevronDown
+} from 'lucide-react';
+import { AuthModal } from './AuthModal';
+
+export function Sidebar() {
+  const [user, setUser] = useState<any>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setUser(user);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setIsUserMenuOpen(false);
+  };
+
+  const handleGoogleLogin = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin }
+    });
+  };
+
+  const MenuLink = ({ icon, label, badge, to, onClick }: { icon: React.ReactNode, label: string, badge?: string, to?: string, onClick?: () => void }) => {
+    const content = (
+      <div className="flex items-center justify-between px-6 py-2.5 hover:bg-gray-50 transition-colors group w-full text-left">
+        <div className="flex items-center gap-4">
+          {icon}
+          <span className="text-sm font-bold text-gray-700 group-hover:text-gray-900">{label}</span>
+        </div>
+        {badge && (
+          <span className="bg-orange-500 text-[8px] font-black text-white px-1.5 py-0.5 rounded-md">
+            {badge}
+          </span>
+        )}
+      </div>
+    );
+
+    if (to) {
+      return <Link to={to} onClick={onClick} className="block">{content}</Link>;
+    }
+
+    return <button onClick={onClick} className="block w-full">{content}</button>;
+  };
+
+  return (
+    <aside className="hidden lg:flex flex-col gap-6 w-80 shrink-0">
+      {/* Login Card */}
+      {!user ? (
+        <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center">
+          <h3 className="font-bold text-gray-900 mb-8 leading-tight">
+            Libere o seu acesso gratuito e <br /> ilimitado às melhores promoções
+          </h3>
+          
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            <button 
+              onClick={() => setIsAuthModalOpen(true)}
+              className="flex items-center justify-center h-16 border-2 border-gray-100 rounded-3xl hover:border-primary/30 hover:bg-gray-50 transition-all"
+            >
+              <Mail size={24} className="text-gray-600" />
+            </button>
+            <button 
+              onClick={() => setIsAuthModalOpen(true)}
+              className="flex items-center justify-center h-16 border-2 border-gray-100 rounded-3xl hover:border-primary/30 hover:bg-gray-50 transition-all"
+            >
+              <Apple size={24} className="text-gray-900" />
+            </button>
+          </div>
+
+          <button 
+            onClick={handleGoogleLogin}
+            className="w-full h-16 border-2 border-gray-100 rounded-3xl flex items-center justify-center gap-3 font-bold text-gray-700 hover:border-primary/30 hover:bg-gray-50 transition-all mb-8"
+          >
+            <Chrome size={20} className="text-red-500" />
+            Fazer Login com o Google
+          </button>
+
+          <p className="text-[11px] text-gray-400 font-medium">
+            Ao continuar, você concorda com os <br />
+            <a href="/termos-de-uso" className="underline">Termos de uso</a> e <a href="/politica-de-privacidade" className="underline">Política de privacidade</a>
+          </p>
+        </div>
+      ) : (
+        <div className="relative">
+          <button 
+            onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+            className="w-full bg-white rounded-3xl p-4 shadow-sm border border-gray-100 flex items-center justify-between hover:border-primary transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <img 
+                src={user.user_metadata.avatar_url || `https://ui-avatars.com/api/?name=${user.email}&background=f97316&color=fff`} 
+                className="w-10 h-10 rounded-full border-2 border-primary"
+                alt="Avatar"
+              />
+              <div className="text-left">
+                <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Olá,</p>
+                <p className="font-bold text-gray-900 truncate w-32">@{user.email.split('@')[0]}</p>
+              </div>
+            </div>
+            <ChevronDown size={20} className={`text-gray-400 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          <AnimatePresence>
+            {isUserMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 10 }}
+                className="absolute top-full left-0 right-0 mt-4 bg-white rounded-[2rem] shadow-2xl border border-gray-100 overflow-hidden z-50 py-4"
+              >
+                <div className="px-6 py-2">
+                  <p className="text-orange-500 font-bold text-sm">@{user.email.split('@')[0]}</p>
+                </div>
+
+                <div className="mt-4 space-y-1">
+                  <MenuLink icon={<User size={18} className="text-orange-500" />} label="Meu perfil" to="/perfil" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<Flame size={18} className="text-orange-600" />} label="Missão Foguinho" badge="NOVO!" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<Users size={18} className="text-orange-500" />} label="Indique um amigo" onClick={() => setIsUserMenuOpen(false)} />
+                  <div className="h-px bg-gray-100 my-2 mx-6" />
+                  <MenuLink icon={<Settings size={18} className="text-gray-400" />} label="Configurações" to="/perfil" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<Bookmark size={18} className="text-orange-500" />} label="Promoções salvas" to="/perfil" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<MessageSquare size={18} className="text-orange-500" />} label="Fale com a Rede Brasil Ofertas" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<Sun size={18} className="text-orange-500" />} label="Temas" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<ThumbsUp size={18} className="text-orange-500" />} label="Deixe seu feedback!" onClick={() => setIsUserMenuOpen(false)} />
+                  <div className="h-px bg-gray-100 my-2 mx-6" />
+                  <MenuLink icon={<Store size={18} className="text-orange-600" />} label="Lojas" onClick={() => setIsUserMenuOpen(false)} />
+                  <div className="px-8 grid grid-cols-2 gap-y-2 py-2">
+                    {['Amazon', 'Mercado Livre', 'AliExpress', 'Magalu', 'Samsung', 'Renner'].map(s => (
+                      <span key={s} className="text-xs text-gray-500 hover:text-gray-900 cursor-pointer">{s}</span>
+                    ))}
+                  </div>
+                  <div className="h-px bg-gray-100 my-2 mx-6" />
+                  <MenuLink icon={<HelpCircle size={18} className="text-gray-400" />} label="Central de Ajuda" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<FileText size={18} className="text-gray-400" />} label="Termos de serviço" onClick={() => setIsUserMenuOpen(false)} />
+                  <MenuLink icon={<Shield size={18} className="text-gray-400" />} label="Privacidade" onClick={() => setIsUserMenuOpen(false)} />
+                  <button 
+                    onClick={handleSignOut}
+                    className="w-full flex items-center gap-4 px-6 py-3 text-orange-600 hover:bg-orange-50 font-bold text-sm transition-colors"
+                  >
+                    <LogOut size={18} />
+                    Sair
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
+
+      <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+
+      {/* WhatsApp Group Card */}
+      <div className="bg-emerald-500 rounded-3xl p-6 text-white shadow-lg shadow-emerald-100 relative overflow-hidden group">
+        <div className="absolute -right-4 -top-4 opacity-10 group-hover:scale-110 transition-transform">
+          <MessageCircle size={120} />
+        </div>
+        <h3 className="font-black text-xl mb-2 relative z-10">Ofertas no WhatsApp! 🔥</h3>
+        <p className="text-sm text-emerald-50 mb-6 relative z-10 opacity-90">Receba as promos mais insanas direto no seu celular antes que acabem.</p>
+        <a
+          href="https://chat.whatsapp.com/seu-grupo"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block w-full bg-white text-emerald-600 py-3 rounded-2xl font-bold text-center hover:bg-emerald-50 transition-all relative z-10"
+        >
+          Entrar no Grupo
+        </a>
+      </div>
+
+      {/* Featured Stores */}
+      <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+        <div className="flex items-center gap-2 mb-6">
+          <TrendingUp size={18} className="text-primary-dark" />
+          <h3 className="font-bold text-gray-900 uppercase text-xs tracking-widest">Lojas em Destaque</h3>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {['Shopee', 'Amazon', 'Mercado Livre', 'Magalu', 'AliExpress', 'Samsung'].map((store) => (
+            <button
+              key={store}
+              className="px-3 py-2 bg-gray-50 rounded-xl text-[10px] font-bold text-gray-600 hover:bg-primary/10 hover:text-primary-dark transition-all border border-transparent hover:border-primary/20"
+            >
+              {store}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Stats/Community */}
+      <div className="bg-gray-900 rounded-3xl p-6 text-white">
+        <div className="flex items-center gap-2 mb-4">
+          <ShoppingBag size={18} className="text-primary" />
+          <h3 className="font-bold uppercase text-[10px] tracking-widest text-gray-400">Comunidade</h3>
+        </div>
+        <div className="space-y-4">
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-gray-400">Ofertas hoje</span>
+            <span className="font-bold text-primary">+124</span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-gray-400">Usuários ativos</span>
+            <span className="font-bold text-primary">2.4k</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}

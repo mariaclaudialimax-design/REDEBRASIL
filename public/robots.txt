@@ -1,0 +1,5 @@
+# Robots.txt
+User-agent: *
+Allow: /
+
+Sitemap: https://ais-dev-leqplbznlz3tu5of2csvl2-526667548792.us-east1.run.app/sitemap.xml

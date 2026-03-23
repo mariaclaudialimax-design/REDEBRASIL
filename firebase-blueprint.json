@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Affiliate product details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "image_url": { "type": "string" },
+        "price": { "type": "number" },
+        "old_price": { "type": "number" },
+        "description": { "type": "string" },
+        "bullet_points": { "type": "array", "items": { "type": "string" } },
+        "affiliate_url": { "type": "string" },
+        "platform": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "image_url", "price", "affiliate_url", "platform"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Tracking event (view or click)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "product_id": { "type": "string", "format": "uuid" },
+        "event_type": { "type": "string", "enum": ["view", "click"] },
+        "gclid": { "type": "string" },
+        "fbp": { "type": "string" },
+        "fbc": { "type": "string" },
+        "user_agent": { "type": "string" },
+        "ip": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["product_id", "event_type"]
+    }
+    "Settings": {
+      "title": "Settings",
+      "description": "Global tracking settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "meta_pixel_id": { "type": "string" },
+        "ga_id": { "type": "string" },
+        "gads_id": { "type": "string" },
+        "gads_label": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "products": {
+      "schema": "Product",
+      "description": "Collection of affiliate products"
+    },
+    "events": {
+      "schema": "Event",
+      "description": "Collection of tracking events"
+    },
+    "settings": {
+      "schema": "Settings",
+      "description": "Global application settings"
+    }
+  }
+}
