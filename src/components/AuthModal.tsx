@@ -34,11 +34,19 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     onClose();
   };
 
-  const handleGoogleLogin = async () => {
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin }
-    });
+  const handleGoogleLogin = () => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      setError('Configuração do Google ausente. Adicione VITE_GOOGLE_CLIENT_ID.');
+      return;
+    }
+    const redirectUri = `${window.location.origin}/api/auth/callback`;
+    const scope = 'openid profile email';
+    const responseType = 'code';
+    
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=${responseType}&scope=${encodeURIComponent(scope)}`;
+    
+    window.location.href = authUrl;
   };
 
   const checkEmailAndProceed = async () => {

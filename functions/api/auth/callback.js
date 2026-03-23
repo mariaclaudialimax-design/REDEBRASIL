@@ -41,7 +41,7 @@ export async function onRequestGet(context) {
 
     // 2. Autenticar no Supabase usando o ID Token do Google
     const supabase = createClient(supabaseUrl, supabaseAnonKey);
-    const { data: { user }, error: sbError } = await supabase.auth.signInWithIdToken({
+    const { data: { session, user }, error: sbError } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: tokens.id_token,
       access_token: tokens.access_token,
@@ -49,12 +49,14 @@ export async function onRequestGet(context) {
 
     if (sbError) throw sbError;
 
-    // 3. Redirecionamento Inteligente
-    // Se for admin, vai pro dashboard. Se for user, volta pra home.
+    // 3. Redirecionamento Inteligente com Persistência
+    // Devolvemos os tokens no hash (#) da URL para o Supabase Client pescar no navegador
     const isAdmin = user?.app_metadata?.role === 'admin' || user?.user_metadata?.role === 'admin';
     const redirectPath = isAdmin ? '/admin' : '/';
     
-    return Response.redirect(`${url.origin}${redirectPath}?login=success`, 302);
+    const fragment = `access_token=${session.access_token}&refresh_token=${session.refresh_token}&expires_in=${session.expires_in}&token_type=bearer&type=signup`;
+    
+    return Response.redirect(`${url.origin}${redirectPath}#${fragment}`, 302);
 
   } catch (err) {
     console.error('Auth Error:', err);
