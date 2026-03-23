@@ -70,11 +70,23 @@ export async function onRequestPost(context) {
       })
     });
 
+    // Helper function for SHA-256 hashing required by Meta
+    async function hash(string) {
+      if (!string) return null;
+      const msgUint8 = new TextEncoder().encode(string.toLowerCase().trim());
+      const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    const hashedEmail = await hash(user_data?.em);
+    const hashedFirstName = await hash(user_data?.fn);
+
     // 2. META CAPI (Conversion API)
     if (metaPixelId && metaAccessToken) {
       const metaBody = {
         data: [{
-          event_name: event_type === "click" ? "ViewContent" : "PageView",
+          event_name: (event_type === "view" || event_type === "click") ? "ViewContent" : "PageView",
           event_time: Math.floor(Date.now() / 1000),
           action_source: "website",
           user_data: {
@@ -82,14 +94,15 @@ export async function onRequestPost(context) {
             client_user_agent: user_agent,
             fbp,
             fbc,
-            em: user_data?.em,
-            fn: user_data?.fn,
+            em: hashedEmail,
+            fn: hashedFirstName,
             external_id: external_id
           },
           custom_data: {
             content_ids: [product_id],
+            content_name: body.product_name, // Supondo que o nome venha no body
             content_type: "product",
-            value: value || 0,
+            value: parseFloat(value) || 1.0, // Garantir que nunca seja 0
             currency: currency || 'BRL'
           }
         }]
