@@ -295,7 +295,12 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
               <div className="space-y-3">
                  <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] px-2 mb-4">Comunidades VIP</h5>
                  <div className="grid grid-cols-2 gap-3">
-                    <a href="#" className="flex flex-col items-center justify-center p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-emerald-600 gap-2 hover:bg-emerald-500 hover:text-white transition-all group">
+                    <a 
+                      href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq" 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="flex flex-col items-center justify-center p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-emerald-600 gap-2 hover:bg-emerald-500 hover:text-white transition-all group"
+                    >
                        <MessageCircle size={24} className="group-hover:scale-110 transition-transform" />
                        <span className="text-[9px] font-black uppercase tracking-tighter">WhatsApp</span>
                     </a>

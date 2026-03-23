@@ -198,7 +198,7 @@ export function ProductDetail() {
                   R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
                 <span className="bg-emerald-500 text-white text-[10px] md:text-xs font-black px-2 py-1 rounded-lg w-fit shadow-lg shadow-emerald-100">
-                  SAVE {Math.round((1 - product.price / product.old_price) * 100)}%
+                  ECONOMIZE {Math.round((1 - product.price / product.old_price) * 100)}%
                 </span>
               </div>
             )}
