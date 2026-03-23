@@ -82,14 +82,14 @@ export function ProductDetail() {
   const handleBuyClick = async () => {
     if (!product) return;
 
-    // Track Click
-    await trackEvent({
+    // Track Click (fire-and-forget for maximum speed)
+    trackEvent({
       product: product,
       event_type: 'click'
     });
 
-    // Technical delay for Pixel transmission
-    await new Promise(resolve => setTimeout(resolve, 300));
+    // Short technical delay for browser pixel
+    await new Promise(resolve => setTimeout(resolve, 200));
 
     // Redirect to affiliate URL
     window.location.href = product.affiliate_url;
