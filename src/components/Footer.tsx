@@ -38,7 +38,7 @@ export function Footer() {
             <h4 className="text-lg font-bold mb-6">Navegação</h4>
             <ul className="space-y-4 text-sm text-gray-400">
               <li><Link to="/" className="hover:text-primary transition-colors">Início</Link></li>
-              <li><Link to="/admin" className="hover:text-primary transition-colors">Painel Admin</Link></li>
+              <li><Link to="/coupons" className="hover:text-primary transition-colors">Cupons Extra</Link></li>
             </ul>
           </div>
 
