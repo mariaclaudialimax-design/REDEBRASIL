@@ -1,0 +1,62 @@
+import { createClient } from '@supabase/supabase-js';
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const code = url.searchParams.get('code');
+  const error = url.searchParams.get('error');
+
+  if (error) {
+    return Response.redirect(`${url.origin}/login?error=${error}`, 302);
+  }
+
+  if (!code) {
+    return Response.redirect(`${url.origin}/login`, 302);
+  }
+
+  try {
+    const googleClientId = env.VITE_GOOGLE_CLIENT_ID;
+    const googleClientSecret = env.GOOGLE_CLIENT_SECRET;
+    const supabaseUrl = env.VITE_SUPABASE_URL;
+    const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY;
+
+    // 1. Trocar o código do Google por Tokens
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: googleClientId,
+        client_secret: googleClientSecret,
+        redirect_uri: `${url.origin}/api/auth/callback`,
+        grant_type: 'authorization_code',
+      }),
+    });
+
+    const tokens = await tokenResponse.json();
+
+    if (!tokens.id_token) {
+      throw new Error('Falha ao obter ID Token do Google');
+    }
+
+    // 2. Autenticar no Supabase usando o ID Token do Google
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const { data, error: sbError } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: tokens.id_token,
+      access_token: tokens.access_token,
+    });
+
+    if (sbError) throw sbError;
+
+    // 3. Redirecionar de volta para o App com a sessão (ou deixar o Client SDK lidar se houver cookie)
+    // Nota: O Supabase signInWithIdToken geralmente cria o cookie se estiver no mesmo domínio.
+    // Como estamos no mesmo domínio (Pages), o Supabase Auth deve "pescar" a sessão.
+    
+    return Response.redirect(`${url.origin}/admin?login=success`, 302);
+
+  } catch (err) {
+    console.error('Auth Error:', err);
+    return Response.redirect(`${url.origin}/login?error=auth_failed`, 302);
+  }
+}
