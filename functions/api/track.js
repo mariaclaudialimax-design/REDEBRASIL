@@ -18,9 +18,9 @@ export async function onRequestPost(context) {
     } = body;
 
     const ip = context.request.headers.get("CF-Connecting-IP") || "0.0.0.0";
-    const country = context.request.headers.get("CF-IPCountry") || null;
-    const region = context.request.headers.get("CF-Region") || null;
-    const city = context.request.headers.get("CF-IPCity") || null;
+    const country = (context.request.headers.get("cf-ipcountry") || "").toLowerCase();
+    const region = (context.request.headers.get("cf-region") || context.request.headers.get("cf-region-code") || "").toLowerCase().replace(/[^a-z]/g, "");
+    const city = (context.request.headers.get("cf-ipcity") || "").toLowerCase().replace(/[^a-z]/g, "");
 
     // 0. Buscar configurações do Supabase
     let settings = {};
@@ -54,7 +54,7 @@ export async function onRequestPost(context) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        product_id, event_type, gclid, fbp, fbc, user_agent, ip,
+        product_id, event_type, gclid, fbp, fbc, user_agent, ip, city, region, country,
         user_id: external_id, email, value, currency, event_id
       })
     });
@@ -62,7 +62,8 @@ export async function onRequestPost(context) {
     // Helper function for SHA-256
     async function hash(string) {
       if (!string) return null;
-      const msgUint8 = new TextEncoder().encode(string.toLowerCase().trim());
+      const normalized = string.toLowerCase().trim().replace(/[^a-z0-9]/g, "");
+      const msgUint8 = new TextEncoder().encode(normalized);
       const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
