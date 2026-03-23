@@ -45,6 +45,7 @@ export async function trackEvent(data: {
   product: any;
   event_type: 'view' | 'click';
 }) {
+  const event_id = crypto.randomUUID();
   const settings = await getSettings();
   const { data: { user } } = await supabase.auth.getUser();
   
@@ -76,11 +77,13 @@ export async function trackEvent(data: {
     }
 
     if (data.event_type === 'view') {
+      // @ts-ignore - Allow eventID for deduplication
       window.fbq('track', 'PageView', {
         content_ids: [product?.id],
         content_type: 'product'
-      });
+      }, { eventID: event_id });
     } else {
+      // @ts-ignore - Allow eventID for deduplication
       window.fbq('track', 'ViewContent', { 
         content_ids: [product?.id],
         content_name: product?.name,
@@ -88,7 +91,7 @@ export async function trackEvent(data: {
         content_type: 'product',
         value: product?.price || 1.0,
         currency: 'BRL'
-      });
+      }, { eventID: event_id });
     }
   }
 
@@ -129,6 +132,7 @@ export async function trackEvent(data: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        event_id,
         product_id: product?.id,
         product_name: product?.name,
         event_type: data.event_type,
