@@ -18,9 +18,16 @@ export async function onRequestPost(context) {
     } = body;
 
     const ip = context.request.headers.get("CF-Connecting-IP") || "0.0.0.0";
-    const country = (context.request.headers.get("cf-ipcountry") || "").toLowerCase();
-    const region = (context.request.headers.get("cf-region") || context.request.headers.get("cf-region-code") || "").toLowerCase().replace(/[^a-z]/g, "");
-    const city = (context.request.headers.get("cf-ipcity") || "").toLowerCase().replace(/[^a-z]/g, "");
+    const cf = context.request.cf || {};
+    
+    function normalizeGeo(str) {
+      if (!str) return "";
+      return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+    }
+
+    const country = normalizeGeo(context.request.headers.get("cf-ipcountry") || cf.country);
+    const region = normalizeGeo(cf.region || cf.regionCode || context.request.headers.get("cf-region"));
+    const city = normalizeGeo(cf.city || context.request.headers.get("cf-ipcity"));
 
     // 0. Buscar configurações do Supabase
     let settings = {};

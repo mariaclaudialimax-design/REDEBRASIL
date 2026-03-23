@@ -80,7 +80,11 @@ export async function trackEvent(data: {
       // @ts-ignore - Allow eventID for deduplication
       window.fbq('track', 'PageView', {
         content_ids: [product?.id],
-        content_type: 'product'
+        content_name: product?.name,
+        content_category: product?.platform,
+        content_type: 'product',
+        value: product?.price || 1.0,
+        currency: 'BRL'
       }, { eventID: event_id });
     } else {
       // @ts-ignore - Allow eventID for deduplication
