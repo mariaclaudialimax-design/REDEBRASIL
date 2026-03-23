@@ -10,6 +10,7 @@ import {
   Mail, Apple, Chrome, ChevronDown
 } from 'lucide-react';
 import { AuthModal } from './AuthModal';
+import { trackWhatsAppClick } from '@/src/lib/tracking';
 
 export function Sidebar() {
   const [user, setUser] = useState<any>(null);
@@ -199,6 +200,7 @@ export function Sidebar() {
           href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq"
           target="_blank"
           rel="noopener noreferrer"
+          onClick={trackWhatsAppClick}
           className="block w-full bg-white text-emerald-600 py-3 rounded-2xl font-bold text-center hover:bg-emerald-50 transition-all relative z-10"
         >
           Entrar no Grupo

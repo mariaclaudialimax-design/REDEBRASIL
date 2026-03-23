@@ -218,3 +218,30 @@ export async function trackPageView(url: string) {
     });
   } catch (err) {}
 }
+
+export async function trackWhatsAppClick() {
+  const event_id = crypto.randomUUID();
+  const settings = await getSettings();
+
+  if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
+    // @ts-ignore
+    window.fbq('track', 'Lead', { content_name: 'WhatsApp Group' }, { eventID: event_id });
+  }
+
+  // Server Tracking for WhatsApp Click
+  try {
+    await fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_id,
+        event_type: 'lead',
+        product_name: 'WhatsApp Group',
+        gclid: getCookie('gclid') || getUrlParam('gclid'),
+        fbp: getFbp(),
+        fbc: getCookie('_fbc'),
+        user_agent: navigator.userAgent
+      })
+    });
+  } catch (err) {}
+}

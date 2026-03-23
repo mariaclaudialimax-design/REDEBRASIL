@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
-import { trackEvent } from '@/src/lib/tracking';
+import { trackEvent, getCookie, getUrlParam } from '@/src/lib/tracking';
 import { CheckCircle, ExternalLink, ChevronDown, ChevronUp, ChevronRight, ShoppingBag, TrendingUp, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Comments } from '@/src/components/Comments';
@@ -91,8 +91,23 @@ export function ProductDetail() {
     // Short technical delay for browser pixel
     await new Promise(resolve => setTimeout(resolve, 200));
 
+    // Setup affiliate URL with UTM tags
+    let finalUrl = product.affiliate_url;
+    const utmSource = getCookie('utm_source') || getUrlParam('utm_source');
+    
+    if (utmSource) {
+      try {
+        const urlObj = new URL(finalUrl);
+        urlObj.searchParams.set('utm_source', utmSource);
+        urlObj.searchParams.set('subid', utmSource);
+        finalUrl = urlObj.toString();
+      } catch (e) {
+        // Fallback for invalid URLs
+      }
+    }
+
     // Redirect to affiliate URL
-    window.location.href = product.affiliate_url;
+    window.location.href = finalUrl;
   };
 
   const getPlatformStyles = (platform: string) => {
@@ -139,9 +154,9 @@ export function ProductDetail() {
     <div className="max-w-7xl mx-auto px-6 py-4 md:py-8">
       <Helmet>
         <title>{`🔥 ${product.name} por R$ ${product.price.toLocaleString('pt-BR')} na ${product.platform} | RedeBrasil`}</title>
-        <meta name="description" content={`Oferta Imperdível! ${product.name} por apenas R$ ${product.price.toLocaleString('pt-BR')}. Confira essa e outras promoções na RedeBrasil.`} />
-        <meta property="og:title" content={`${product.name} - R$ ${product.price.toLocaleString('pt-BR')}`} />
-        <meta property="og:description" content={`Confira agora essa oferta garimpada da ${product.platform} na RedeBrasil.`} />
+        <meta name="description" content={`De R$ ${product.original_price?.toLocaleString('pt-BR')} por R$ ${product.price.toLocaleString('pt-BR')}! Corre que acaba rápido! 🏃‍♂️💨`} />
+        <meta property="og:title" content={`${product.name} 🛒🔥`} />
+        <meta property="og:description" content={`De R$ ${product.original_price?.toLocaleString('pt-BR')} por R$ ${product.price.toLocaleString('pt-BR')}! Corre que acaba rápido! 🏃‍♂️💨`} />
         <meta property="og:image" content={product.image_url} />
         <meta property="og:url" content={window.location.href} />
         <meta property="og:type" content="product" />

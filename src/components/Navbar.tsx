@@ -5,9 +5,9 @@ import { Product } from '@/src/types';
 import { 
   ShoppingBag, Search, Menu, X, ChevronRight, 
   User, Home, Ticket, MessageCircle, Send, ShieldCheck, LogOut,
-  Bookmark, ThumbsUp
+  Bookmark, ThumbsUp 
 } from 'lucide-react';
-
+import { trackWhatsAppClick } from '@/src/lib/tracking';
 
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -299,6 +299,7 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
                       href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq" 
                       target="_blank" 
                       rel="noopener noreferrer" 
+                      onClick={trackWhatsAppClick}
                       className="flex flex-col items-center justify-center p-4 bg-emerald-50 rounded-2xl border border-emerald-100 text-emerald-600 gap-2 hover:bg-emerald-500 hover:text-white transition-all group"
                     >
                        <MessageCircle size={24} className="group-hover:scale-110 transition-transform" />
