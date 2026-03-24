@@ -365,12 +365,17 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
                            </div>
                            Meu Perfil
                         </Link>
-                        <button onClick={() => setIsMenuOpen(false)} className="flex items-center gap-4 p-4 bg-gray-100/50 rounded-2xl text-[10px] font-black uppercase tracking-widest text-gray-600 hover:bg-white hover:shadow-sm transition-all border border-transparent hover:border-gray-100 group">
+                        <Link 
+                          to="/perfil" 
+                          state={{ tab: 'saved' }}
+                          onClick={() => setIsMenuOpen(false)} 
+                          className="flex items-center gap-4 p-4 bg-gray-100/50 rounded-2xl text-[10px] font-black uppercase tracking-widest text-gray-600 hover:bg-white hover:shadow-sm transition-all border border-transparent hover:border-gray-100 group"
+                        >
                            <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm group-hover:text-primary transition-colors">
                              <Bookmark size={16} />
                            </div>
                            Meus Salvos
-                        </button>
+                        </Link>
                      </div>
                   </div>
                 )}

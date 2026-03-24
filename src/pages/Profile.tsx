@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
@@ -43,7 +44,14 @@ export default function Profile() {
   const [savedProducts, setSavedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState<'saved' | 'settings'>('saved');
+
+  useEffect(() => {
+    if (location.state?.tab) {
+      setActiveTab(location.state.tab);
+    }
+  }, [location.state]);
 
   useEffect(() => {
     fetchUserAndData();
