@@ -81,13 +81,13 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
                 if (isMobile) setIsSidebarOpen(false);
               }}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-md transition-all relative group ${
-                activeTab === item.id 
-                  ? 'bg-white/10 text-primary' 
-                  : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                activeTab === item.id
+                  ? 'bg-white/10 text-primary'
+                  : 'text-gray-300 hover:bg-white/5 hover:text-white'
               }`}
             >
-              <item.icon size={20} className={activeTab === item.id ? 'text-primary' : 'text-gray-500'} />
-              <span className={`text-xs font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap transition-opacity duration-300 ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>
+              <item.icon size={20} className="shrink-0" />
+              <span className={`text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-opacity duration-300 ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>
                 {item.label}
               </span>
               {activeTab === item.id && (
@@ -98,19 +98,22 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
         </nav>
 
         <div className="p-4 border-t border-white/5 space-y-2 shrink-0">
-          <button 
-            onClick={() => navigate('/')}
-            className="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white transition-all rounded-md"
+          <button
+            onClick={() => {
+              const isConfirmed = window.confirm("Certeza que deseja visualizar o site?");
+              if (isConfirmed) window.open('/', '_blank');
+            }}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-md text-gray-300 hover:bg-white/5 hover:text-white transition-all group"
           >
-            <Globe size={18} />
-            {(isSidebarOpen || isMobile) && <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Ver Site</span>}
+            <ExternalLink size={20} className="shrink-0" />
+            <span className={`text-[11px] font-bold uppercase tracking-wider transition-opacity ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>Ver Site</span>
           </button>
-          <button 
+          <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 text-red-500 hover:bg-red-500/10 transition-all rounded-md"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-md text-red-400 hover:bg-red-500/10 transition-all group"
           >
-            <LogOut size={18} />
-            {(isSidebarOpen || isMobile) && <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Sair</span>}
+            <LogOut size={20} className="shrink-0" />
+            <span className={`text-[11px] font-bold uppercase tracking-wider transition-opacity ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>Sair</span>
           </button>
         </div>
       </motion.aside>

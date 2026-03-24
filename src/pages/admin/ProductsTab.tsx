@@ -240,8 +240,8 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                   </div>
                 </td>
                 <td className="px-8 py-4">
-                  <div className="text-sm font-bold text-gray-900">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-                  <div className="text-[10px] text-gray-400 line-through">R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                  <div className="text-sm font-bold text-gray-900 whitespace-nowrap">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                  <div className="text-[10px] text-gray-400 line-through whitespace-nowrap">R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                 </td>
                 <td className="px-8 py-4 text-center">
                    <div className="inline-flex px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[9px] font-bold uppercase  border border-emerald-100">
