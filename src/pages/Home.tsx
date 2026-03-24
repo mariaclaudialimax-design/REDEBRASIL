@@ -3,9 +3,12 @@ import { useLocation, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
-import { ShoppingBag, Flame, Clock, MessageSquare, Star, Ticket, ChevronRight } from 'lucide-react';
-import { motion } from 'motion/react';
+import { ShoppingBag, Flame, Clock, MessageSquare, Star, Ticket, ChevronRight, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { ProductListCard } from '@/src/components/ProductListCard';
+import useSWR from 'swr';
+
+const fetcher = (url: string) => fetch(url).then(res => res.json());
 
 interface HomeProps {
   searchQuery?: string;
@@ -14,9 +17,7 @@ interface HomeProps {
 }
 
 export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSelect }: HomeProps) {
-  const [products, setProducts] = useState<Product[]>([]);
   const [featuredCoupons, setFeaturedCoupons] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('Destaques');
   const location = useLocation();
 
@@ -27,6 +28,19 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     { name: 'Comentadas', icon: <MessageSquare size={14} /> },
   ];
 
+  // Using SWR for automated caching and background revalidation
+  const { data: productsData, error: productsError, isLoading: productsLoading } = useSWR(
+    `/api/products?platform=${selectedPlatform || 'null'}&limit=60`,
+    fetcher,
+    {
+      revalidateOnFocus: false,
+      dedupingInterval: 60000, // 1 minute
+    }
+  );
+
+  const products = productsData?.data || [];
+  const loading = productsLoading;
+
   useEffect(() => {
     if (location.state?.platform !== undefined && onPlatformSelect) {
       onPlatformSelect(location.state.platform);
@@ -35,22 +49,15 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   }, [location.state, onPlatformSelect]);
 
   useEffect(() => {
-    async function fetchData() {
-      const [productsRes, couponsRes] = await Promise.all([
-        supabase.from('products').select('*').order('created_at', { ascending: false }),
-        supabase.from('coupons').select('*').limit(3).order('created_at', { ascending: false })
-      ]);
-
-      if (productsRes.data) setProducts(productsRes.data);
-      if (couponsRes.data) setFeaturedCoupons(couponsRes.data);
-      setLoading(false);
+    async function fetchCoupons() {
+      const { data } = await supabase.from('coupons').select('*').limit(3).order('created_at', { ascending: false });
+      if (data) setFeaturedCoupons(data);
     }
-
-    fetchData();
+    fetchCoupons();
   }, []);
 
   const availablePlatforms = useMemo(() => {
-    const defaultPlatforms = [
+    return [
       { name: 'Amazon', icon: 'https://www.google.com/s2/favicons?domain=amazon.com.br&sz=32' },
       { name: 'Mercado Livre', icon: 'https://www.google.com/s2/favicons?domain=mercadolivre.com.br&sz=32' },
       { name: 'Shopee', icon: 'https://www.google.com/s2/favicons?domain=shopee.com.br&sz=32' },
@@ -58,19 +65,16 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       { name: 'Magalu', icon: 'https://www.google.com/s2/favicons?domain=magazineluiza.com.br&sz=32' },
       { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
     ];
-
-    const platformNamesInProducts = Array.from(new Set(products.map(p => p.platform)));
-    return defaultPlatforms.filter(p => platformNamesInProducts.includes(p.name));
-  }, [products]);
+  }, []);
 
   const filteredProducts = useMemo(() => {
-    return products.filter(product => {
+    if (!products) return [];
+    return products.filter((product: Product) => {
       const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          product.description.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesPlatform = selectedPlatform ? product.platform === selectedPlatform : true;
-      return matchesSearch && matchesPlatform;
+                           product.description.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesSearch;
     });
-  }, [products, searchQuery, selectedPlatform]);
+  }, [products, searchQuery]);
 
   const websiteSchema = {
     "@context": "https://schema.org",
@@ -147,7 +151,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
                     className="bg-gray-50 hover:bg-primary/5 p-4 rounded-2xl border border-transparent hover:border-primary/20 transition-all group/coupon"
                   >
                     <span className="text-[10px] font-black uppercase tracking-widest text-primary-dark block mb-1">
-                      {coupon.store}
+                      {coupon.store || coupon.platform}
                     </span>
                     <p className="text-sm font-bold text-gray-900 line-clamp-1 mb-2 group-hover/coupon:text-primary-dark transition-colors">
                       {coupon.description}
@@ -201,9 +205,11 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           </div>
         ) : (
           <div className="space-y-6">
-            {filteredProducts.map((product) => (
-              <ProductListCard key={product.id} product={product} />
-            ))}
+            <AnimatePresence mode="popLayout">
+              {filteredProducts.map((product) => (
+                <ProductListCard key={product.id} product={product} />
+              ))}
+            </AnimatePresence>
           </div>
         )}
 
