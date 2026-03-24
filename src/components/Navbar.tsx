@@ -171,10 +171,24 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
             
             <button 
               onClick={() => setIsMenuOpen(true)}
-              className="md:hidden p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              className="lg:hidden p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
             >
               <Menu size={24} />
             </button>
+          </div>
+        </div>
+
+        {/* Mobile Search Bar (Below Header) */}
+        <div className="lg:hidden px-4 pb-3 w-full">
+          <div className="relative">
+             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+             <input
+               type="text"
+               placeholder="Buscar ofertas imperdíveis..."
+               value={searchQuery}
+               onChange={handleSearch}
+               className="w-full pl-10 pr-4 py-2.5 bg-gray-100 border-none rounded-xl text-sm focus:ring-2 focus:ring-primary outline-none transition-all"
+             />
           </div>
         </div>
       </header>
@@ -248,18 +262,6 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
               </div>
 
               <div className="p-6 space-y-8 flex-grow">
-                {/* Search Section */}
-                <div className="relative group">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary transition-colors" size={18} />
-                  <input
-                    type="text"
-                    placeholder="Buscar ofertas imperdíveis..."
-                    value={searchQuery}
-                    onChange={handleSearch}
-                    className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-transparent focus:border-primary/20 focus:bg-white rounded-2xl text-sm font-medium outline-none transition-all"
-                  />
-                </div>
-
                 {/* Navigation Section */}
                 <div className="space-y-3">
                    <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] px-2 mb-4">Navegação Principal</h5>

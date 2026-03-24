@@ -9,7 +9,43 @@ import { ProductListCard } from '@/src/components/ProductListCard';
 import { BannerRenderer } from '@/src/components/BannerRenderer';
 import useSWR from 'swr';
 
-const fetcher = (url: string) => fetch(url).then(res => res.json());
+const fetcher = async (url: string) => {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('API down locally');
+    return await res.json();
+  } catch (err) {
+    console.log('⚡ Fallback Local ativado para:', url);
+    // Extrai o path
+    const path = url.split('?')[0];
+    
+    // Tratativa para produtos
+    if (path === '/api/products') {
+      const urlObj = new URL(url, window.location.origin);
+      const platform = urlObj.searchParams.get('platform');
+      
+      let query = supabase.from('products').select('*');
+      if (platform && platform !== 'null') query = query.eq('platform', platform);
+      
+      const { data, error } = await query
+        .order('created_at', { ascending: false })
+        .limit(60);
+        
+      if (error) throw error;
+      return { data: data || [] };
+    }
+    
+    // Tratativa para plataformas disponíveis
+    if (path === '/api/platforms') {
+      const { data, error } = await supabase.from('products').select('platform');
+      if (error) throw error;
+      const validPlatforms = data?.map(p => p.platform).filter(Boolean) || [];
+      return [...new Set(validPlatforms)];
+    }
+    
+    return null;
+  }
+};
 
 interface HomeProps {
   searchQuery?: string;
@@ -19,15 +55,7 @@ interface HomeProps {
 
 export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSelect }: HomeProps) {
   const [featuredCoupons, setFeaturedCoupons] = useState<any[]>([]);
-  const [activeFilter, setActiveFilter] = useState('Destaques');
   const location = useLocation();
-
-  const filters = [
-    { name: 'Destaques', icon: <Star size={14} /> },
-    { name: 'Recentes', icon: <Clock size={14} /> },
-    { name: 'Quentes', icon: <Flame size={14} /> },
-    { name: 'Comentadas', icon: <MessageSquare size={14} /> },
-  ];
 
   // Using SWR for automated caching and background revalidation
   const { data: productsData, error: productsError, isLoading: productsLoading } = useSWR(
@@ -96,7 +124,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 w-full">
       <Helmet>
         <title>Rede Brasil Ofertas - Promoções, Cupons e Ofertas Verificadas</title>
         <meta name="description" content="Encontre as melhores promoções, ofertas reais e cupons de desconto das maiores lojas do Brasil como Shopee, Amazon e Mercado Livre. Economize agora na Rede Brasil Ofertas!" />
@@ -109,17 +137,12 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         </script>
       </Helmet>
 
-      {/* Hero Top Banner (Desktop & Mobile) */}
-      <div className="w-full mb-6">
-        <BannerRenderer position="home_top" className="aspect-[21/9] sm:aspect-[32/9] rounded-3xl" />
-      </div>
-
-      {/* Platform Category Bar */}
-      <div className="flex items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar scrollbar-hide">
+      {/* Platform Category Bar - Mobile Only */}
+      <div className="flex lg:hidden items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar scrollbar-hide">
         <button
           onClick={() => onPlatformSelect?.(null)}
-          className={`h-[48px] flex items-center justify-center px-8 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
-            !selectedPlatform ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
+          className={`h-11 flex items-center justify-center px-8 rounded-2xl font-bold text-[11px] uppercase transition-all border-2 ${
+            !selectedPlatform ? 'bg-primary border-primary text-gray-900 shadow-md shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500'
           }`}
         >
           Todas as Lojas
@@ -128,17 +151,19 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           <button
             key={platform.name}
             onClick={() => onPlatformSelect?.(platform.name)}
-            className={`h-[48px] flex items-center gap-3 px-6 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
-              selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
+            className={`h-11 flex items-center justify-center px-7 rounded-2xl font-bold text-[11px] uppercase transition-all border-2 ${
+              selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-md shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500'
             }`}
           >
-            <img src={platform.icon} className="w-5 h-5 object-contain pointer-events-none" alt={platform.name} />
-            <span className="leading-none pt-[2px]">{platform.name}</span>
+            <div className="flex items-center gap-2.5">
+               <img src={platform.icon} className="w-4 h-4 object-contain" alt={platform.name} />
+               <span className="leading-none">{platform.name}</span>
+            </div>
           </button>
         ))}
       </div>
 
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 w-full">
         {/* Featured Coupons Section */}
         {!selectedPlatform && !searchQuery && featuredCoupons.length > 0 && (
           <div className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 border border-gray-100 shadow-sm overflow-hidden relative group">
@@ -183,27 +208,17 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           </div>
         )}
 
-        {/* Filter Tabs */}
-        <div className="w-full flex items-center gap-4 sm:gap-6 border-b border-gray-200 pb-4 overflow-x-auto scrollbar-hide no-scrollbar max-w-[calc(100vw-2rem)] sm:max-w-full">
-          {filters.map((filter) => (
-            <button
-              key={filter.name}
-              onClick={() => setActiveFilter(filter.name)}
-              className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all relative pb-4 shrink-0 whitespace-nowrap ${
-                activeFilter === filter.name ? 'text-primary-dark' : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              {filter.icon}
-              {filter.name}
-              {activeFilter === filter.name && (
-                <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-1 bg-primary rounded-full" />
-              )}
-            </button>
-          ))}
-        </div>
+
+
+        {/* Desktop Top Feed Banner */}
+        <BannerRenderer 
+          position="feed_inline" 
+          index={0} 
+          className="hidden lg:block w-full aspect-[21/5] rounded-[2rem]" 
+        />
 
         {loading ? (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-6 w-full">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 animate-pulse flex gap-8">
                 <div className="bg-gray-200 w-40 h-40 rounded-2xl shrink-0"></div>
@@ -216,14 +231,14 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
             ))}
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-6 w-full">
             <AnimatePresence mode="popLayout">
               {filteredProducts.map((product, idx) => (
                 <React.Fragment key={product.id}>
-                  {/* Injeta um Banner In-Feed a cada X produtos */}
+                  {/* Injeta um Banner In-Feed a cada X produtos no Mobile, e a cada Y produtos no Desktop (compensando o index 0 já usado) */}
                   {idx > 0 && idx % 4 === 0 && (
                      <div className="w-full my-6">
-                        <BannerRenderer position="feed_inline" index={idx / 4} className="aspect-[16/5] md:aspect-[21/5] rounded-[2rem]" />
+                        <BannerRenderer position="feed_inline" index={idx / 4 + 1} className="aspect-[16/5] lg:aspect-[21/5] rounded-[2rem]" />
                      </div>
                   )}
                   <ProductListCard product={product} />

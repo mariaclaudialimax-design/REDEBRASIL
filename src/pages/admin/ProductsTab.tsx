@@ -195,7 +195,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+      <div className="flex justify-between items-center bg-white p-4 rounded-md shadow-sm border border-gray-100">
         <div className="relative w-96">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input 
@@ -203,7 +203,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
             placeholder="Buscar produtos..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-2 bg-gray-50 border border-transparent rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+            className="w-full pl-12 pr-4 py-2 bg-gray-50 border border-transparent rounded-md text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
           />
         </div>
         <button
@@ -211,20 +211,20 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
             setEditingProduct({ platform: 'shopee' });
             setIsModalOpen(true);
           }}
-          className="bg-primary text-gray-900 px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 hover:bg-black hover:text-white transition-all shadow-lg shadow-yellow-100"
+          className="bg-primary text-gray-900 px-6 py-2.5 rounded-md font-bold flex items-center gap-2 hover:bg-black hover:text-white transition-all shadow-sm border-blue-500 shadow-blue-100"
         >
           <Plus size={18} /> Novo Produto
         </button>
       </div>
 
-      <div className="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden shadow-2xl">
+      <div className="bg-white rounded-md border border-gray-100 overflow-hidden shadow-sm">
         <table className="w-full text-left">
           <thead>
             <tr className="bg-gray-50/50 border-b border-gray-100">
-              <th className="px-8 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">Produto</th>
-              <th className="px-8 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">Preço</th>
-              <th className="px-8 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">Status</th>
-              <th className="px-8 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Ação</th>
+              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Produto</th>
+              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Preço</th>
+              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-center">Status</th>
+              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-right">Ação</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
@@ -232,19 +232,19 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
               <tr key={product.id} className="hover:bg-gray-50/50 transition-all group">
                 <td className="px-8 py-4">
                   <div className="flex items-center gap-4">
-                    <img src={product.image_url} className="w-12 h-12 rounded-xl object-cover border border-gray-100" />
+                    <img src={product.image_url} className="w-12 h-12 rounded-md object-cover border border-gray-100" />
                     <div>
                       <div className="text-sm font-bold text-gray-900 group-hover:text-primary-dark transition-colors">{product.name}</div>
-                      <div className="text-[10px] text-gray-400 font-medium truncate w-48 italic">{product.slug}</div>
+                      <div className="text-[10px] text-gray-400 font-medium truncate w-48 ">{product.slug}</div>
                     </div>
                   </div>
                 </td>
                 <td className="px-8 py-4">
-                  <div className="text-sm font-black text-gray-900">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                  <div className="text-sm font-bold text-gray-900">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                   <div className="text-[10px] text-gray-400 line-through">R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                 </td>
                 <td className="px-8 py-4 text-center">
-                   <div className="inline-flex px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[9px] font-black uppercase tracking-widest border border-emerald-100">
+                   <div className="inline-flex px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[9px] font-bold uppercase  border border-emerald-100">
                       Ativo
                    </div>
                 </td>
@@ -255,13 +255,13 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                         setEditingProduct(product);
                         setIsModalOpen(true);
                       }}
-                      className="p-2.5 bg-gray-50 text-gray-400 rounded-xl hover:bg-slate-900 hover:text-white transition-all"
+                      className="p-2.5 bg-gray-50 text-gray-400 rounded-md hover:bg-slate-900 hover:text-white transition-all"
                     >
                       <Edit2 size={16} />
                     </button>
                     <button 
                       onClick={() => handleDelete(product.id)}
-                      className="p-2.5 bg-gray-50 text-gray-400 rounded-xl hover:bg-red-500 hover:text-white transition-all"
+                      className="p-2.5 bg-gray-50 text-gray-400 rounded-md hover:bg-red-500 hover:text-white transition-all"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -288,13 +288,13 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-4xl bg-white rounded-[2.5rem] shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
+              className="relative w-full max-w-4xl bg-white rounded-md shadow-sm overflow-hidden max-h-[90vh] overflow-y-auto"
             >
               <div className="bg-slate-900 p-8 text-white relative">
-                 <h2 className="text-xl font-black italic uppercase tracking-tighter">
+                 <h2 className="text-xl font-bold  uppercase ">
                    {editingProduct?.id ? 'Editar Promoção' : 'Postar Nova Promoção'}
                  </h2>
-                 <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1">
+                 <p className="text-[10px] text-white/40 font-bold uppercase  mt-1">
                    Configurações da Central de Ofertas
                  </p>
                  <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
@@ -303,26 +303,26 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
               <form onSubmit={handleSave} className="p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-6">
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1 mb-2">Imagem de Capa</label>
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1 mb-2">Imagem de Capa</label>
                     <div 
                       onDragEnter={handleDrag}
                       onDragLeave={handleDrag}
                       onDragOver={handleDrag}
                       onDrop={handleDrop}
-                      className={`relative aspect-video rounded-3xl border-2 border-dashed transition-all flex flex-col items-center justify-center overflow-hidden
+                      className={`relative aspect-video rounded-md border-2 border-dashed transition-all flex flex-col items-center justify-center overflow-hidden
                         ${dragActive ? 'border-primary bg-primary/5' : 'border-gray-100 bg-gray-50'}
                         ${editingProduct?.image_url ? 'border-none' : ''}`}
                     >
                       {editingProduct?.image_url ? (
                         <>
-                          <img src={editingProduct.image_url} className="w-full h-full object-cover" />
+                          <img src={editingProduct.image_url} className="w-full h-full object-contain object-center p-2" />
                           <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
                              <button type="button" onClick={() => setEditingProduct({...editingProduct, image_url: ''})} className="bg-white text-red-500 p-2 rounded-full"><Trash2 size={20}/></button>
                           </div>
                         </>
                       ) : (
                         <label className="cursor-pointer flex flex-col items-center gap-2">
-                          {uploading ? <Loader2 className="animate-spin text-primary" size={32} /> : <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-lg"><Upload className="text-gray-400" /></div>}
+                          {uploading ? <Loader2 className="animate-spin text-primary" size={32} /> : <div className="w-12 h-12 bg-white rounded-md flex items-center justify-center shadow-sm"><Upload className="text-gray-400" /></div>}
                           <span className="text-xs font-bold text-gray-400">Arraste ou clique para enviar</span>
                           <input type="file" className="hidden" onChange={handleImageUpload} accept="image/*" />
                         </label>
@@ -332,13 +332,13 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
                   <div className="space-y-4">
                     <div className="space-y-2">
-                       <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1">Título da Oferta</label>
+                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Título da Oferta</label>
                        <div className="relative">
                           <Tag className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
                           <input 
                             required 
                             type="text" 
-                            className="w-full bg-gray-50 border border-transparent rounded-2xl py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                            className="w-full bg-gray-50 border border-transparent rounded-md py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
                             value={editingProduct?.name || ''}
                             onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
                           />
@@ -347,20 +347,20 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
                     <div className="grid grid-cols-2 gap-4">
                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1">Preço Atual</label>
+                          <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Preço Atual</label>
                           <input 
                             required 
                             type="number" step="0.01"
-                            className="w-full bg-gray-50 border border-transparent rounded-2xl py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                            className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
                             value={editingProduct?.price || ''}
                             onChange={(e) => setEditingProduct({ ...editingProduct, price: parseFloat(e.target.value) })}
                           />
                        </div>
                        <div className="space-y-2">
-                          <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1">Preço Original</label>
+                          <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Preço Original</label>
                           <input 
                             type="number" step="0.01"
-                            className="w-full bg-gray-50 border border-transparent rounded-2xl py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                            className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
                             value={editingProduct?.old_price || ''}
                             onChange={(e) => setEditingProduct({ ...editingProduct, old_price: parseFloat(e.target.value) })}
                           />
@@ -371,13 +371,13 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
                 <div className="space-y-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1">Link de Afiliado (DeepLink)</label>
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Link de Afiliado (DeepLink)</label>
                     <div className="relative">
                        <LinkIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
                        <input 
                          required 
                          type="url" 
-                         className="w-full bg-gray-50 border border-transparent rounded-2xl py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                         className="w-full bg-gray-50 border border-transparent rounded-md py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
                          value={editingProduct?.affiliate_url || ''}
                          onChange={(e) => setEditingProduct({ ...editingProduct, affiliate_url: e.target.value })}
                        />
@@ -385,9 +385,9 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1">Plataforma</label>
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Plataforma</label>
                     <select 
-                      className="w-full bg-gray-50 border border-transparent rounded-2xl py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
                       value={editingProduct?.platform || 'shopee'}
                       onChange={(e) => setEditingProduct({ ...editingProduct, platform: e.target.value })}
                     >
@@ -400,10 +400,10 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1">Destaques (Bullets - 1 por linha)</label>
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Destaques (Bullets - 1 por linha)</label>
                     <textarea 
                       rows={4}
-                      className="w-full bg-gray-50 border border-transparent rounded-2xl py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
                       value={Array.isArray(editingProduct?.bullet_points) ? editingProduct?.bullet_points.join('\n') : (editingProduct?.bullet_points as unknown as string || '')}
                       onChange={(e) => setEditingProduct({ ...editingProduct, bullet_points: e.target.value as any })}
                       placeholder="Frete Grátis&#10;Melhor Preço do Ano&#10;Garantia de 1 Ano"
@@ -411,10 +411,10 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                   </div>
                   
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block ml-1">Descrição (opcional)</label>
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Descrição (opcional)</label>
                     <textarea 
                       rows={3}
-                      className="w-full bg-gray-50 border border-transparent rounded-2xl py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
                       value={editingProduct?.description || ''}
                       onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
                     />
@@ -422,7 +422,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
                   <button 
                     disabled={loading}
-                    className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-2 group"
+                    className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2 group"
                   >
                     {loading ? <Loader2 className="animate-spin" size={18} /> : (
                       <>

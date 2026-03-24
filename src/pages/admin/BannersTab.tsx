@@ -166,9 +166,9 @@ export function BannersTab() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-md border border-gray-100 shadow-sm">
         <div>
-          <h2 className="text-xl font-black text-gray-900 uppercase tracking-tighter">Gestão de Banners</h2>
+          <h2 className="text-xl font-bold text-gray-900 uppercase ">Gestão de Banners</h2>
           <p className="text-sm text-gray-500 font-medium">Controle as áreas VIPs, carrosséis e banners in-feed do site.</p>
         </div>
         <button 
@@ -181,7 +181,7 @@ export function BannersTab() {
             setImageSourceMode('upload');
             setIsModalOpen(true);
           }}
-          className="flex items-center gap-2 px-6 py-3 bg-primary text-gray-900 font-bold rounded-2xl hover:scale-105 active:scale-95 transition-all shadow-lg shadow-yellow-100 border border-yellow-300"
+          className="flex items-center gap-2 px-6 py-3 bg-primary text-gray-900 font-bold rounded-md hover:scale-105 active:scale-95 transition-all shadow-sm border-blue-500 shadow-blue-100 border border-blue-500 shadow-blue-100"
         >
           <Plus size={20} />
           Novo Banner
@@ -194,16 +194,16 @@ export function BannersTab() {
              <RefreshCw className="animate-spin" />
           </div>
         ) : banners.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-gray-400 bg-white border border-dashed border-gray-200 rounded-3xl">
+          <div className="col-span-full py-12 text-center text-gray-400 bg-white border border-dashed border-gray-200 rounded-md">
              <ImageIcon size={48} className="mx-auto mb-4 opacity-50" />
              <p className="font-bold">Nenhum banner configurado ainda.</p>
           </div>
         ) : (
           banners.map((banner) => (
-            <div key={banner.id} className="bg-white rounded-3xl border border-gray-100 overflow-hidden shadow-sm group hover:shadow-lg transition-all flex flex-col">
+            <div key={banner.id} className="bg-white rounded-md border border-gray-100 overflow-hidden shadow-sm group hover:shadow-sm transition-all flex flex-col">
                <div className="relative aspect-video bg-gray-100 overflow-hidden">
-                  <img src={banner.image_url} alt={banner.title} className={`w-full h-full object-cover transition-transform group-hover:scale-105 ${!banner.active ? 'grayscale opacity-50' : ''}`} />
-                  <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase flex items-center gap-1 border border-white/20">
+                  <img src={banner.image_url} alt={banner.title} className={`w-full h-full object-contain object-center p-2 transition-transform group-hover:scale-105 ${!banner.active ? 'grayscale opacity-50' : ''}`} />
+                  <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white px-3 py-1 rounded-full text-[10px] font-bold  uppercase flex items-center gap-1 border border-white/20">
                      {banner.position === 'home_top' && 'Hero Topo'}
                      {banner.position === 'feed_inline' && 'In-Feed (Meio)'}
                      {banner.position === 'sidebar' && 'Sidebar Dir'}
@@ -211,7 +211,7 @@ export function BannersTab() {
                   </div>
                   {!banner.active && (
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                       <span className="font-black text-white px-4 py-2 border-2 border-white/50 rounded-full tracking-widest text-xs uppercase backdrop-blur-md bg-white/10">Inativo</span>
+                       <span className="font-bold text-white px-4 py-2 border-2 border-white/50 rounded-full  text-xs uppercase backdrop-blur-md bg-white/10">Inativo</span>
                     </div>
                   )}
                </div>
@@ -225,13 +225,13 @@ export function BannersTab() {
                     )}
                   </div>
                   <div className="flex items-center gap-2 pt-4 border-t border-gray-50 flex-wrap">
-                     <button onClick={() => handleToggleActive(banner)} className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all ${banner.active ? 'bg-orange-50 text-orange-600 hover:bg-orange-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}>
+                     <button onClick={() => handleToggleActive(banner)} className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition-all ${banner.active ? 'bg-orange-50 text-orange-600 hover:bg-orange-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}>
                         {banner.active ? <><PowerOff size={14}/>Pausar</> : <><Power size={14}/>Ativar</>}
                      </button>
-                     <button onClick={() => { setEditingBanner(banner); setIsModalOpen(true); }} className="p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-xl transition-colors">
+                     <button onClick={() => { setEditingBanner(banner); setIsModalOpen(true); }} className="p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-md transition-colors">
                         <Edit2 size={16} />
                      </button>
-                     <button onClick={() => handleDelete(banner.id)} className="p-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-xl transition-colors">
+                     <button onClick={() => handleDelete(banner.id)} className="p-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-md transition-colors">
                         <Trash2 size={16} />
                      </button>
                   </div>
@@ -243,7 +243,7 @@ export function BannersTab() {
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4">
-          <div className="bg-white rounded-[2rem] p-6 sm:p-8 w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl relative">
+          <div className="bg-white rounded-md p-6 sm:p-8 w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-sm relative">
             <button
               onClick={() => { setIsModalOpen(false); setEditingBanner(null); }}
               className="absolute top-6 right-6 p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-full transition-all"
@@ -251,65 +251,65 @@ export function BannersTab() {
               <X size={20} />
             </button>
             
-            <h3 className="text-2xl font-black text-gray-900 tracking-tighter uppercase mb-6">
+            <h3 className="text-2xl font-bold text-gray-900  uppercase mb-6">
               {editingBanner?.id ? 'Editar Banner' : 'Novo Banner'}
             </h3>
 
             <form onSubmit={handleSave} className="space-y-6">
               <div className="space-y-4">
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">Título Interno</label>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">Título Interno</label>
                   <input
                     type="text"
                     required
                     value={editingBanner?.title || ''}
                     onChange={(e) => setEditingBanner({ ...editingBanner, title: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
                     placeholder="Ex: Oferta Relâmpago Shopee"
                   />
                 </div>
 
                 <div>
-                   <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">Posição do Banner</label>
+                   <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">Posição do Banner</label>
                    <select
                      value={editingBanner?.position || 'home_top'}
                      onChange={(e) => setEditingBanner({ ...editingBanner, position: e.target.value as any })}
-                     className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
+                     className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
                    >
-                     <option value="home_top">Carrossel Topo (Hero)</option>
-                     <option value="feed_inline">Entre os produtos do Feed</option>
+                     <option value="home_top">Hero Principal (Largura Total)</option>
+                     <option value="feed_inline">In-Feed (No Topo E intercalado com Produtos)</option>
                      <option value="sidebar">Barra Lateral (Apenas Desktop)</option>
                      <option value="mobile_bottom">Fixo no Rodapé (Apenas Mobile)</option>
                    </select>
                 </div>
 
-                <div className="p-4 bg-gray-50 border border-gray-100 rounded-2xl space-y-4">
+                <div className="p-4 bg-gray-50 border border-gray-100 rounded-md space-y-4">
                    <div className="flex items-center gap-4 border-b border-gray-200 pb-4">
-                      <button type="button" onClick={() => setImageSourceMode('upload')} className={`flex-1 font-bold text-xs py-2 rounded-xl transition-all ${imageSourceMode === 'upload' ? 'bg-primary text-gray-900' : 'text-gray-400 hover:bg-gray-200'}`}>Upload e Compressão</button>
-                      <button type="button" onClick={() => setImageSourceMode('url')} className={`flex-1 font-bold text-xs py-2 rounded-xl transition-all ${imageSourceMode === 'url' ? 'bg-primary text-gray-900' : 'text-gray-400 hover:bg-gray-200'}`}>Inserir Link Base</button>
+                      <button type="button" onClick={() => setImageSourceMode('upload')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'upload' ? 'bg-primary text-gray-900' : 'text-gray-400 hover:bg-gray-200'}`}>Upload e Compressão</button>
+                      <button type="button" onClick={() => setImageSourceMode('url')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'url' ? 'bg-primary text-gray-900' : 'text-gray-400 hover:bg-gray-200'}`}>Inserir Link Base</button>
                    </div>
 
                    {imageSourceMode === 'url' ? (
                      <div className="space-y-4">
                        <div>
-                         <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">URL da Imagem (Desktop / Padrão)</label>
+                         <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">URL da Imagem (Desktop / Padrão)</label>
                          <input
                            type="url"
                            required={imageSourceMode === 'url'}
                            value={editingBanner?.image_url || ''}
                            onChange={(e) => setEditingBanner({ ...editingBanner, image_url: e.target.value })}
-                           className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm font-medium"
+                           className="w-full px-4 py-3 bg-white border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm font-medium"
                            placeholder="https://exemplo.com/imagem-desktop.png"
                          />
                        </div>
                        {(editingBanner?.position === 'home_top' || editingBanner?.position === 'feed_inline') && (
                          <div>
-                           <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">URL da Imagem (Apenas Mobile) - Opcional mas recomendado</label>
+                           <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">URL da Imagem (Apenas Mobile) - Opcional mas recomendado</label>
                            <input
                              type="url"
                              value={editingBanner?.image_mobile_url || ''}
                              onChange={(e) => setEditingBanner({ ...editingBanner, image_mobile_url: e.target.value })}
-                             className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm font-medium"
+                             className="w-full px-4 py-3 bg-white border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm font-medium"
                              placeholder="https://exemplo.com/imagem-mobile.png"
                            />
                          </div>
@@ -318,14 +318,14 @@ export function BannersTab() {
                    ) : (
                      <div className="space-y-4">
                         <div className="relative">
-                           <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">
+                           <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">
                              Envie a Imagem (Desktop / Padrão)
-                             {editingBanner?.position === 'home_top' && ' • Rec: 1920x500'}
-                             {editingBanner?.position === 'feed_inline' && ' • Rec: 1200x300'}
+                             {editingBanner?.position === 'home_top' && ' • Rec: 1920x450 (Ultra Wide)'}
+                             {editingBanner?.position === 'feed_inline' && ' • Rec: 1200x280'}
                              {editingBanner?.position === 'sidebar' && ' • Rec: 600x600'}
                              {editingBanner?.position === 'mobile_bottom' && ' • Rec: 1080x250'}
                            </label>
-                           <div className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center transition-all bg-white relative overflow-hidden ${uploadingImage ? 'border-primary bg-yellow-50/50' : 'border-gray-200 hover:border-primary/50'}`}>
+                           <div className={`border-2 border-dashed rounded-md p-8 flex flex-col items-center justify-center text-center transition-all bg-white relative overflow-hidden ${uploadingImage ? 'border-primary bg-gray-50' : 'border-gray-200 hover:border-primary/50'}`}>
                               {uploadingImage ? (
                                 <>
                                   <RefreshCw size={32} className="text-primary animate-spin mb-2" />
@@ -351,12 +351,12 @@ export function BannersTab() {
 
                         {(editingBanner?.position === 'home_top' || editingBanner?.position === 'feed_inline') && (
                            <div className="relative mt-4">
-                              <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">
+                              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">
                                 Envie a Imagem (Mobile) - Opcional
                                 {editingBanner?.position === 'home_top' && ' • Rec: 1080x460 (Ultra-Wide)'}
                                 {editingBanner?.position === 'feed_inline' && ' • Rec: 1080x340 (Largo)'}
                               </label>
-                              <div className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center transition-all bg-white relative overflow-hidden ${uploadingMobileImage ? 'border-primary bg-yellow-50/50' : 'border-gray-200 hover:border-primary/50'}`}>
+                              <div className={`border-2 border-dashed rounded-md p-6 flex flex-col items-center justify-center text-center transition-all bg-white relative overflow-hidden ${uploadingMobileImage ? 'border-primary bg-gray-50' : 'border-gray-200 hover:border-primary/50'}`}>
                                  {uploadingMobileImage ? (
                                    <>
                                      <RefreshCw size={24} className="text-primary animate-spin mb-2" />
@@ -383,31 +383,31 @@ export function BannersTab() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">URL de Destino (Opcional)</label>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">URL de Destino (Opcional)</label>
                   <input
                     type="url"
                     value={editingBanner?.target_url || ''}
                     onChange={(e) => setEditingBanner({ ...editingBanner, target_url: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
                     placeholder="Para onde o banner leva quando clicado?"
                   />
                 </div>
 
                 <div className="flex gap-4">
                    <div className="flex-1">
-                      <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">Status Inicial</label>
-                      <button type="button" onClick={() => setEditingBanner({ ...editingBanner, active: !editingBanner?.active })} className={`w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-xs font-bold transition-all border ${editingBanner?.active ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
+                      <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">Status Inicial</label>
+                      <button type="button" onClick={() => setEditingBanner({ ...editingBanner, active: !editingBanner?.active })} className={`w-full flex items-center justify-center gap-2 py-3 rounded-md text-xs font-bold transition-all border ${editingBanner?.active ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
                          {editingBanner?.active ? <><Power size={16}/> Ativo Agora</> : <><PowerOff size={16}/> Inativo/Rascunho</>}
                       </button>
                    </div>
                    <div className="w-1/3">
-                      <label className="block text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2" title="Define a ordem no carrossel">Ordem (#)</label>
+                      <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2" title="Define a ordem no carrossel">Ordem (#)</label>
                       <input
                         type="number"
                         min="0"
                         value={editingBanner?.order_index || 0}
                         onChange={(e) => setEditingBanner({ ...editingBanner, order_index: parseInt(e.target.value) || 0 })}
-                        className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
+                        className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
                       />
                    </div>
                 </div>
@@ -418,7 +418,7 @@ export function BannersTab() {
                 <button
                   type="submit"
                   disabled={saving || uploadingImage}
-                  className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-gray-900 hover:bg-black text-white font-black uppercase tracking-widest text-sm rounded-2xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-gray-900 hover:bg-black text-white font-bold uppercase  text-sm rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? <RefreshCw className="animate-spin" size={20} /> : <Save size={20} />}
                   {saving ? 'Salvando...' : 'Salvar Banner Principal'}

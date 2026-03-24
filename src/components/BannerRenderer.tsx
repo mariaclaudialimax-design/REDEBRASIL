@@ -1,8 +1,25 @@
 import React from 'react';
 import useSWR from 'swr';
 import { Banner } from '@/src/types';
+import { supabase } from '@/src/lib/supabase';
 
-const fetcher = (url: string) => fetch(url).then(res => res.json());
+const fetcher = async (url: string) => {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('API not available locally');
+    return await res.json();
+  } catch (err) {
+    // Fallback poderoso para ambiente de desenvolvimento local (Vite puro)
+    console.log('⚡ Fallback Local ativado para Banners');
+    const { data } = await supabase
+      .from('banners')
+      .select('*')
+      .eq('active', true)
+      .order('position', { ascending: true })
+      .order('order_index', { ascending: true });
+    return data || [];
+  }
+};
 
 interface BannerRendererProps {
   position: 'home_top' | 'feed_inline' | 'sidebar' | 'mobile_bottom';

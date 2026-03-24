@@ -80,7 +80,9 @@ function AppContent() {
       <main className="flex-grow">
         <Routes>
           <Route path="/" element={
-            <MainLayout>
+            <MainLayout topContent={
+              <BannerRenderer position="home_top" className="aspect-[21/9] md:aspect-[5/1] lg:aspect-[6/1] rounded-[2rem]" />
+            }>
               <Home 
                 searchQuery={searchQuery} 
                 selectedPlatform={selectedPlatform}

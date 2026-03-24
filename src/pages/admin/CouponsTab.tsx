@@ -101,7 +101,7 @@ export function CouponsTab() {
             placeholder="Buscar cupons..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-white border border-gray-100 rounded-2xl shadow-sm focus:ring-2 focus:ring-primary outline-none transition-all"
+            className="w-full pl-12 pr-4 py-3 bg-white border border-gray-100 rounded-md shadow-sm focus:ring-2 focus:ring-primary outline-none transition-all"
           />
         </div>
         <button
@@ -116,7 +116,7 @@ export function CouponsTab() {
             });
             setIsModalOpen(true);
           }}
-          className="bg-primary text-gray-900 px-8 py-3 rounded-2xl font-bold flex items-center gap-2 hover:bg-primary-dark transition-all shadow-lg shadow-yellow-100"
+          className="bg-primary text-gray-900 px-8 py-3 rounded-md font-bold flex items-center gap-2 hover:bg-primary-dark transition-all shadow-sm border-blue-500 shadow-blue-100"
         >
           <Plus size={20} /> Novo Cupom
         </button>
@@ -127,10 +127,10 @@ export function CouponsTab() {
           <motion.div 
             key={coupon.id}
             layout
-            className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm hover:shadow-md transition-all group"
+            className="bg-white p-6 rounded-md border border-gray-100 shadow-sm hover:shadow-md transition-all group"
           >
             <div className="flex justify-between items-start mb-4">
-              <div className="bg-primary/10 p-3 rounded-2xl text-primary-dark shrink-0">
+              <div className="bg-primary/10 p-3 rounded-md text-primary-dark shrink-0">
                 <Ticket size={24} />
               </div>
               <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -140,12 +140,12 @@ export function CouponsTab() {
             </div>
             
             <h3 className="font-bold text-gray-900 line-clamp-1">{coupon.title}</h3>
-            <div className="mt-2 text-sm text-gray-500 font-medium">Código: <span className="text-primary-dark font-black">{coupon.code}</span></div>
+            <div className="mt-2 text-sm text-gray-500 font-medium">Código: <span className="text-primary-dark font-bold">{coupon.code}</span></div>
             
             <div className="mt-4 pt-4 border-t border-gray-50 flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full">{coupon.platform}</span>
+              <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full">{coupon.platform}</span>
               {coupon.discount_value && (
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{coupon.discount_value} OFF</span>
+                <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{coupon.discount_value} OFF</span>
               )}
             </div>
           </motion.div>
@@ -160,7 +160,7 @@ export function CouponsTab() {
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl"
+            className="bg-white w-full max-w-2xl rounded-md shadow-sm"
           >
             <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-white z-10 rounded-t-3xl">
               <h2 className="text-2xl font-bold text-gray-900">{editingCoupon?.id ? 'Editar Cupom' : 'Novo Cupom'}</h2>
@@ -173,25 +173,25 @@ export function CouponsTab() {
                   <label className="block text-sm font-bold text-gray-700 mb-2">Título do Cupom</label>
                   <input type="text" required value={editingCoupon?.title || ''}
                     onChange={(e) => setEditingCoupon({ ...editingCoupon, title: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary outline-none" placeholder="Ex: R$ 50 OFF em Eletrônicos" />
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" placeholder="Ex: R$ 50 OFF em Eletrônicos" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-2">Código do Cupom</label>
                   <input type="text" required value={editingCoupon?.code || ''}
                     onChange={(e) => setEditingCoupon({ ...editingCoupon, code: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary outline-none" placeholder="Ex: BEMVINDO50" />
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" placeholder="Ex: BEMVINDO50" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-2">Valor do Desconto (Opcional)</label>
                   <input type="text" value={editingCoupon?.discount_value || ''}
                     onChange={(e) => setEditingCoupon({ ...editingCoupon, discount_value: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary outline-none" placeholder="Ex: R$ 50 ou 10%" />
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" placeholder="Ex: R$ 50 ou 10%" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-2">Plataforma</label>
                   <select value={editingCoupon?.platform || 'Shopee'}
                     onChange={(e) => setEditingCoupon({ ...editingCoupon, platform: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary outline-none"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none"
                   >
                     <option value="Shopee">Shopee</option>
                     <option value="Amazon">Amazon</option>
@@ -206,7 +206,7 @@ export function CouponsTab() {
                 <label className="block text-sm font-bold text-gray-700 mb-2">Link de Afiliado/Destino</label>
                 <input type="url" required value={editingCoupon?.affiliate_url || ''}
                   onChange={(e) => setEditingCoupon({ ...editingCoupon, affiliate_url: e.target.value })}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary outline-none" placeholder="https://..." />
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" placeholder="https://..." />
               </div>
 
               <div>
@@ -215,13 +215,13 @@ export function CouponsTab() {
                   <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                   <input type="date" value={editingCoupon?.expiry_date ? editingCoupon.expiry_date.split('T')[0] : ''}
                     onChange={(e) => setEditingCoupon({ ...editingCoupon, expiry_date: e.target.value })}
-                    className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary outline-none" />
+                    className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" />
                 </div>
               </div>
 
               <div className="flex justify-end gap-4 pt-4">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-8 py-4 text-gray-500 font-bold hover:text-gray-900 transition-colors">Cancelar</button>
-                <button type="submit" disabled={loading} className="bg-primary text-gray-900 px-12 py-4 rounded-xl font-bold flex items-center gap-2 hover:bg-primary-dark transition-all disabled:opacity-50">
+                <button type="submit" disabled={loading} className="bg-primary text-gray-900 px-12 py-4 rounded-md font-bold flex items-center gap-2 hover:bg-primary-dark transition-all disabled:opacity-50">
                   {loading ? <Loader2 className="animate-spin" /> : <><Save size={20} /> Salvar Cupom</>}
                 </button>
               </div>

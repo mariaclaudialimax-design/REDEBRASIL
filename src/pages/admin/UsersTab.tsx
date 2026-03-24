@@ -136,20 +136,20 @@ export function UsersTab() {
     <div className="space-y-6">
       {/* Header Status */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-slate-900 p-6 rounded-3xl border border-white/5 shadow-2xl relative overflow-hidden flex items-center justify-between">
+        <div className="bg-slate-900 p-6 rounded-md border border-white/5 shadow-sm relative overflow-hidden flex items-center justify-between">
            <div className="relative z-10">
-              <h3 className="text-white font-black italic tracking-tighter text-lg uppercase">Gestão da Central de Operação</h3>
-              <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest leading-none mt-1">Status: Servidor Ativo e Seguro</p>
+              <h3 className="text-white font-bold   text-lg uppercase">Gestão da Central de Operação</h3>
+              <p className="text-[10px] text-white/40 font-bold uppercase  leading-none mt-1">Status: Servidor Ativo e Seguro</p>
            </div>
            <div className="relative z-10 text-right">
-              <div className="text-3xl font-black text-primary italic leading-none">{users.length}</div>
-              <div className="text-[9px] font-black text-white/20 uppercase tracking-widest">Colaboradores</div>
+              <div className="text-3xl font-bold text-primary  leading-none">{users.length}</div>
+              <div className="text-[9px] font-bold text-white/20 uppercase ">Colaboradores</div>
            </div>
         </div>
       </div>
 
       {/* Control Bar */}
-      <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-3xl border border-gray-100 shadow-sm">
+      <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-md border border-gray-100 shadow-sm">
         <div className="relative w-full md:w-96">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input 
@@ -157,25 +157,25 @@ export function UsersTab() {
             placeholder="Buscar por nome, e-mail ou @username..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-2.5 bg-gray-50 border border-transparent rounded-2xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+            className="w-full pl-12 pr-4 py-2.5 bg-gray-50 border border-transparent rounded-md text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
           />
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="bg-primary text-gray-900 px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] flex items-center gap-2 hover:bg-black hover:text-white transition-all shadow-xl shadow-yellow-100"
+          className="bg-primary text-gray-900 px-8 py-3 rounded-md font-bold text-[10px] uppercase tracking-[0.2em] flex items-center gap-2 hover:bg-black hover:text-white transition-all shadow-sm border-blue-500 shadow-blue-100"
         >
           <Plus size={18} /> Novo Operador
         </button>
       </div>
 
       {/* Users List */}
-      <div className="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden shadow-2xl">
+      <div className="bg-white rounded-md border border-gray-100 overflow-hidden shadow-sm">
         <table className="w-full text-left">
           <thead>
             <tr className="bg-slate-50/50 border-b border-gray-100">
-               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Operador / Identificação</th>
-               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Acesso</th>
-               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Ação</th>
+               <th className="px-8 py-5 text-[10px] font-bold text-slate-400 uppercase ">Operador / Identificação</th>
+               <th className="px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-center">Acesso</th>
+               <th className="px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-right">Ação</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
@@ -183,11 +183,11 @@ export function UsersTab() {
               <tr key={user.id} className="hover:bg-slate-50/50 transition-all group">
                 <td className="px-8 py-5">
                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-slate-100 rounded-2xl border border-slate-200 flex items-center justify-center text-slate-400 overflow-hidden shrink-0">
+                      <div className="w-12 h-12 bg-slate-100 rounded-md border border-slate-200 flex items-center justify-center text-slate-400 overflow-hidden shrink-0">
                          {user.avatar_url ? <img src={user.avatar_url} className="w-full h-full object-cover" /> : <User size={20} />}
                       </div>
                       <div>
-                         <div className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
+                         <div className="text-sm font-bold text-slate-900  flex items-center gap-2">
                            {user.full_name || 'Operador'}
                            {user.username && <span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-400 font-bold lowercase">@{user.username}</span>}
                          </div>
@@ -198,7 +198,7 @@ export function UsersTab() {
                    </div>
                 </td>
                 <td className="px-8 py-5 text-center">
-                   <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-xl border font-black text-[9px] uppercase tracking-widest ${
+                   <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-md border font-bold text-[9px] uppercase  ${
                       user.role === 'admin' ? 'bg-red-50 text-red-500 border-red-100' :
                       user.role === 'editor' ? 'bg-indigo-50 text-indigo-500 border-indigo-100' :
                       'bg-gray-50 text-gray-400 border-gray-100'
@@ -209,7 +209,7 @@ export function UsersTab() {
                 <td className="px-8 py-5 text-right">
                    <button 
                       onClick={() => handleEditClick(user)}
-                      className="p-3 bg-gray-50 text-slate-400 rounded-xl hover:bg-slate-900 hover:text-white transition-all border border-gray-100 shadow-sm"
+                      className="p-3 bg-gray-50 text-slate-400 rounded-md hover:bg-slate-900 hover:text-white transition-all border border-gray-100 shadow-sm"
                    >
                       <Edit2 size={16} />
                    </button>
@@ -226,50 +226,50 @@ export function UsersTab() {
         {isModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsModalOpen(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-md shadow-sm overflow-hidden max-h-[90vh] overflow-y-auto">
               <div className="bg-slate-900 p-8 text-white relative">
-                 <h2 className="text-xl font-black italic uppercase tracking-tighter">Novo Operador</h2>
-                 <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1">Registro de Credenciais</p>
+                 <h2 className="text-xl font-bold  uppercase ">Novo Operador</h2>
+                 <p className="text-[10px] text-white/40 font-bold uppercase  mt-1">Registro de Credenciais</p>
                  <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
               </div>
 
               <form onSubmit={handleCreateUser} className="p-8 space-y-4">
                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Nome Completo</label>
-                    <input required type="text" value={newUser.full_name} onChange={(e) => setNewUser({...newUser, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Nome Completo</label>
+                    <input required type="text" value={newUser.full_name} onChange={(e) => setNewUser({...newUser, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
                  </div>
                  
                  <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Login / Username</label>
+                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Login / Username</label>
                        <div className="relative">
                           <UsernameIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" size={14} />
-                          <input required type="text" value={newUser.username} onChange={(e) => setNewUser({...newUser, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 pl-10 pr-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="ex: jsilva" />
+                          <input required type="text" value={newUser.username} onChange={(e) => setNewUser({...newUser, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 pl-10 pr-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="ex: jsilva" />
                        </div>
                     </div>
                     <div className="space-y-2">
-                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">E-mail</label>
-                       <input type="email" value={newUser.email} onChange={(e) => setNewUser({...newUser, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="(opcional)" />
+                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">E-mail</label>
+                       <input type="email" value={newUser.email} onChange={(e) => setNewUser({...newUser, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="(opcional)" />
                     </div>
                  </div>
 
                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Senha Provisória</label>
-                    <input required type="password" value={newUser.password} onChange={(e) => setNewUser({...newUser, password: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Senha Provisória</label>
+                    <input required type="password" value={newUser.password} onChange={(e) => setNewUser({...newUser, password: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
                  </div>
 
                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Cargo</label>
-                    <select value={newUser.role} onChange={(e) => setNewUser({...newUser, role: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-black uppercase text-[10px] tracking-widest outline-none">
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Cargo</label>
+                    <select value={newUser.role} onChange={(e) => setNewUser({...newUser, role: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold uppercase text-[10px]  outline-none">
                        <option value="user">Operador</option>
                        <option value="editor">Editor</option>
                        <option value="admin">Administrador</option>
                     </select>
                  </div>
 
-                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-xl text-xs font-bold border border-red-100">{error}</div>}
+                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-md text-xs font-bold border border-red-100">{error}</div>}
 
-                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
+                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
                     {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Confirmar Registro</span>}
                  </button>
               </form>
@@ -283,52 +283,52 @@ export function UsersTab() {
         {isEditModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsEditModalOpen(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-md shadow-sm overflow-hidden max-h-[90vh] overflow-y-auto">
               <div className="bg-slate-900 p-8 text-white relative">
-                 <h2 className="text-xl font-black italic uppercase tracking-tighter">Editar Perfil</h2>
-                 <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1">Alterar Dados do Operador</p>
+                 <h2 className="text-xl font-bold  uppercase ">Editar Perfil</h2>
+                 <p className="text-[10px] text-white/40 font-bold uppercase  mt-1">Alterar Dados do Operador</p>
                  <button onClick={() => setIsEditModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
               </div>
 
               <form onSubmit={handleUpdateUser} className="p-8 space-y-4">
                  <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">ID Usuário</label>
-                    <div className="bg-slate-50 border border-gray-100 rounded-xl py-2 px-4 text-[9px] font-mono text-slate-300 truncate">{editFormData.id}</div>
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">ID Usuário</label>
+                    <div className="bg-slate-50 border border-gray-100 rounded-md py-2 px-4 text-[9px] font-mono text-slate-300 truncate">{editFormData.id}</div>
                  </div>
 
                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Nome Completo</label>
-                    <input required type="text" value={editFormData.full_name} onChange={(e) => setEditFormData({...editFormData, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Nome Completo</label>
+                    <input required type="text" value={editFormData.full_name} onChange={(e) => setEditFormData({...editFormData, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
                  </div>
 
                  <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Username</label>
-                       <input required type="text" value={editFormData.username} onChange={(e) => setEditFormData({...editFormData, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Username</label>
+                       <input required type="text" value={editFormData.username} onChange={(e) => setEditFormData({...editFormData, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
                     </div>
                     <div className="space-y-2">
-                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">E-mail</label>
-                       <input required type="email" value={editFormData.email} onChange={(e) => setEditFormData({...editFormData, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">E-mail</label>
+                       <input required type="email" value={editFormData.email} onChange={(e) => setEditFormData({...editFormData, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
                     </div>
                  </div>
 
                  <div className="space-y-2 pt-2 border-t border-gray-50">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-orange-500 block ml-1">Resetar Senha (Opcional)</label>
-                    <input type="password" value={editFormData.password} onChange={(e) => setEditFormData({...editFormData, password: e.target.value})} className="w-full bg-orange-50/30 border border-orange-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-orange-200" placeholder="•••••••• (deixe vazio se não mudar)" />
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-orange-500 block ml-1">Resetar Senha (Opcional)</label>
+                    <input type="password" value={editFormData.password} onChange={(e) => setEditFormData({...editFormData, password: e.target.value})} className="w-full bg-orange-50/30 border border-orange-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-orange-200" placeholder="•••••••• (deixe vazio se não mudar)" />
                  </div>
 
                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Cargo</label>
-                    <select value={editFormData.role} onChange={(e) => setEditFormData({...editFormData, role: e.target.value as any})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-black uppercase text-[10px] tracking-widest outline-none">
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Cargo</label>
+                    <select value={editFormData.role} onChange={(e) => setEditFormData({...editFormData, role: e.target.value as any})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold uppercase text-[10px]  outline-none">
                        <option value="user">Operador</option>
                        <option value="editor">Editor</option>
                        <option value="admin">Administrador</option>
                     </select>
                  </div>
 
-                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-xl text-xs font-bold border border-red-100">{error}</div>}
+                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-md text-xs font-bold border border-red-100">{error}</div>}
 
-                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
+                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
                     {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Salvar Alterações</span>}
                  </button>
               </form>

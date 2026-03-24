@@ -58,12 +58,12 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
           width: isSidebarOpen ? (isMobile ? 280 : 240) : (isMobile ? 0 : 80),
           x: isMobile && !isSidebarOpen ? -280 : 0
         }}
-        className={`bg-gray-900 border-r border-white/5 flex flex-col fixed h-screen z-[60] shadow-2xl overflow-hidden ${isMobile ? 'top-0 left-0' : ''}`}
+        className={`bg-gray-900 border-r border-white/5 flex flex-col fixed h-screen z-[60] shadow-sm overflow-hidden ${isMobile ? 'top-0 left-0' : ''}`}
       >
         <div className="p-6 border-b border-white/5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center font-black text-gray-900 shrink-0">RB</div>
-            <span className="text-white font-black italic tracking-tighter text-lg whitespace-nowrap">REDEBRASIL</span>
+            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center font-bold text-gray-900 shrink-0">RB</div>
+            <span className="text-white font-bold   text-lg whitespace-nowrap">REDEBRASIL</span>
           </div>
           {isMobile && (
             <button onClick={() => setIsSidebarOpen(false)} className="text-white/40 hover:text-white p-2">
@@ -80,14 +80,14 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
                 setActiveTab(item.id);
                 if (isMobile) setIsSidebarOpen(false);
               }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all relative group ${
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-md transition-all relative group ${
                 activeTab === item.id 
                   ? 'bg-white/10 text-primary' 
                   : 'text-gray-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <item.icon size={20} className={activeTab === item.id ? 'text-primary' : 'text-gray-500'} />
-              <span className={`text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-opacity duration-300 ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>
+              <span className={`text-xs font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap transition-opacity duration-300 ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>
                 {item.label}
               </span>
               {activeTab === item.id && (
@@ -100,17 +100,17 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
         <div className="p-4 border-t border-white/5 space-y-2 shrink-0">
           <button 
             onClick={() => navigate('/')}
-            className="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white transition-all rounded-xl"
+            className="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white transition-all rounded-md"
           >
             <Globe size={18} />
-            {(isSidebarOpen || isMobile) && <span className="text-[10px] font-black uppercase tracking-widest">Ver Site</span>}
+            {(isSidebarOpen || isMobile) && <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Ver Site</span>}
           </button>
           <button 
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 text-red-500 hover:bg-red-500/10 transition-all rounded-xl"
+            className="w-full flex items-center gap-3 px-4 py-3 text-red-500 hover:bg-red-500/10 transition-all rounded-md"
           >
             <LogOut size={18} />
-            {(isSidebarOpen || isMobile) && <span className="text-[10px] font-black uppercase tracking-widest">Sair</span>}
+            {(isSidebarOpen || isMobile) && <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Sair</span>}
           </button>
         </div>
       </motion.aside>
@@ -122,17 +122,17 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
             <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 hover:bg-gray-50 rounded-lg text-gray-400">
                {isMobile ? <Menu size={20} /> : (isSidebarOpen ? <X size={20} /> : <Menu size={20} />)}
             </button>
-            <h1 className="text-[10px] md:text-sm font-black text-gray-900 uppercase tracking-widest italic truncate">{
+            <h1 className="text-[10px] md:text-sm font-bold text-gray-900 uppercase   truncate">{
               menuItems.find(m => m.id === activeTab)?.label
             }</h1>
           </div>
 
           <div className="flex items-center gap-2 md:gap-4">
              <div className="text-right hidden sm:block">
-                <div className="text-[10px] font-black text-slate-800 leading-tight truncate max-w-[120px]">{user?.email || 'Admin'}</div>
-                <div className="text-[9px] font-bold text-primary uppercase tracking-tighter italic">Acesso Total</div>
+                <div className="text-[10px] font-bold text-slate-800 leading-tight truncate max-w-[120px]">{user?.email || 'Admin'}</div>
+                <div className="text-[9px] font-bold text-primary uppercase  ">Acesso Total</div>
              </div>
-             <div className="w-8 h-8 md:w-10 md:h-10 bg-slate-100 rounded-lg md:rounded-xl border border-slate-200 flex items-center justify-center text-slate-400 font-bold overflow-hidden shrink-0">
+             <div className="w-8 h-8 md:w-10 md:h-10 bg-slate-100 rounded-lg md:rounded-md border border-slate-200 flex items-center justify-center text-slate-400 font-bold overflow-hidden shrink-0">
                 {user?.user_metadata?.avatar_url ? <img src={user.user_metadata.avatar_url} className="w-full h-full object-cover" /> : <User size={20} />}
              </div>
           </div>

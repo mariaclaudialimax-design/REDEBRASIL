@@ -118,12 +118,12 @@ export function AutomationTab() {
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {automations.map((automation) => (
-          <div key={automation.id} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl transition-all flex flex-col">
+          <div key={automation.id} className="bg-white p-6 rounded-md border border-gray-100 shadow-sm hover:shadow-sm transition-all flex flex-col">
             <div className="flex justify-between items-start mb-4">
-              <div className={`p-3 rounded-xl ${automation.id === 'instagram' ? 'bg-pink-50 text-pink-600' : 'bg-emerald-50 text-emerald-600'}`}>
+              <div className={`p-3 rounded-md ${automation.id === 'instagram' ? 'bg-pink-50 text-pink-600' : 'bg-emerald-50 text-emerald-600'}`}>
                 <automation.icon size={24} />
               </div>
-              <div className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest border ${
+              <div className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase  border ${
                 automation.connected ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-100'
               }`}>
                 {automation.connected ? 'Conectado' : 'Desconectado'}
@@ -132,7 +132,7 @@ export function AutomationTab() {
 
             <div className="mb-6">
               <h3 className="text-lg font-bold text-slate-900 mb-1 leading-tight">{automation.title}</h3>
-              <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mb-3">{automation.subtitle}</p>
+              <p className="text-[10px] font-bold text-primary uppercase tracking-[0.2em] mb-3">{automation.subtitle}</p>
               <p className="text-xs text-slate-500 leading-relaxed font-medium">{automation.description}</p>
             </div>
 
@@ -154,10 +154,10 @@ export function AutomationTab() {
                             setAutomations(prev => prev.map(a => a.id === automation.id ? { ...a, active: !a.active } : a));
                         }
                     }}
-                    className={`flex-grow py-3 rounded-xl font-bold text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
+                    className={`flex-grow py-3 rounded-md font-bold text-[10px] uppercase  flex items-center justify-center gap-2 transition-all ${
                         automation.connected 
-                        ? (automation.active ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-primary text-gray-900 hover:bg-primary-dark shadow-lg') 
-                        : 'bg-slate-900 text-white hover:bg-slate-800 shadow-xl'
+                        ? (automation.active ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-primary text-gray-900 hover:bg-primary-dark shadow-sm') 
+                        : 'bg-slate-900 text-white hover:bg-slate-800 shadow-sm'
                     }`}
                   >
                     {isConnectingMeta ? <Loader2 className="animate-spin" size={16} /> : (
@@ -168,7 +168,7 @@ export function AutomationTab() {
                         )
                     )}
                   </button>
-                  <button className="p-3 bg-slate-50 text-slate-300 rounded-xl hover:bg-slate-100 transition-colors border border-slate-100">
+                  <button className="p-3 bg-slate-50 text-slate-300 rounded-md hover:bg-slate-100 transition-colors border border-slate-100">
                     <SettingsIcon size={18} />
                   </button>
                </div>
@@ -178,18 +178,18 @@ export function AutomationTab() {
       </div>
 
       {/* Info Banner SaaS Style */}
-      <div className="bg-slate-900 p-6 rounded-2xl text-white relative overflow-hidden flex items-center gap-6 border border-white/5">
-         <div className="bg-primary/20 p-4 rounded-xl text-primary border border-primary/20 shrink-0">
-            <Zap size={24} className="animate-pulse italic" />
+      <div className="bg-slate-900 p-6 rounded-md text-white relative overflow-hidden flex items-center gap-6 border border-white/5">
+         <div className="bg-primary/20 p-4 rounded-md text-primary border border-primary/20 shrink-0">
+            <Zap size={24} className="animate-pulse " />
          </div>
          <div className="flex-grow">
-            <h4 className="text-xs font-black uppercase tracking-widest text-primary mb-1">Integração de Escala</h4>
+            <h4 className="text-xs font-bold uppercase  text-primary mb-1">Integração de Escala</h4>
             <p className="text-[11px] text-white/60 font-medium leading-relaxed max-w-xl">
                Combine as APIs da Shopee com seus grupos do WhatsApp para automação total. 
                Identificamos novidades, geramos o seu link e disparamos o post tudo em 1 segundo.
             </p>
          </div>
-         <button className="px-6 py-2.5 bg-white text-slate-900 rounded-xl font-black text-[9px] uppercase tracking-widest hover:bg-primary transition-all whitespace-nowrap shadow-xl">
+         <button className="px-6 py-2.5 bg-white text-slate-900 rounded-md font-bold text-[9px] uppercase  hover:bg-primary transition-all whitespace-nowrap shadow-sm">
             Gerenciar Destinos
          </button>
       </div>
@@ -202,13 +202,13 @@ export function AutomationTab() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-2xl p-8 max-w-sm w-full text-center relative border border-white/20 shadow-2xl"
+              className="bg-white rounded-md p-8 max-w-sm w-full text-center relative border border-white/20 shadow-sm"
             >
                <button onClick={() => setShowQRModal(false)} className="absolute top-4 right-4 text-slate-300 hover:text-slate-900"><X size={20}/></button>
                <h3 className="text-lg font-bold text-slate-900 mb-2">Conectar Instância</h3>
                <p className="text-[11px] text-slate-400 font-medium mb-6">Mantenha seu aparelho conectado à internet.</p>
                
-               <div className="bg-slate-50 p-4 rounded-xl inline-block mb-6 border border-slate-100 shadow-inner">
+               <div className="bg-slate-50 p-4 rounded-md inline-block mb-6 border border-slate-100 shadow-inner">
                   <QrCode size={160} className="text-slate-800 opacity-80" />
                </div>
 
@@ -217,7 +217,7 @@ export function AutomationTab() {
                    setAutomations(prev => prev.map(a => a.id === 'whatsapp' ? { ...a, connected: true, status: 'Ativo via Gateway' } : a));
                    setShowQRModal(false);
                  }}
-                 className="w-full bg-primary text-gray-900 py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-yellow-100 hover:bg-primary-dark transition-all"
+                 className="w-full bg-primary text-gray-900 py-3.5 rounded-md font-bold text-[10px] uppercase  shadow-sm border-blue-500 shadow-blue-100 hover:bg-primary-dark transition-all"
                >
                  Confirmar Conexão
                </button>
