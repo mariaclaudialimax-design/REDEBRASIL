@@ -5,16 +5,19 @@ import {
   Users, Edit2, Shield, 
   Search, Loader2, User, Mail, 
   Plus, X, Save, Lock, Clock,
-  MoreHorizontal, Trash2, Eye
+  MoreHorizontal, Trash2, Eye,
+  Calendar
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export function UsersTab() {
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [editingUser, setEditingUser] = useState<Profile | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [newUser, setNewUser] = useState({
     email: '',
     password: '',
@@ -42,6 +45,38 @@ export function UsersTab() {
     }
   };
 
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/create-user', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(newUser)
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Erro ao criar operador.');
+      }
+
+      // Success
+      await fetchUsers();
+      setIsModalOpen(false);
+      setNewUser({ email: '', password: '', full_name: '', role: 'user' });
+    } catch (err: any) {
+      console.error('Error creating user:', err);
+      setError(err.message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const handleUpdateRole = async (userId: string, newRole: string) => {
     try {
       const { error } = await supabase
@@ -64,7 +99,7 @@ export function UsersTab() {
 
   return (
     <div className="space-y-6">
-      {/* Header Stat Row Professional */}
+      {/* Header Stat Row */}
       <div className="flex flex-col md:flex-row gap-4 mb-6">
         <div className="bg-slate-900 flex-grow p-6 rounded-3xl border border-white/5 shadow-2xl relative overflow-hidden flex items-center justify-between">
            <div className="relative z-10">
@@ -75,7 +110,6 @@ export function UsersTab() {
               <div className="text-3xl font-black text-primary italic leading-none">{users.length}</div>
               <div className="text-[9px] font-black text-white/20 uppercase">Membros Ativos</div>
            </div>
-           {/* Decoration SVG */}
            <div className="absolute right-0 top-0 opacity-5 -translate-y-1/2 translate-x-1/2">
               <Users size={200} />
            </div>
@@ -102,7 +136,7 @@ export function UsersTab() {
         </button>
       </div>
 
-      {/* Team Table Enterprise Style */}
+      {/* Team Table */}
       <div className="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden shadow-2xl relative">
         <table className="w-full text-left">
           <thead>
@@ -167,7 +201,10 @@ export function UsersTab() {
                       >
                          <Edit2 size={16} />
                       </button>
-                      <button className="p-3 bg-gray-50 text-slate-400 rounded-xl hover:bg-red-500 hover:text-white transition-all border border-gray-100 shadow-sm">
+                      <button 
+                         className="p-3 bg-gray-50 text-slate-400 rounded-xl hover:bg-red-500 hover:text-white transition-all border border-gray-100 shadow-sm disabled:opacity-20"
+                         disabled
+                      >
                          <Trash2 size={16} />
                       </button>
                    </div>
@@ -178,6 +215,104 @@ export function UsersTab() {
         </table>
         {loading && <div className="p-40 flex flex-col items-center justify-center gap-4"><Loader2 className="animate-spin text-primary" size={40} /></div>}
       </div>
+
+      {/* NEW USER MODAL */}
+      <AnimatePresence>
+        {isModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsModalOpen(false)}
+              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden"
+            >
+              <div className="bg-slate-900 p-8 text-white relative">
+                 <h2 className="text-xl font-black italic uppercase tracking-tighter">Credenciar Novo Operador</h2>
+                 <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1">Defina as credenciais de acesso da central</p>
+                 <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
+              </div>
+
+              <form onSubmit={handleCreateUser} className="p-8 space-y-4">
+                 <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Nome Completo</label>
+                    <input 
+                       required
+                       type="text" 
+                       value={newUser.full_name}
+                       onChange={(e) => setNewUser({...newUser, full_name: e.target.value})}
+                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                       placeholder="Ex: João Silva"
+                    />
+                 </div>
+
+                 <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">E-mail Corporativo</label>
+                    <input 
+                       required
+                       type="email" 
+                       value={newUser.email}
+                       onChange={(e) => setNewUser({...newUser, email: e.target.value})}
+                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                       placeholder="operador@site.com"
+                    />
+                 </div>
+
+                 <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Senha Provisória</label>
+                    <input 
+                       required
+                       type="password" 
+                       value={newUser.password}
+                       onChange={(e) => setNewUser({...newUser, password: e.target.value})}
+                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                       placeholder="••••••••"
+                    />
+                 </div>
+
+                 <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Nível de Acesso</label>
+                    <select 
+                       value={newUser.role}
+                       onChange={(e) => setNewUser({...newUser, role: e.target.value})}
+                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-black uppercase text-[10px] tracking-widest outline-none focus:ring-2 focus:ring-primary/20"
+                    >
+                       <option value="user">Operador (Visualizar)</option>
+                       <option value="editor">Editor (Gerenciar Posts)</option>
+                       <option value="admin">Admin (Acesso Total)</option>
+                    </select>
+                 </div>
+
+                 {error && (
+                   <div className="bg-red-50 border border-red-100 text-red-500 p-4 rounded-xl text-xs font-bold">
+                     {error}
+                   </div>
+                 )}
+
+                 <button 
+                    disabled={creating}
+                    className="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-2 group"
+                 >
+                    {creating ? (
+                      <Loader2 className="animate-spin" size={18} />
+                    ) : (
+                      <>
+                        <Save size={18} className="translate-y-[-1px]" />
+                        Confirmar Credenciamento
+                      </>
+                    )}
+                 </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
