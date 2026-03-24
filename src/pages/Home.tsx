@@ -38,6 +38,9 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     }
   );
 
+  // Fetch available platforms dynanically to only show those with products
+  const { data: platformsList } = useSWR('/api/platforms', fetcher);
+
   const products = productsData?.data || [];
   const loading = productsLoading;
 
@@ -57,7 +60,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   }, []);
 
   const availablePlatforms = useMemo(() => {
-    return [
+    const allPlatforms = [
       { name: 'Amazon', icon: 'https://www.google.com/s2/favicons?domain=amazon.com.br&sz=32' },
       { name: 'Mercado Livre', icon: 'https://www.google.com/s2/favicons?domain=mercadolivre.com.br&sz=32' },
       { name: 'Shopee', icon: 'https://www.google.com/s2/favicons?domain=shopee.com.br&sz=32' },
@@ -65,7 +68,10 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       { name: 'Magalu', icon: 'https://www.google.com/s2/favicons?domain=magazineluiza.com.br&sz=32' },
       { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
     ];
-  }, []);
+
+    if (!platformsList || !Array.isArray(platformsList)) return allPlatforms;
+    return allPlatforms.filter(p => platformsList.includes(p.name));
+  }, [platformsList]);
 
   const filteredProducts = useMemo(() => {
     if (!products) return [];
@@ -106,7 +112,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       <div className="flex items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar scrollbar-hide">
         <button
           onClick={() => onPlatformSelect?.(null)}
-          className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
+          className={`h-[48px] flex items-center justify-center px-8 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
             !selectedPlatform ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
           }`}
         >
@@ -116,12 +122,12 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           <button
             key={platform.name}
             onClick={() => onPlatformSelect?.(platform.name)}
-            className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
+            className={`h-[48px] flex items-center gap-3 px-6 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
               selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
             }`}
           >
-            <img src={platform.icon} className="w-5 h-5 object-contain" alt={platform.name} />
-            <span className="leading-none">{platform.name}</span>
+            <img src={platform.icon} className="w-5 h-5 object-contain pointer-events-none" alt={platform.name} />
+            <span className="leading-none pt-[2px]">{platform.name}</span>
           </button>
         ))}
       </div>
