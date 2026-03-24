@@ -6,21 +6,33 @@ import {
   Search, Loader2, User, Mail, 
   Plus, X, Save, Lock, Clock,
   MoreHorizontal, Trash2, Eye,
-  Calendar
+  Calendar, AtSign, AtSign as UsernameIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export function UsersTab() {
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [editingUser, setEditingUser] = useState<Profile | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
   const [newUser, setNewUser] = useState({
     email: '',
+    username: '',
     password: '',
+    full_name: '',
+    role: 'user'
+  });
+
+  const [editFormData, setEditFormData] = useState({
+    id: '',
+    email: '',
+    username: '',
+    password: '', // Opt-in password change
     full_name: '',
     role: 'user'
   });
@@ -47,87 +59,105 @@ export function UsersTab() {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCreating(true);
+    setSaving(true);
     setError(null);
 
     try {
+      // Logic for username as practical ID: if no email provided but username yes, auto-generate email
+      const formattedNewUser = { ...newUser };
+      if (!newUser.email && newUser.username) {
+        formattedNewUser.email = `${newUser.username.toLowerCase()}@redebrasil.internal`;
+      }
+
       const response = await fetch('/api/create-user', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(newUser)
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formattedNewUser)
       });
 
       const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Erro ao criar operador.');
 
-      if (!response.ok) {
-        throw new Error(result.error || 'Erro ao criar operador.');
-      }
-
-      // Success
       await fetchUsers();
       setIsModalOpen(false);
-      setNewUser({ email: '', password: '', full_name: '', role: 'user' });
+      setNewUser({ email: '', username: '', password: '', full_name: '', role: 'user' });
     } catch (err: any) {
-      console.error('Error creating user:', err);
       setError(err.message);
     } finally {
-      setCreating(false);
+      setSaving(false);
     }
   };
 
-  const handleUpdateRole = async (userId: string, newRole: string) => {
-    try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', userId);
+  const handleEditClick = (user: Profile) => {
+    setEditFormData({
+      id: user.id,
+      email: user.email || '',
+      username: user.username || '',
+      password: '', // Keep empty unless admin wants to reset it
+      full_name: user.full_name || '',
+      role: user.role
+    });
+    setIsEditModalOpen(true);
+  };
 
-      if (error) throw error;
+  const handleUpdateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/update-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editFormData)
+      });
+
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Erro ao atualizar operador.');
+
       await fetchUsers();
-      setEditingUser(null);
-    } catch (err) {
-      console.error('Error updating role:', err);
+      setIsEditModalOpen(false);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
   const filteredUsers = users.filter(u => {
     const s = (searchTerm || '').toLowerCase();
     const name = (u.full_name || '').toLowerCase();
-    const email = ((u as any).email || '').toLowerCase();
-    return name.includes(s) || email.includes(s);
+    const email = (u.email || '').toLowerCase();
+    const username = (u.username || '').toLowerCase();
+    return name.includes(s) || email.includes(s) || username.includes(s);
   });
 
   return (
     <div className="space-y-6">
-      {/* Header Stat Row */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
-        <div className="bg-slate-900 flex-grow p-6 rounded-3xl border border-white/5 shadow-2xl relative overflow-hidden flex items-center justify-between">
+      {/* Header Status */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-slate-900 p-6 rounded-3xl border border-white/5 shadow-2xl relative overflow-hidden flex items-center justify-between">
            <div className="relative z-10">
               <h3 className="text-white font-black italic tracking-tighter text-lg uppercase">Gestão da Central de Operação</h3>
-              <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest leading-none mt-1">Controle de Privilégios e Auditoria de Logins</p>
+              <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest leading-none mt-1">Status: Servidor Ativo e Seguro</p>
            </div>
            <div className="relative z-10 text-right">
               <div className="text-3xl font-black text-primary italic leading-none">{users.length}</div>
-              <div className="text-[9px] font-black text-white/20 uppercase">Membros Ativos</div>
-           </div>
-           <div className="absolute right-0 top-0 opacity-5 -translate-y-1/2 translate-x-1/2">
-              <Users size={200} />
+              <div className="text-[9px] font-black text-white/20 uppercase tracking-widest">Colaboradores</div>
            </div>
         </div>
       </div>
 
-      {/* Action Bar */}
+      {/* Control Bar */}
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-3xl border border-gray-100 shadow-sm">
         <div className="relative w-full md:w-96">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input 
             type="text" 
-            placeholder="Filtrar por nome ou e-mail corporativo..." 
+            placeholder="Buscar por nome, e-mail ou @username..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-2.5 bg-gray-50 border border-transparent rounded-2xl text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+            className="w-full pl-12 pr-4 py-2.5 bg-gray-50 border border-transparent rounded-2xl text-sm font-medium outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
           />
         </div>
         <button
@@ -138,14 +168,13 @@ export function UsersTab() {
         </button>
       </div>
 
-      {/* Team Table */}
-      <div className="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden shadow-2xl relative">
+      {/* Users List */}
+      <div className="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden shadow-2xl">
         <table className="w-full text-left">
           <thead>
             <tr className="bg-slate-50/50 border-b border-gray-100">
-               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Identificação / E-mail</th>
-               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Permissões</th>
-               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Data Ingresso</th>
+               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Operador / Identificação</th>
+               <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Acesso</th>
                <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Ação</th>
             </tr>
           </thead>
@@ -158,58 +187,32 @@ export function UsersTab() {
                          {user.avatar_url ? <img src={user.avatar_url} className="w-full h-full object-cover" /> : <User size={20} />}
                       </div>
                       <div>
-                         <div className="text-sm font-black text-slate-900 tracking-tight">{user.full_name || 'Operador Pendente'}</div>
-                         <div className="text-xs text-slate-400 flex items-center gap-1.5 font-medium leading-tight mt-0.5">
-                            <Mail size={12} className="opacity-60" /> {(user as any).email || 'root@redebrasil.com'}
+                         <div className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
+                           {user.full_name || 'Operador'}
+                           {user.username && <span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-400 font-bold lowercase">@{user.username}</span>}
+                         </div>
+                         <div className="text-xs text-slate-400 flex items-center gap-1.5 font-medium mt-0.5">
+                            <Mail size={12} className="opacity-60" /> {user.email}
                          </div>
                       </div>
                    </div>
                 </td>
                 <td className="px-8 py-5 text-center">
-                   {editingUser?.id === user.id ? (
-                      <select 
-                        defaultValue={user.role}
-                        onChange={(e) => handleUpdateRole(user.id, e.target.value)}
-                        className="bg-white border border-slate-200 rounded-xl px-4 py-2 text-xs font-black uppercase outline-none focus:ring-2 focus:ring-primary/20"
-                      >
-                         <option value="user">Visualizador</option>
-                         <option value="editor">Editor Master</option>
-                         <option value="admin">Administrador</option>
-                      </select>
-                   ) : (
-                      <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-xl border font-black text-[9px] uppercase tracking-widest ${
-                         user.role === 'admin' ? 'bg-red-50 text-red-500 border-red-100' :
-                         user.role === 'editor' ? 'bg-indigo-50 text-indigo-500 border-indigo-100' :
-                         'bg-gray-50 text-gray-400 border-gray-100'
-                      }`}>
-                         <Shield size={10} /> {user.role === 'admin' ? 'FULL ACCESS' : user.role === 'editor' ? 'EDITOR' : 'OPERATOR'}
-                      </div>
-                   )}
-                </td>
-                <td className="px-8 py-5 text-center">
-                   <div className="inline-flex flex-col items-center">
-                      <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                         <Calendar size={12} className="text-slate-300" />
-                         {new Date(user.created_at).toLocaleDateString()}
-                      </div>
-                      <div className="text-[9px] font-bold text-slate-300 uppercase tracking-widest mt-1">Ingresso no Sistema</div>
+                   <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-xl border font-black text-[9px] uppercase tracking-widest ${
+                      user.role === 'admin' ? 'bg-red-50 text-red-500 border-red-100' :
+                      user.role === 'editor' ? 'bg-indigo-50 text-indigo-500 border-indigo-100' :
+                      'bg-gray-50 text-gray-400 border-gray-100'
+                   }`}>
+                      <Shield size={10} /> {user.role === 'admin' ? 'ADMIN' : user.role === 'editor' ? 'EDITOR' : 'OPERADOR'}
                    </div>
                 </td>
                 <td className="px-8 py-5 text-right">
-                   <div className="flex items-center justify-end gap-2">
-                      <button 
-                         onClick={() => setEditingUser(editingUser?.id === user.id ? null : user)}
-                         className="p-3 bg-gray-50 text-slate-400 rounded-xl hover:bg-slate-900 hover:text-white transition-all border border-gray-100 shadow-sm"
-                      >
-                         <Edit2 size={16} />
-                      </button>
-                      <button 
-                         className="p-3 bg-gray-50 text-slate-400 rounded-xl hover:bg-red-500 hover:text-white transition-all border border-gray-100 shadow-sm disabled:opacity-20"
-                         disabled
-                      >
-                         <Trash2 size={16} />
-                      </button>
-                   </div>
+                   <button 
+                      onClick={() => handleEditClick(user)}
+                      className="p-3 bg-gray-50 text-slate-400 rounded-xl hover:bg-slate-900 hover:text-white transition-all border border-gray-100 shadow-sm"
+                   >
+                      <Edit2 size={16} />
+                   </button>
                 </td>
               </tr>
             ))}
@@ -218,97 +221,115 @@ export function UsersTab() {
         {loading && <div className="p-40 flex flex-col items-center justify-center gap-4"><Loader2 className="animate-spin text-primary" size={40} /></div>}
       </div>
 
-      {/* NEW USER MODAL */}
+      {/* MODAL CREATION */}
       <AnimatePresence>
         {isModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsModalOpen(false)}
-              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden"
-            >
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsModalOpen(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
               <div className="bg-slate-900 p-8 text-white relative">
-                 <h2 className="text-xl font-black italic uppercase tracking-tighter">Credenciar Novo Operador</h2>
-                 <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1">Defina as credenciais de acesso da central</p>
+                 <h2 className="text-xl font-black italic uppercase tracking-tighter">Novo Operador</h2>
+                 <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1">Registro de Credenciais</p>
                  <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
               </div>
 
               <form onSubmit={handleCreateUser} className="p-8 space-y-4">
                  <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Nome Completo</label>
-                    <input 
-                       required
-                       type="text" 
-                       value={newUser.full_name}
-                       onChange={(e) => setNewUser({...newUser, full_name: e.target.value})}
-                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20"
-                       placeholder="Ex: João Silva"
-                    />
+                    <input required type="text" value={newUser.full_name} onChange={(e) => setNewUser({...newUser, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
                  </div>
-
-                 <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">E-mail Corporativo</label>
-                    <input 
-                       required
-                       type="email" 
-                       value={newUser.email}
-                       onChange={(e) => setNewUser({...newUser, email: e.target.value})}
-                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20"
-                       placeholder="operador@site.com"
-                    />
+                 
+                 <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Login / Username</label>
+                       <div className="relative">
+                          <UsernameIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" size={14} />
+                          <input required type="text" value={newUser.username} onChange={(e) => setNewUser({...newUser, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 pl-10 pr-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="ex: jsilva" />
+                       </div>
+                    </div>
+                    <div className="space-y-2">
+                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">E-mail</label>
+                       <input type="email" value={newUser.email} onChange={(e) => setNewUser({...newUser, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="(opcional)" />
+                    </div>
                  </div>
 
                  <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Senha Provisória</label>
-                    <input 
-                       required
-                       type="password" 
-                       value={newUser.password}
-                       onChange={(e) => setNewUser({...newUser, password: e.target.value})}
-                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20"
-                       placeholder="••••••••"
-                    />
+                    <input required type="password" value={newUser.password} onChange={(e) => setNewUser({...newUser, password: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
                  </div>
 
                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Nível de Acesso</label>
-                    <select 
-                       value={newUser.role}
-                       onChange={(e) => setNewUser({...newUser, role: e.target.value})}
-                       className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-black uppercase text-[10px] tracking-widest outline-none focus:ring-2 focus:ring-primary/20"
-                    >
-                       <option value="user">Operador (Visualizar)</option>
-                       <option value="editor">Editor (Gerenciar Posts)</option>
-                       <option value="admin">Admin (Acesso Total)</option>
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Cargo</label>
+                    <select value={newUser.role} onChange={(e) => setNewUser({...newUser, role: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-black uppercase text-[10px] tracking-widest outline-none">
+                       <option value="user">Operador</option>
+                       <option value="editor">Editor</option>
+                       <option value="admin">Administrador</option>
                     </select>
                  </div>
 
-                 {error && (
-                   <div className="bg-red-50 border border-red-100 text-red-500 p-4 rounded-xl text-xs font-bold">
-                     {error}
-                   </div>
-                 )}
+                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-xl text-xs font-bold border border-red-100">{error}</div>}
 
-                 <button 
-                    disabled={creating}
-                    className="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-2 group"
-                 >
-                    {creating ? (
-                      <Loader2 className="animate-spin" size={18} />
-                    ) : (
-                      <>
-                        <Save size={18} className="translate-y-[-1px]" />
-                        Confirmar Credenciamento
-                      </>
-                    )}
+                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
+                    {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Confirmar Registro</span>}
+                 </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL EDIT */}
+      <AnimatePresence>
+        {isEditModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsEditModalOpen(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+              <div className="bg-slate-900 p-8 text-white relative">
+                 <h2 className="text-xl font-black italic uppercase tracking-tighter">Editar Perfil</h2>
+                 <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1">Alterar Dados do Operador</p>
+                 <button onClick={() => setIsEditModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
+              </div>
+
+              <form onSubmit={handleUpdateUser} className="p-8 space-y-4">
+                 <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">ID Usuário</label>
+                    <div className="bg-slate-50 border border-gray-100 rounded-xl py-2 px-4 text-[9px] font-mono text-slate-300 truncate">{editFormData.id}</div>
+                 </div>
+
+                 <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Nome Completo</label>
+                    <input required type="text" value={editFormData.full_name} onChange={(e) => setEditFormData({...editFormData, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                 </div>
+
+                 <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Username</label>
+                       <input required type="text" value={editFormData.username} onChange={(e) => setEditFormData({...editFormData, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                    </div>
+                    <div className="space-y-2">
+                       <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">E-mail</label>
+                       <input required type="email" value={editFormData.email} onChange={(e) => setEditFormData({...editFormData, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                    </div>
+                 </div>
+
+                 <div className="space-y-2 pt-2 border-t border-gray-50">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-orange-500 block ml-1">Resetar Senha (Opcional)</label>
+                    <input type="password" value={editFormData.password} onChange={(e) => setEditFormData({...editFormData, password: e.target.value})} className="w-full bg-orange-50/30 border border-orange-100 rounded-xl py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-orange-200" placeholder="•••••••• (deixe vazio se não mudar)" />
+                 </div>
+
+                 <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block ml-1">Cargo</label>
+                    <select value={editFormData.role} onChange={(e) => setEditFormData({...editFormData, role: e.target.value as any})} className="w-full bg-gray-50 border border-gray-100 rounded-xl py-3 px-4 font-black uppercase text-[10px] tracking-widest outline-none">
+                       <option value="user">Operador</option>
+                       <option value="editor">Editor</option>
+                       <option value="admin">Administrador</option>
+                    </select>
+                 </div>
+
+                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-xl text-xs font-bold border border-red-100">{error}</div>}
+
+                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
+                    {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Salvar Alterações</span>}
                  </button>
               </form>
             </motion.div>

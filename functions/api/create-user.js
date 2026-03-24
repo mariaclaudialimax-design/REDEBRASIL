@@ -4,18 +4,14 @@ export async function onRequestPost(context) {
   const { request, env } = context;
   
   try {
-    const { email, password, full_name, role } = await request.json();
+    const { email, password, full_name, role, username } = await request.json();
 
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) {
       return new Response(JSON.stringify({ error: 'Configuração do servidor ausente.' }), { status: 500 });
     }
 
-    // Creating a supabase client with the service role key (Admin privileges)
     const supabaseAdmin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false
-      }
+      auth: { autoRefreshToken: false, persistSession: false }
     });
 
     // 1. Create the user in Auth
@@ -23,7 +19,7 @@ export async function onRequestPost(context) {
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name, role }
+      user_metadata: { full_name, role, username }
     });
 
     if (authError) {
@@ -37,12 +33,14 @@ export async function onRequestPost(context) {
       .upsert({
         id: authUser.user.id,
         full_name,
-        role: role || 'user'
+        role: role || 'user',
+        username: username || null,
+        email: email
       });
 
     if (profileError) {
       console.error('Profile Error:', profileError);
-      // We don't fail if only the profile fails, as the user is already in Auth
+      // We don't fail here as the user is already in Auth
     }
 
     return new Response(JSON.stringify({ success: true, user: authUser.user }), {

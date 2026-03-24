@@ -51,6 +51,8 @@ export interface Coupon {
 export interface Profile {
   id: string;
   full_name?: string;
+  username?: string;
+  email?: string;
   avatar_url?: string;
   role: 'admin' | 'editor' | 'user';
   updated_at: string;
