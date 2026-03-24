@@ -27,6 +27,7 @@ export async function onRequestPost(context) {
                         imageUrl
                         price
                         commissionRate
+                        platform
                     }
                     pageInfo {
                         totalCount
@@ -44,6 +45,35 @@ export async function onRequestPost(context) {
             }
         `;
         variables = { originUrl: params.url };
+    } else if (action === 'getConversionReport') {
+        query = `
+            query($startTime: Int!, $endTime: Int!, $limit: Int, $cursor: String) {
+                conversionReport(startTime: $startTime, endTime: $endTime, limit: $limit, cursor: $cursor) {
+                    nodes {
+                        orderId
+                        checkoutStatus
+                        orderStatus
+                        actualAmount
+                        commissionAmount
+                        subId1
+                        checkoutTime
+                        items {
+                            productName
+                            qty
+                        }
+                    }
+                    pageInfo {
+                        nextCursor
+                    }
+                }
+            }
+        `;
+        variables = { 
+            startTime: params.startTime, 
+            endTime: params.endTime, 
+            limit: params.limit || 50, 
+            cursor: params.cursor 
+        };
     }
 
     const body = JSON.stringify({ query, variables });

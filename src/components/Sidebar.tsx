@@ -225,6 +225,16 @@ export function Sidebar() {
               >
                 {store}
               </a>
+            ) : store === 'Amazon' ? (
+              <a
+                key={store}
+                href="https://amzn.to/4stGWex"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 bg-slate-100/50 rounded-xl text-[10px] font-black text-gray-700 hover:bg-primary/20 hover:text-primary-dark transition-all border border-transparent hover:border-primary/30 text-center"
+              >
+                {store}
+              </a>
             ) : (
               <button
                 key={store}

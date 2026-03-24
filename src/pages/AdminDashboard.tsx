@@ -14,8 +14,8 @@ import { PerformanceTab } from './admin/PerformanceTab';
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('performance');
   const [user, setUser] = useState<any>(null);
-
   const [loading, setLoading] = useState(true);
+  const [importProduct, setImportProduct] = useState<any>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -45,6 +45,11 @@ export function AdminDashboard() {
     }
   }
 
+  const handleShopeeImport = (product: any) => {
+    setImportProduct(product);
+    setActiveTab('products');
+  };
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center h-screen gap-4 bg-gray-50">
@@ -57,13 +62,20 @@ export function AdminDashboard() {
   return (
     <AdminLayout activeTab={activeTab} setActiveTab={setActiveTab} user={user}>
       {activeTab === 'performance' && <PerformanceTab />}
-      {activeTab === 'products' && <ProductsTab />}
-      {activeTab === 'shopee' && <ShopeeDiscovery />}
+      
+      {activeTab === 'products' && (
+        <ProductsTab 
+          importData={importProduct} 
+          onImportHandled={() => setImportProduct(null)} 
+        />
+      )}
+      
+      {activeTab === 'shopee' && <ShopeeDiscovery onImport={handleShopeeImport} />}
+      
       {activeTab === 'coupons' && <CouponsTab />}
       {activeTab === 'automation' && <AutomationTab />}
       {activeTab === 'users' && <UsersTab />}
       {activeTab === 'settings' && <SettingsTab />}
     </AdminLayout>
-
   );
 }
