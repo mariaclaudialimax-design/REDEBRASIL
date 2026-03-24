@@ -138,11 +138,11 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       </Helmet>
 
       {/* Platform Category Bar - Mobile Only */}
-      <div className="flex lg:hidden items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar scrollbar-hide">
+      <div className="flex lg:hidden items-center gap-2.5 overflow-x-auto pb-4 no-scrollbar scrollbar-hide">
         <button
           onClick={() => onPlatformSelect?.(null)}
-          className={`h-11 flex items-center justify-center px-8 rounded-2xl font-bold text-[11px] uppercase transition-all border-2 ${
-            !selectedPlatform ? 'bg-primary border-primary text-gray-900 shadow-md shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500'
+          className={`h-9 inline-flex items-center justify-center px-5 rounded-full font-bold text-[10px] uppercase whitespace-nowrap transition-all border ${
+            !selectedPlatform ? 'bg-primary border-primary text-gray-900 shadow-sm' : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
           }`}
         >
           Todas as Lojas
@@ -151,14 +151,12 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           <button
             key={platform.name}
             onClick={() => onPlatformSelect?.(platform.name)}
-            className={`h-11 flex items-center justify-center px-7 rounded-2xl font-bold text-[11px] uppercase transition-all border-2 ${
-              selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-md shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500'
+            className={`h-9 inline-flex items-center justify-center gap-2 px-4 rounded-full font-bold text-[10px] uppercase whitespace-nowrap transition-all border ${
+              selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-sm' : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
             }`}
           >
-            <div className="flex items-center gap-2.5">
-               <img src={platform.icon} className="w-4 h-4 object-contain" alt={platform.name} />
-               <span className="leading-none">{platform.name}</span>
-            </div>
+            <img src={platform.icon} className="w-3.5 h-3.5 object-contain pointer-events-none" alt={platform.name} />
+            <span className="leading-none">{platform.name}</span>
           </button>
         ))}
       </div>
