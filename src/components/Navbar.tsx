@@ -112,25 +112,13 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
               Cupons
             </Link>
             {availablePlatforms.map(platform => (
-              platform === 'Shopee' ? (
-                <a
-                  key={platform}
-                  href="https://s.shopee.com.br/gLa1b3MT0"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold text-gray-500 hover:text-[#ee4d2d] transition-colors flex items-center gap-1"
-                >
-                  {platform}
-                </a>
-              ) : (
-                <button
-                  key={platform}
-                  onClick={() => handlePlatformClick(platform)}
-                  className={`font-bold transition-colors ${selectedPlatform === platform ? 'text-primary-dark' : 'text-gray-500 hover:text-gray-900'}`}
-                >
-                  {platform}
-                </button>
-              )
+              <button
+                key={platform}
+                onClick={() => handlePlatformClick(platform)}
+                className={`font-bold transition-colors ${selectedPlatform === platform ? 'text-primary-dark' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                {platform}
+              </button>
             ))}
           </nav>
 
@@ -295,40 +283,19 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
                    <h5 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] px-2 mb-4">Lojas Parceiras</h5>
                    <div className="grid grid-cols-1 gap-2">
                       {availablePlatforms.map(platform => (
-                        platform === 'Shopee' ? (
-                          <a
-                            key={platform}
-                            href="https://s.shopee.com.br/gLa1b3MT0"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group flex items-center justify-between p-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all bg-orange-50/50 text-orange-600 border border-orange-100 hover:bg-orange-100"
-                          >
-                            <div className="flex items-center gap-3">
-                               <div className="w-6 h-6 rounded bg-white flex items-center justify-center text-[10px] shadow-sm font-black text-orange-500">
-                                  S
-                               </div>
-                               {platform}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[8px] font-bold opacity-60">IR PARA LOJA</span>
-                              <ExternalLink size={14} className="opacity-40" />
-                            </div>
-                          </a>
-                        ) : (
-                          <button
-                            key={platform}
-                            onClick={() => handlePlatformClick(platform)}
-                            className={`group flex items-center justify-between p-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all ${selectedPlatform === platform ? 'bg-slate-900 text-white shadow-xl' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
-                          >
-                            <div className="flex items-center gap-3">
-                               <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center text-[8px]">
-                                  {platform.charAt(0)}
-                               </div>
-                               {platform}
-                            </div>
-                            <ChevronRight size={14} className="opacity-40 group-hover:translate-x-1 transition-transform" />
-                          </button>
-                        )
+                        <button
+                          key={platform}
+                          onClick={() => handlePlatformClick(platform)}
+                          className={`group flex items-center justify-between p-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all ${selectedPlatform === platform ? 'bg-slate-900 text-white shadow-xl' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+                        >
+                          <div className="flex items-center gap-3">
+                             <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center text-[8px]">
+                                {platform.charAt(0)}
+                             </div>
+                             {platform}
+                          </div>
+                          <ChevronRight size={14} className="opacity-40 group-hover:translate-x-1 transition-transform" />
+                        </button>
                       ))}
                    </div>
                 </div>
