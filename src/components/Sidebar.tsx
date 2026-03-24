@@ -215,12 +215,24 @@ export function Sidebar() {
         </div>
         <div className="grid grid-cols-2 gap-3">
           {['Shopee', 'Amazon', 'Mercado Livre', 'Magalu', 'AliExpress', 'Samsung'].map((store) => (
-            <button
-              key={store}
-              className="px-3 py-2 bg-gray-50 rounded-xl text-[10px] font-bold text-gray-600 hover:bg-primary/10 hover:text-primary-dark transition-all border border-transparent hover:border-primary/20"
-            >
-              {store}
-            </button>
+            store === 'Shopee' ? (
+              <a
+                key={store}
+                href="https://s.shopee.com.br/gLa1b3MT0"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 bg-slate-100/50 rounded-xl text-[10px] font-black text-gray-700 hover:bg-primary/20 hover:text-primary-dark transition-all border border-transparent hover:border-primary/30 text-center"
+              >
+                {store}
+              </a>
+            ) : (
+              <button
+                key={store}
+                className="px-3 py-2 bg-gray-50 rounded-xl text-[10px] font-bold text-gray-600 hover:bg-primary/10 hover:text-primary-dark transition-all border border-transparent hover:border-primary/20"
+              >
+                {store}
+              </button>
+            )
           ))}
         </div>
       </div>

@@ -16,6 +16,14 @@ import { MainLayout } from './components/MainLayout';
 import { useState, useEffect } from 'react';
 import { getSettings } from './lib/tracking';
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 function AppContent() {
   useTrackingParams();
   const [searchQuery, setSearchQuery] = useState('');
@@ -99,6 +107,7 @@ export default function App() {
   return (
     <HelmetProvider>
       <Router>
+        <ScrollToTop />
         <AppContent />
       </Router>
     </HelmetProvider>

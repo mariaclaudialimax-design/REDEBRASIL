@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
-import { X, Mail, Apple, Chrome, ChevronLeft, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Mail, Apple, Chrome, ChevronLeft, Eye, EyeOff, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface AuthModalProps {
@@ -169,18 +169,18 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
         className="relative w-full max-w-md bg-white rounded-[2rem] overflow-hidden shadow-2xl"
       >
         {/* Header Image */}
-        <div className="h-40 bg-gradient-to-br from-orange-500 via-orange-600 to-red-600 relative flex items-center justify-center overflow-hidden">
+        <div className="h-40 bg-slate-900 relative flex items-center justify-center overflow-hidden">
           <div className="absolute inset-0 opacity-20">
-            <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent scale-150" />
+             <div className="absolute -right-8 -top-8 w-40 h-40 bg-primary/20 rounded-full blur-3xl animate-pulse" />
+             <div className="absolute -left-8 -bottom-8 w-40 h-40 bg-primary/10 rounded-full blur-3xl animate-pulse delay-700" />
           </div>
+          
           <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-            className="w-24 h-24 border-4 border-white/20 rounded-full flex items-center justify-center"
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="w-20 h-20 bg-primary rounded-3xl flex items-center justify-center shadow-2xl shadow-yellow-500/20 rotate-12 relative z-10"
           >
-            <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg">
-              <div className="w-8 h-8 bg-orange-500 rounded-lg rotate-45" />
-            </div>
+            <ShoppingBag className="text-gray-900" size={32} />
           </motion.div>
           
           <button 
@@ -363,22 +363,22 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 animate={{ scale: 1, opacity: 1 }}
                 className="text-center py-4"
               >
-                <div className="w-20 h-20 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <Mail size={40} className="text-orange-500" />
+                <div className="w-20 h-20 bg-yellow-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <Mail size={40} className="text-yellow-600" />
                 </div>
                 <h2 className="text-2xl font-black text-gray-900 mb-4">Confirme seu email 🔥</h2>
                 <p className="text-gray-500 font-medium mb-8 leading-relaxed">
                   Olá! Tudo bem por aí? Esperamos que sim!<br /><br />
                   Para ativarmos a sua conta na <strong>Rede Brasil Ofertas</strong>, precisamos que você confirme o seu endereço de email: <strong>{email}</strong>
                 </p>
-                <div className="bg-orange-50 p-4 rounded-2xl mb-8">
-                  <p className="text-xs text-orange-700 font-bold">
+                <div className="bg-yellow-50 p-4 rounded-2xl mb-8">
+                  <p className="text-xs text-yellow-700 font-bold">
                     Verifique sua caixa de entrada e spam. O link expira em 24 horas.
                   </p>
                 </div>
                 <button
                   onClick={handleClose}
-                  className="w-full h-14 bg-orange-500 text-white rounded-2xl font-black text-sm hover:bg-orange-600 transition-all shadow-lg shadow-orange-100"
+                  className="w-full h-14 bg-primary text-gray-900 rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-lg shadow-yellow-100"
                 >
                   Entendi, vou verificar!
                 </button>

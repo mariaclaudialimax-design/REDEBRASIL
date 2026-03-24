@@ -32,6 +32,11 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
     if (data) setIsSaved(true);
   }
 
+  const trendCount = React.useMemo(() => {
+    const hash = product.id.split('').reduce((acc, char) => char.charCodeAt(0) + acc, 0);
+    return (1.1 + (hash % 18) / 10).toFixed(1) + 'K';
+  }, [product.id]);
+
   async function toggleSave(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
@@ -76,11 +81,10 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
 
   return (
     <motion.div
-      layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -2 }}
-      className="bg-white rounded-3xl p-4 md:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:shadow-yellow-100/50 transition-all flex gap-4 md:gap-8 group relative"
+      className="bg-white rounded-[1.5rem] sm:rounded-3xl p-3.5 sm:p-5 md:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:shadow-yellow-100/50 transition-all flex gap-3 sm:gap-4 md:gap-8 group relative w-full overflow-hidden"
     >
       {/* Image Section */}
       <Link to={`/produto/${product.slug}`} className="shrink-0 w-24 h-24 md:w-40 md:h-40 bg-gray-50 rounded-2xl overflow-hidden relative">
@@ -106,9 +110,6 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
             <div className="flex items-center gap-3">
               <span className={`text-[10px] font-black uppercase tracking-widest ${styles.badge} px-2 py-0.5 rounded-full`}>
                 {product.platform}
-              </span>
-              <span className="flex items-center gap-1 text-[10px] text-gray-400 font-bold uppercase tracking-tighter">
-                <Clock size={12} /> 12h atrás
               </span>
             </div>
           </div>
@@ -140,7 +141,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
                     <span className="hidden xs:inline">Comentar</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-emerald-500 font-bold text-[9px] uppercase tracking-tighter">
-                    <TrendingUp size={14} /> 1.8K
+                    <TrendingUp size={14} /> {trendCount}
                   </div>
                </div>
 
@@ -176,9 +177,9 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
 
             <Link
               to={`/produto/${product.slug}`}
-              className={`${styles.bg} ${styles.hover} ${styles.text} px-6 py-4 sm:py-3 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all shadow-lg ${styles.shadow} text-center group/cta`}
+              className={`${styles.bg} ${styles.hover} ${styles.text} px-3 py-3 sm:px-6 rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-wider sm:tracking-[0.2em] flex items-center justify-center gap-1.5 sm:gap-2 transition-all shadow-lg ${styles.shadow} text-center group/cta w-full sm:w-auto shrink-0 whitespace-nowrap overflow-hidden`}
             >
-              Ver promoção <ExternalLink size={14} className="group-hover/cta:translate-x-0.5 transition-transform" />
+              <span className="truncate">Ver promoção</span> <ExternalLink size={14} className="shrink-0 group-hover/cta:translate-x-0.5 transition-transform" />
             </Link>
           </div>
         </div>

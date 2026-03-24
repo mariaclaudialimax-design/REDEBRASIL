@@ -108,7 +108,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         <div className="space-y-6">
             {/* Featured Coupons Section */}
             {!selectedPlatform && !searchQuery && featuredCoupons.length > 0 && (
-              <div className="bg-white rounded-[2.5rem] p-8 border border-gray-100 shadow-sm overflow-hidden relative group">
+              <div className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 border border-gray-100 shadow-sm overflow-hidden relative group">
                 <div className="absolute -right-8 -top-8 text-primary/10 rotate-12 group-hover:scale-110 transition-transform duration-700">
                   <Ticket size={160} />
                 </div>
@@ -151,12 +151,12 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
             )}
 
             {/* Filter Tabs */}
-            <div className="flex items-center gap-6 border-b border-gray-200 pb-4">
+            <div className="w-full flex items-center gap-4 sm:gap-6 border-b border-gray-200 pb-4 overflow-x-auto scrollbar-hide no-scrollbar max-w-[calc(100vw-2rem)] sm:max-w-full">
               {filters.map((filter) => (
                 <button
                   key={filter.name}
                   onClick={() => setActiveFilter(filter.name)}
-                  className={`flex items-center gap-2 text-sm font-bold transition-all relative pb-4 ${
+                  className={`flex items-center gap-2 text-sm font-bold transition-all relative pb-4 shrink-0 whitespace-nowrap ${
                     activeFilter === filter.name ? 'text-primary-dark' : 'text-gray-400 hover:text-gray-600'
                   }`}
                 >
