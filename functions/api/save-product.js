@@ -7,6 +7,39 @@ export async function onRequestPost(context) {
   try {
     const { productData, id } = await request.json();
 
+    // --- PRO-TIP: AUTOMATIC REMOTE IMAGE CAPTURE ---
+    // If the image is external (from Shopee, Amazon, etc), we download it to our Supabase Storage
+    // This provides control, avoids hotlinking issues, and improves SEO/Performance.
+    if (productData.image_url && !productData.image_url.includes(env.SUPABASE_URL)) {
+      try {
+        const imageRes = await fetch(productData.image_url, {
+           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' }
+        });
+        
+        if (imageRes.ok) {
+           const blob = await imageRes.blob();
+           const contentType = imageRes.headers.get('content-type') || 'image/jpeg';
+           
+           // Extract extension or use default
+           const ext = contentType.split('/')[1] || 'jpg';
+           const fileName = `remote/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
+           
+           const { data: uploadData, error: uploadError } = await supabase.storage
+             .from('images')
+             .upload(fileName, blob, { contentType, cacheControl: '3600', upsert: true });
+
+           if (!uploadError) {
+             const { data: { publicUrl } } = supabase.storage.from('images').getPublicUrl(fileName);
+             productData.image_url = publicUrl;
+             console.log('Image captured and internalized:', publicUrl);
+           }
+        }
+      } catch (imgErr) {
+        console.error('Failed to capture remote image:', imgErr);
+        // We continue with the external URL as fallback
+      }
+    }
+
     // 1. Save to Supabase
     let result;
     if (id) {
@@ -17,8 +50,7 @@ export async function onRequestPost(context) {
 
     if (result.error) throw result.error;
 
-    // 2. REGENERATE CACHE (The Secret Sauce)
-    // Fetch top 100 products to keep the cache fresh for the Home page
+    // 2. REGENERATE CACHE (Edge KV)
     const { data: allProducts } = await supabase
       .from('products')
       .select('*')
@@ -26,17 +58,14 @@ export async function onRequestPost(context) {
       .limit(100);
 
     if (allProducts && env.PRODUCT_CACHE) {
-      // Save the global list to KV
       await env.PRODUCT_CACHE.put('all_products', JSON.stringify(allProducts));
       
-      // Also cache by platform for faster category filtering
       const platforms = ['Amazon', 'Mercado Livre', 'Shopee', 'AliExpress', 'Magalu', 'Samsung'];
       for (const p of platforms) {
         const platformProducts = allProducts.filter(item => item.platform.toLowerCase() === p.toLowerCase());
         await env.PRODUCT_CACHE.put(`platform_${p.toLowerCase()}`, JSON.stringify(platformProducts));
       }
 
-      // Cache the platform list itself
       const distinctPlatforms = Array.from(new Set(allProducts.map(p => p.platform)));
       await env.PRODUCT_CACHE.put('available_platforms', JSON.stringify(distinctPlatforms));
     }
