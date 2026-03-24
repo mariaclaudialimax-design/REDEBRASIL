@@ -58,3 +58,15 @@ export interface Profile {
   updated_at: string;
 }
 
+export interface Banner {
+  id: string;
+  title: string;
+  image_url: string;
+  image_mobile_url?: string;
+  target_url?: string;
+  position: 'home_top' | 'feed_inline' | 'sidebar' | 'mobile_bottom';
+  active: boolean;
+  order_index: number;
+  created_at: string;
+}
+

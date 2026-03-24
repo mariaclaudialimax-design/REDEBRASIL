@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AuthModal } from './AuthModal';
 import { trackWhatsAppClick } from '@/src/lib/tracking';
+import { BannerRenderer } from './BannerRenderer';
 
 export function Sidebar() {
   const [user, setUser] = useState<any>(null);
@@ -264,6 +265,13 @@ export function Sidebar() {
           </div>
         </div>
       </div>
+
+      {/* Sidebar Banners */}
+      <div className="space-y-4">
+        <BannerRenderer position="sidebar" className="aspect-square rounded-[2rem]" index={0} />
+        <BannerRenderer position="sidebar" className="aspect-video rounded-3xl" index={1} />
+      </div>
+
     </aside>
   );
 }

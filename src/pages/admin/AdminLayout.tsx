@@ -4,7 +4,7 @@ import { supabase } from '@/src/lib/supabase';
 import { 
   LayoutDashboard, Tag, Users, Settings as SettingsIcon, 
   LogOut, Plus, ExternalLink, User, Menu, X, Shield, Zap,
-  ShoppingBag, Globe, BarChart3
+  ShoppingBag, Globe, BarChart3, Image
 } from 'lucide-react';
 
 
@@ -23,6 +23,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
     { id: 'performance', label: 'Monitoramento', icon: BarChart3 },
     { id: 'products', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'shopee', label: 'Shopee Discovery', icon: ShoppingBag },
+    { id: 'banners', label: 'Banners', icon: Image },
     { id: 'coupons', label: 'Cupons', icon: Tag },
     { id: 'users', label: 'Equipe', icon: Users },
     { id: 'settings', label: 'Sistema', icon: SettingsIcon },

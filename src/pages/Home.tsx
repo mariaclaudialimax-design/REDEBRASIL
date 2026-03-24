@@ -6,6 +6,7 @@ import { Product } from '@/src/types';
 import { ShoppingBag, Flame, Clock, MessageSquare, Star, Ticket, ChevronRight, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ProductListCard } from '@/src/components/ProductListCard';
+import { BannerRenderer } from '@/src/components/BannerRenderer';
 import useSWR from 'swr';
 
 const fetcher = (url: string) => fetch(url).then(res => res.json());
@@ -107,6 +108,11 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           {JSON.stringify(websiteSchema)}
         </script>
       </Helmet>
+
+      {/* Hero Top Banner (Desktop & Mobile) */}
+      <div className="w-full mb-6">
+        <BannerRenderer position="home_top" className="aspect-[21/9] sm:aspect-[32/9] rounded-3xl" />
+      </div>
 
       {/* Platform Category Bar */}
       <div className="flex items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar scrollbar-hide">
@@ -212,8 +218,16 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         ) : (
           <div className="space-y-6">
             <AnimatePresence mode="popLayout">
-              {filteredProducts.map((product) => (
-                <ProductListCard key={product.id} product={product} />
+              {filteredProducts.map((product, idx) => (
+                <React.Fragment key={product.id}>
+                  {/* Injeta um Banner In-Feed a cada X produtos */}
+                  {idx > 0 && idx % 4 === 0 && (
+                     <div className="w-full my-6">
+                        <BannerRenderer position="feed_inline" index={idx / 4} className="aspect-[16/5] md:aspect-[21/5] rounded-[2rem]" />
+                     </div>
+                  )}
+                  <ProductListCard product={product} />
+                </React.Fragment>
               ))}
             </AnimatePresence>
           </div>

@@ -13,6 +13,7 @@ import { useTrackingParams } from './hooks/useTrackingParams';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { MainLayout } from './components/MainLayout';
+import { BannerRenderer } from './components/BannerRenderer';
 import { useState, useEffect } from 'react';
 import { getSettings } from './lib/tracking';
 
@@ -97,6 +98,14 @@ function AppContent() {
           <Route path="/:slug" element={<ProductDetail />} />
         </Routes>
       </main>
+
+      {!isDashboardRoute && (
+        <div className="fixed bottom-0 left-0 right-0 z-[45] lg:hidden mb-2 px-4 pointer-events-none">
+           <div className="pointer-events-auto shadow-2xl rounded-2xl overflow-hidden bg-white/50 backdrop-blur-md">
+             <BannerRenderer position="mobile_bottom" className="aspect-[21/5] w-full" />
+           </div>
+        </div>
+      )}
 
       <Footer />
     </div>
