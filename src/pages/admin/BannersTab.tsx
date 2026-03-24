@@ -125,13 +125,13 @@ export function BannersTab() {
         order_index: editingBanner.order_index || 0
       };
 
-      if (editingBanner.id) {
-         const { error } = await supabase.from('banners').update(bannerData).eq('id', editingBanner.id);
-         if (error) throw error;
-      } else {
-         const { error } = await supabase.from('banners').insert([bannerData]);
-         if (error) throw error;
-      }
+      const response = await fetch('/api/save-banner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bannerData, id: editingBanner.id })
+      });
+
+      if (!response.ok) throw new Error('Erro ao salvar via API');
 
       setIsModalOpen(false);
       setEditingBanner(null);
@@ -146,8 +146,20 @@ export function BannersTab() {
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza? Isso vai remover o banner do site.')) return;
     try {
+      const response = await fetch('/api/save-banner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bannerData: { active: false }, // Soft delete or we could do a real delete
+          id,
+          action: 'delete' 
+        })
+      });
+      
+      // Real delete on Supabase for data integrity
       const { error } = await supabase.from('banners').delete().eq('id', id);
       if (error) throw error;
+
       await fetchBanners();
     } catch (err: any) {
       alert('Erro ao deletar: ' + err.message);
@@ -156,8 +168,14 @@ export function BannersTab() {
 
   const handleToggleActive = async (banner: Banner) => {
     try {
-      const { error } = await supabase.from('banners').update({ active: !banner.active }).eq('id', banner.id);
-      if (error) throw error;
+      const bannerData = { active: !banner.active };
+      const response = await fetch('/api/save-banner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bannerData, id: banner.id })
+      });
+      
+      if (!response.ok) throw new Error('Erro ao atualizar status');
       await fetchBanners();
     } catch (err: any) {
       alert('Erro ao atualizar status: ' + err.message);
