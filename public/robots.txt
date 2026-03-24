@@ -1,5 +1,6 @@
-# Robots.txt
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /perfil
 
-Sitemap: https://ais-dev-leqplbznlz3tu5of2csvl2-526667548792.us-east1.run.app/sitemap.xml
+Sitemap: https://redebrasilofertas.com.br/sitemap.xml

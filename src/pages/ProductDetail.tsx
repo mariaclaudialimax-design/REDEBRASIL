@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { supabase } from '@/src/lib/supabase';
@@ -132,6 +132,42 @@ export function ProductDetail() {
 
   const platformStyles = product ? getPlatformStyles(product.platform) : null;
 
+  // SEO logic
+  const seoData = useMemo(() => {
+    if (!product) return null;
+    return {
+      title: `${product.name} - R$ ${product.price.toLocaleString('pt-BR')} na ${product.platform} | Rede Brasil Ofertas`,
+      description: `🤑 PAGUE MAIS BARATO: ${product.name} por apenas R$ ${product.price.toLocaleString('pt-BR')} na ${product.platform}. Confira esta e outras ofertas reais, cupons de desconto e promoções na Rede Brasil Ofertas!`,
+      url: `${window.location.origin}/produto/${product.slug}`,
+      image: product.image_url,
+      schema: {
+        "@context": "https://schema.org/",
+        "@type": "Product",
+        "name": product.name,
+        "image": [product.image_url],
+        "description": product.description || `Promoção imperdível de ${product.name} na ${product.platform}.`,
+        "sku": product.id,
+        "brand": {
+          "@type": "Brand",
+          "name": product.platform
+        },
+        "offers": {
+          "@type": "Offer",
+          "url": `${window.location.origin}/produto/${product.slug}`,
+          "priceCurrency": "BRL",
+          "price": product.price,
+          "priceValidUntil": new Date(new Date().setMonth(new Date().getMonth() + 1)).toISOString().split('T')[0],
+          "itemCondition": "https://schema.org/NewCondition",
+          "availability": "https://schema.org/InStock",
+          "seller": {
+            "@type": "Organization",
+            "name": product.platform
+          }
+        }
+      }
+    };
+  }, [product]);
+
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-6 py-12 animate-pulse">
@@ -151,18 +187,35 @@ export function ProductDetail() {
   if (!product) return null;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-4 md:py-8">
-      <Helmet>
-        <title>{`🔥 ${product.name} por R$ ${product.price.toLocaleString('pt-BR')} na ${product.platform} | RedeBrasil`}</title>
-        <meta name="description" content={`De R$ ${product.original_price?.toLocaleString('pt-BR')} por R$ ${product.price.toLocaleString('pt-BR')}! Corre que acaba rápido! 🏃‍♂️💨`} />
-        <meta property="og:title" content={`${product.name} 🛒🔥`} />
-        <meta property="og:description" content={`De R$ ${product.original_price?.toLocaleString('pt-BR')} por R$ ${product.price.toLocaleString('pt-BR')}! Corre que acaba rápido! 🏃‍♂️💨`} />
-        <meta property="og:image" content={product.image_url} />
-        <meta property="og:url" content={window.location.href} />
-        <meta property="og:type" content="product" />
-        <meta name="twitter:card" content="summary_large_image" />
-      </Helmet>
+    <div className="max-w-7xl mx-auto px-6 py-4 md:py-8 min-h-screen bg-transparent">
+      {seoData && (
+        <Helmet>
+          <title>{seoData.title}</title>
+          <meta name="description" content={seoData.description} />
+          
+          {/* Open Graph / Facebook */}
+          <meta property="og:type" content="product" />
+          <meta property="og:url" content={seoData.url} />
+          <meta property="og:title" content={seoData.title} />
+          <meta property="og:description" content={seoData.description} />
+          <meta property="og:image" content={seoData.image} />
 
+          {/* Twitter */}
+          <meta property="twitter:card" content="summary_large_image" />
+          <meta property="twitter:url" content={seoData.url} />
+          <meta property="twitter:title" content={seoData.title} />
+          <meta property="twitter:description" content={seoData.description} />
+          <meta property="twitter:image" content={seoData.image} />
+
+          {/* Canonical */}
+          <link rel="canonical" href={seoData.url} />
+
+          {/* Structured Data */}
+          <script type="application/ld+json">
+            {JSON.stringify(seoData.schema)}
+          </script>
+        </Helmet>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-start">
         <motion.div 
@@ -314,11 +367,11 @@ export function ProductDetail() {
             animate={{ y: 0 }}
             exit={{ y: 100 }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-md border-t border-gray-100 z-50"
+            className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-md border-t border-gray-100 z-50 text-center"
           >
             <button
               onClick={handleBuyClick}
-              className={`w-full ${platformStyles?.bg} ${platformStyles?.text} py-4 px-6 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg ${platformStyles?.shadow}`}
+              className={`w-full ${platformStyles?.bg} ${platformStyles?.text} py-4 px-6 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg ${platformStyles?.shadow} uppercase text-xs tracking-widest`}
             >
               {getPlatformText(product.platform)} <ExternalLink size={20} />
             </button>

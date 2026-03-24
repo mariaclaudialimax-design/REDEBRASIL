@@ -21,7 +21,6 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   const location = useLocation();
 
   const filters = [
-
     { name: 'Destaques', icon: <Star size={14} /> },
     { name: 'Recentes', icon: <Clock size={14} /> },
     { name: 'Quentes', icon: <Flame size={14} /> },
@@ -60,10 +59,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
     ];
 
-    // Get unique platforms that have at least one product
     const platformNamesInProducts = Array.from(new Set(products.map(p => p.platform)));
-    
-    // Filter the default list to show only those present in products
     return defaultPlatforms.filter(p => platformNamesInProducts.includes(p.name));
   }, [products]);
 
@@ -76,135 +72,155 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     });
   }, [products, searchQuery, selectedPlatform]);
 
+  const websiteSchema = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Rede Brasil Ofertas",
+    "url": window.location.origin,
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": `${window.location.origin}/?search={search_term_string}`,
+      "query-input": "required name=search_term_string"
+    }
+  };
+
   return (
-    <>
-      <div className="space-y-6">
-        {/* Platform Category Bar */}
-        <div className="flex items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar">
+    <div className="space-y-6">
+      <Helmet>
+        <title>Rede Brasil Ofertas - Promoções, Cupons e Ofertas Verificadas</title>
+        <meta name="description" content="Encontre as melhores promoções, ofertas reais e cupons de desconto das maiores lojas do Brasil como Shopee, Amazon e Mercado Livre. Economize agora na Rede Brasil Ofertas!" />
+        <meta property="og:title" content="Rede Brasil Ofertas - O Paraíso dos Descontos" />
+        <meta property="og:description" content="Promoções verificadas e cupons de desconto em tempo real. Não compre antes de passar aqui!" />
+        <meta property="og:url" content={window.location.origin} />
+        <meta property="og:type" content="website" />
+        <script type="application/ld+json">
+          {JSON.stringify(websiteSchema)}
+        </script>
+      </Helmet>
+
+      {/* Platform Category Bar */}
+      <div className="flex items-center gap-4 overflow-x-auto pb-6 scrollbar-hide no-scrollbar scrollbar-hide">
+        <button
+          onClick={() => onPlatformSelect?.(null)}
+          className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
+            !selectedPlatform ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
+          }`}
+        >
+          Todas as Lojas
+        </button>
+        {availablePlatforms.map((platform) => (
           <button
-            onClick={() => onPlatformSelect?.(null)}
-            className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm whitespace-nowrap transition-all border-2 ${
-              !selectedPlatform ? 'bg-primary border-primary shadow-lg shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
+            key={platform.name}
+            onClick={() => onPlatformSelect?.(platform.name)}
+            className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
+              selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
             }`}
           >
-            Todas as Lojas
+            <img src={platform.icon} className="w-5 h-5" alt={platform.name} />
+            {platform.name}
           </button>
-          {availablePlatforms.map((platform) => (
+        ))}
+      </div>
+
+      <div className="space-y-6">
+        {/* Featured Coupons Section */}
+        {!selectedPlatform && !searchQuery && featuredCoupons.length > 0 && (
+          <div className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 border border-gray-100 shadow-sm overflow-hidden relative group">
+            <div className="absolute -right-8 -top-8 text-primary/10 rotate-12 group-hover:scale-110 transition-transform duration-700">
+              <Ticket size={160} />
+            </div>
+            <div className="relative z-10">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-xl font-black text-gray-900 tracking-tight flex items-center gap-2">
+                  <Ticket className="text-primary-dark" size={24} />
+                  Cupons em Destaque
+                </h3>
+                <Link to="/cupons" className="text-xs font-bold text-primary-dark flex items-center gap-1 hover:underline">
+                  Ver todos <ChevronRight size={14} />
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {featuredCoupons.map((coupon) => (
+                  <Link 
+                    key={coupon.id} 
+                    to="/cupons"
+                    className="bg-gray-50 hover:bg-primary/5 p-4 rounded-2xl border border-transparent hover:border-primary/20 transition-all group/coupon"
+                  >
+                    <span className="text-[10px] font-black uppercase tracking-widest text-primary-dark block mb-1">
+                      {coupon.store}
+                    </span>
+                    <p className="text-sm font-bold text-gray-900 line-clamp-1 mb-2 group-hover/coupon:text-primary-dark transition-colors">
+                      {coupon.description}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono font-bold bg-white px-2 py-1 rounded border border-gray-100">
+                        {coupon.code}
+                      </span>
+                      <span className="text-[10px] font-black text-emerald-600">
+                        {coupon.discount_value} OFF
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Filter Tabs */}
+        <div className="w-full flex items-center gap-4 sm:gap-6 border-b border-gray-200 pb-4 overflow-x-auto scrollbar-hide no-scrollbar max-w-[calc(100vw-2rem)] sm:max-w-full">
+          {filters.map((filter) => (
             <button
-              key={platform.name}
-              onClick={() => onPlatformSelect?.(platform.name)}
-              className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-bold text-sm whitespace-nowrap transition-all border-2 ${
-                selectedPlatform === platform.name ? 'bg-primary border-primary shadow-lg shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
+              key={filter.name}
+              onClick={() => setActiveFilter(filter.name)}
+              className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all relative pb-4 shrink-0 whitespace-nowrap ${
+                activeFilter === filter.name ? 'text-primary-dark' : 'text-gray-400 hover:text-gray-600'
               }`}
             >
-              <img src={platform.icon} className="w-5 h-5" alt={platform.name} />
-              {platform.name}
+              {filter.icon}
+              {filter.name}
+              {activeFilter === filter.name && (
+                <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-1 bg-primary rounded-full" />
+              )}
             </button>
           ))}
         </div>
 
-
-        {/* Main Content Column */}
-        <div className="space-y-6">
-            {/* Featured Coupons Section */}
-            {!selectedPlatform && !searchQuery && featuredCoupons.length > 0 && (
-              <div className="bg-white rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 border border-gray-100 shadow-sm overflow-hidden relative group">
-                <div className="absolute -right-8 -top-8 text-primary/10 rotate-12 group-hover:scale-110 transition-transform duration-700">
-                  <Ticket size={160} />
-                </div>
-                <div className="relative z-10">
-                  <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-                      <Ticket className="text-primary-dark" size={24} />
-                      Cupons em Destaque
-                    </h3>
-                    <Link to="/cupons" className="text-xs font-bold text-primary-dark flex items-center gap-1 hover:underline">
-                      Ver todos <ChevronRight size={14} />
-                    </Link>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {featuredCoupons.map((coupon) => (
-                      <Link 
-                        key={coupon.id} 
-                        to="/cupons"
-                        className="bg-gray-50 hover:bg-primary/5 p-4 rounded-2xl border border-transparent hover:border-primary/20 transition-all group/coupon"
-                      >
-                        <span className="text-[10px] font-black uppercase tracking-widest text-primary-dark block mb-1">
-                          {coupon.store}
-                        </span>
-                        <p className="text-sm font-bold text-gray-900 line-clamp-1 mb-2 group-hover/coupon:text-primary-dark transition-colors">
-                          {coupon.description}
-                        </p>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono font-bold bg-white px-2 py-1 rounded border border-gray-100">
-                            {coupon.code}
-                          </span>
-                          <span className="text-[10px] font-black text-emerald-600">
-                            {coupon.discount_value} OFF
-                          </span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
+        {loading ? (
+          <div className="space-y-6">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 animate-pulse flex gap-8">
+                <div className="bg-gray-200 w-40 h-40 rounded-2xl shrink-0"></div>
+                <div className="flex-grow space-y-4">
+                  <div className="h-6 bg-gray-200 rounded w-3/4"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                  <div className="h-10 bg-gray-200 rounded w-1/3"></div>
                 </div>
               </div>
-            )}
-
-            {/* Filter Tabs */}
-            <div className="w-full flex items-center gap-4 sm:gap-6 border-b border-gray-200 pb-4 overflow-x-auto scrollbar-hide no-scrollbar max-w-[calc(100vw-2rem)] sm:max-w-full">
-              {filters.map((filter) => (
-                <button
-                  key={filter.name}
-                  onClick={() => setActiveFilter(filter.name)}
-                  className={`flex items-center gap-2 text-sm font-bold transition-all relative pb-4 shrink-0 whitespace-nowrap ${
-                    activeFilter === filter.name ? 'text-primary-dark' : 'text-gray-400 hover:text-gray-600'
-                  }`}
-                >
-                  {filter.icon}
-                  {filter.name}
-                  {activeFilter === filter.name && (
-                    <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-1 bg-primary rounded-full" />
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {loading ? (
-              <div className="space-y-6">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 animate-pulse flex gap-8">
-                    <div className="bg-gray-200 w-40 h-40 rounded-2xl"></div>
-                    <div className="flex-grow space-y-4">
-                      <div className="h-6 bg-gray-200 rounded w-3/4"></div>
-                      <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                      <div className="h-10 bg-gray-200 rounded w-1/3"></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {filteredProducts.map((product) => (
-                  <ProductListCard key={product.id} product={product} />
-                ))}
-              </div>
-            )}
-
-            {!loading && filteredProducts.length === 0 && (
-              <div className="text-center py-32 bg-white rounded-3xl border border-gray-100">
-                <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <ShoppingBag size={40} className="text-gray-300" />
-                </div>
-                <h3 className="text-2xl font-bold text-gray-900 mb-2">Nenhum produto encontrado</h3>
-                <p className="text-gray-500 max-w-md mx-auto">
-                  {searchQuery 
-                    ? `Não encontramos resultados para "${searchQuery}". Tente outros termos.`
-                    : "Ainda não temos ofertas nesta categoria. Volte em breve!"}
-                </p>
-              </div>
-            )}
+            ))}
           </div>
+        ) : (
+          <div className="space-y-6">
+            {filteredProducts.map((product) => (
+              <ProductListCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
+
+        {!loading && filteredProducts.length === 0 && (
+          <div className="text-center py-32 bg-white rounded-[2.5rem] border border-dashed border-gray-200">
+            <div className="w-24 h-24 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
+              <ShoppingBag size={40} className="text-gray-300" />
+            </div>
+            <h3 className="text-2xl font-black text-gray-900 mb-2">Nenhum produto encontrado</h3>
+            <p className="text-gray-500 max-w-md mx-auto font-medium">
+              {searchQuery 
+                ? `Não encontramos resultados para "${searchQuery}". Tente outros termos.`
+                : "Ainda não temos ofertas nesta categoria. Volte em breve!"}
+            </p>
+          </div>
+        )}
       </div>
-    </>
+    </div>
   );
 }
