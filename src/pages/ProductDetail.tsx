@@ -309,35 +309,37 @@ export function ProductDetail() {
       </div>
 
       {/* Collapsible Description for SEO/Curious Users */}
-      <div className="mt-12 pt-8 border-t border-gray-100">
-        <button
-          onClick={() => setShowDescription(!showDescription)}
-          className="flex items-center justify-between w-full text-left group"
-        >
-          <h3 className="font-bold text-gray-900 uppercase text-xs tracking-widest">
-            Detalhes do Produto
-          </h3>
-          {showDescription ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
-        </button>
-        
-        <AnimatePresence>
-          {showDescription && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="overflow-hidden"
-            >
-              <div className="pt-4">
-                <p className="text-gray-600 leading-relaxed text-sm whitespace-pre-wrap">
-                  {product.description}
-                </p>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      {product.description && (
+        <div className="mt-12 pt-8 border-t border-gray-100">
+          <button
+            onClick={() => setShowDescription(!showDescription)}
+            className="flex items-center justify-between w-full text-left group"
+          >
+            <h3 className="font-bold text-gray-900 uppercase text-xs tracking-widest">
+              Detalhes do Produto
+            </h3>
+            {showDescription ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
+          </button>
+          
+          <AnimatePresence>
+            {showDescription && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                className="overflow-hidden"
+              >
+                <div className="pt-4">
+                  <p className="text-gray-600 leading-relaxed text-sm whitespace-pre-wrap">
+                    {product.description}
+                  </p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
 
       {/* Comments Section */}
       <Comments productId={product.id} />
