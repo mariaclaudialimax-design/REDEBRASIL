@@ -116,8 +116,8 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
               selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-white border-gray-100 text-gray-500 hover:border-primary/20'
             }`}
           >
-            <img src={platform.icon} className="w-5 h-5" alt={platform.name} />
-            {platform.name}
+            <img src={platform.icon} className="w-5 h-5 object-contain" alt={platform.name} />
+            <span className="leading-none">{platform.name}</span>
           </button>
         ))}
       </div>

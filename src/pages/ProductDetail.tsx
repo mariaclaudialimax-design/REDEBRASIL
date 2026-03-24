@@ -226,7 +226,7 @@ export function ProductDetail() {
           <img
             src={product.image_url}
             alt={product.name}
-            className="w-full h-auto rounded-2xl object-cover shadow-2xl shadow-gray-100"
+            className="w-full h-auto rounded-2xl object-contain shadow-2xl shadow-gray-100"
             referrerPolicy="no-referrer"
             // @ts-ignore
             fetchpriority="high"
