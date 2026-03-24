@@ -2,10 +2,25 @@ import { createClient } from '@supabase/supabase-js';
 
 export async function onRequestGet(context) {
   const { env } = context;
+  
+  // 1. Try KV for ultra-fast response
+  if (env.PRODUCT_CACHE) {
+    const cached = await env.PRODUCT_CACHE.get('available_platforms');
+    if (cached) {
+      return new Response(cached, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Cache': 'HIT'
+        }
+      });
+    }
+  }
+
+  // 2. Fallback to Supabase
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
   try {
-    // 1. Fetch distinct platforms
     const { data: platforms, error: pError } = await supabase
       .from('products')
       .select('platform')
@@ -13,15 +28,18 @@ export async function onRequestGet(context) {
 
     if (pError) throw pError;
 
-    // 2. Count distinct
     const uniquePlatforms = Array.from(new Set(platforms.map(p => p.platform)));
 
-    // 3. Cache for 10 minutes (it doesn't change much)
+    // Background update if KV exists
+    if (env.PRODUCT_CACHE) {
+        await env.PRODUCT_CACHE.put('available_platforms', JSON.stringify(uniquePlatforms));
+    }
+
     return new Response(JSON.stringify(uniquePlatforms), {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=600, s-maxage=600'
+        'Cache-Control': 'public, max-age=6000, s-maxage=6000'
       }
     });
 

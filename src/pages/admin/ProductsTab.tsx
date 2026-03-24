@@ -130,7 +130,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     setLoading(true);
     try {
       const slug = editingProduct.slug || generateSlug(editingProduct.name || '');
-      const shortUrl = `${window.location.origin}/go/${slug}`;
+      const shortUrl = `${window.location.origin}/${slug}`; // Using the root slug as shorturl too
 
       const bullet_points = Array.isArray(editingProduct.bullet_points) 
         ? editingProduct.bullet_points 
@@ -149,21 +149,20 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         platform: editingProduct.platform,
       };
 
-      let error;
-      if (editingProduct.id) {
-        const { error: err } = await supabase
-          .from('products')
-          .update(productData)
-          .eq('id', editingProduct.id);
-        error = err;
-      } else {
-        const { error: err } = await supabase
-          .from('products')
-          .insert([productData]);
-        error = err;
-      }
+      // We proxy THROUGH our Cloudflare Function to handle KV Caching!
+      const response = await fetch('/api/save-product', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          productData,
+          id: editingProduct.id
+        })
+      });
 
-      if (error) throw error;
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Erro ao salvar via API.');
 
       setIsModalOpen(false);
       setEditingProduct(null);
@@ -181,6 +180,9 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     try {
       const { error } = await supabase.from('products').delete().eq('id', id);
       if (error) throw error;
+      
+      // Forces a cache refresh after deletion by calling our sync logic or clearing it
+      // For now, next save will refresh all, or we could add a dedicated delete-product function
       await fetchProducts();
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message);

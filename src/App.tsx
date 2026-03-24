@@ -87,7 +87,6 @@ function AppContent() {
               />
             </MainLayout>
           } />
-          <Route path="/produto/:slug" element={<ProductDetail />} />
           <Route path="/cupons" element={<MainLayout><Coupons /></MainLayout>} />
           <Route path="/perfil" element={<Profile />} />
           <Route path="/admin" element={<AdminLogin />} />
@@ -95,6 +94,7 @@ function AppContent() {
           <Route path="/termos-de-uso" element={<TermsOfUse />} />
           <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
           <Route path="/aviso-legal" element={<Disclaimer />} />
+          <Route path="/:slug" element={<ProductDetail />} />
         </Routes>
       </main>
 

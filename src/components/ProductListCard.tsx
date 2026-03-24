@@ -87,7 +87,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
       className="bg-white rounded-[1.5rem] sm:rounded-3xl p-3.5 sm:p-5 md:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:shadow-yellow-100/50 transition-all flex gap-3 sm:gap-4 md:gap-8 group relative w-full overflow-hidden"
     >
       {/* Image Section */}
-      <Link to={`/produto/${product.slug}`} className="shrink-0 w-24 h-24 md:w-40 md:h-40 bg-gray-50 rounded-2xl overflow-hidden relative">
+      <Link to={`/${product.slug}`} className="shrink-0 w-24 h-24 md:w-40 md:h-40 bg-gray-50 rounded-2xl overflow-hidden relative">
         <img
           src={product.image_url}
           alt={product.name}
@@ -114,10 +114,10 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
             </div>
           </div>
           
-          <Link to={`/produto/${product.slug}`} className="block mb-2">
-            <h2 className="text-base md:text-xl font-bold text-gray-900 line-clamp-2 group-hover:text-primary-dark transition-colors leading-tight">
+          <Link to={`/${product.slug}`} className="flex-grow">
+            <h3 className="text-base sm:text-lg font-black text-gray-900 line-clamp-2 leading-tight group-hover:text-primary-dark transition-colors mb-2">
               {product.name}
-            </h2>
+            </h3>
           </Link>
         </div>
 
@@ -176,7 +176,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
             </div>
 
             <Link
-              to={`/produto/${product.slug}`}
+              to={`/${product.slug}`}
               className={`${styles.bg} ${styles.hover} ${styles.text} px-3 py-3 sm:px-6 rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-wider sm:tracking-[0.2em] flex items-center justify-center gap-1.5 sm:gap-2 transition-all shadow-lg ${styles.shadow} text-center group/cta w-full sm:w-auto shrink-0 whitespace-nowrap overflow-hidden`}
             >
               <span className="truncate">Ver promoção</span> <ExternalLink size={14} className="shrink-0 group-hover/cta:translate-x-0.5 transition-transform" />

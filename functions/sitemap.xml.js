@@ -34,7 +34,7 @@ export async function onRequestGet(context) {
   <!-- Dynamic Products -->
   ${(products || []).map(p => `
   <url>
-    <loc>${baseUrl}/produto/${p.slug}</loc>
+    <loc>${baseUrl}/${p.slug}</loc>
     <lastmod>${new Date(p.updated_at).toISOString().split('T')[0]}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>

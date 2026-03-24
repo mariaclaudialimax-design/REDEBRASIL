@@ -69,7 +69,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
     ];
 
-    if (!platformsList || !Array.isArray(platformsList)) return allPlatforms;
+    if (!platformsList || !Array.isArray(platformsList)) return [];
     return allPlatforms.filter(p => platformsList.includes(p.name));
   }, [platformsList]);
 
