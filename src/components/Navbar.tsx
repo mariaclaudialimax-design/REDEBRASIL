@@ -25,6 +25,7 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [hasCoupons, setHasCoupons] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -46,6 +47,9 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
     async function fetchProducts() {
       const { data } = await supabase.from('products').select('platform');
       if (data) setProducts(data as Product[]);
+
+      const { count } = await supabase.from('coupons').select('id', { count: 'exact', head: true });
+      setHasCoupons(count ? count > 0 : false);
     }
     fetchProducts();
   }, []);
@@ -105,12 +109,14 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
             >
               Início
             </button>
-            <Link 
-              to="/cupons"
-              className={`font-bold transition-colors ${location.pathname === '/cupons' ? 'text-primary-dark' : 'text-gray-500 hover:text-gray-900'}`}
-            >
-              Cupons
-            </Link>
+            {hasCoupons && (
+              <Link 
+                to="/cupons"
+                className={`font-bold transition-colors ${location.pathname === '/cupons' ? 'text-primary-dark' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                Cupons
+              </Link>
+            )}
             {availablePlatforms.map(platform => (
               <button
                 key={platform}
@@ -266,16 +272,18 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
                      </div>
                      Início
                    </button>
-                   <Link
-                     to="/cupons"
-                     onClick={() => setIsMenuOpen(false)}
-                     className={`w-full flex items-center gap-4 p-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${location.pathname === '/cupons' ? 'bg-primary text-gray-900 shadow-lg shadow-yellow-100' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
-                   >
-                      <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm">
-                        <Ticket size={16} />
-                     </div>
-                     Cupons <span className="ml-auto bg-emerald-500 text-white text-[8px] px-1.5 py-0.5 rounded-full">NOVO</span>
-                   </Link>
+                   {hasCoupons && (
+                     <Link
+                       to="/cupons"
+                       onClick={() => setIsMenuOpen(false)}
+                       className={`w-full flex items-center gap-4 p-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${location.pathname === '/cupons' ? 'bg-primary text-gray-900 shadow-lg shadow-yellow-100' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+                     >
+                        <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow-sm">
+                          <Ticket size={16} />
+                       </div>
+                       Cupons <span className="ml-auto bg-emerald-500 text-white text-[8px] px-1.5 py-0.5 rounded-full">NOVO</span>
+                     </Link>
+                   )}
                 </div>
 
                 {/* Lojas Section */}
