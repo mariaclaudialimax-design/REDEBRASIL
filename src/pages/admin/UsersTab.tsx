@@ -92,10 +92,12 @@ export function UsersTab() {
     }
   };
 
-  const filteredUsers = users.filter(u => 
-    u.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    (u as any).email?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredUsers = users.filter(u => {
+    const s = (searchTerm || '').toLowerCase();
+    const name = (u.full_name || '').toLowerCase();
+    const email = ((u as any).email || '').toLowerCase();
+    return name.includes(s) || email.includes(s);
+  });
 
   return (
     <div className="space-y-6">
