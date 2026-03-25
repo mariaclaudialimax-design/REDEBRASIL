@@ -92,11 +92,11 @@ export async function onRequestPost(context) {
           },
           body: JSON.stringify({
             number: env.EVOLUTION_WA_GROUP_ID,
-            mediaMessage: {
-              mediatype: "image",
-              caption: message,
-              media: product.image_url
-            }
+            mediatype: "image",
+            mimetype: "image/jpeg",
+            caption: message,
+            media: product.image_url,
+            fileName: `${product.slug || product.id}.jpg`
           })
         });
         
