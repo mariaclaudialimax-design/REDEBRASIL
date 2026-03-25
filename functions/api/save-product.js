@@ -83,8 +83,7 @@ export async function onRequestPost(context) {
                       `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
                       (product.old_price > product.price ? `❌ De: ~~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}~~\n` : '') +
                       (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
-                      `✅ *Compre aqui:* ${productLink}\n\n` +
-                      `👉 *Veja todos os achados em:* ${cleanBaseUrl}`;
+                      `✅ *Compre aqui:* ${productLink}`;
 
       try {
         const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${env.EVOLUTION_INSTANCE_NAME}`, {
@@ -131,8 +130,7 @@ export async function onRequestPost(context) {
                         `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
                         (product.old_price > product.price ? `❌ De: R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}\n` : '') +
                         (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
-                        `✅ *Compre aqui:* ${productLink}\n\n` +
-                        `👉 *Veja todos os achados em:* ${cleanBaseUrl}`;
+                        `✅ *Compre aqui:* ${productLink}`;
 
       try {
         const tgResponse = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {

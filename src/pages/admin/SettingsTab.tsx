@@ -28,8 +28,6 @@ export function SettingsTab() {
       shopee_app_id: import.meta.env.VITE_SHOPEE_APP_ID || '',
       shopee_affiliate_id: import.meta.env.VITE_SHOPEE_AFFILIATE_ID || '',
       shopee_secret: import.meta.env.VITE_SHOPEE_SECRET || '',
-      whatsapp_instance_id: import.meta.env.VITE_WHATSAPP_INSTANCE_ID || '',
-      whatsapp_api_token: import.meta.env.VITE_WHATSAPP_API_TOKEN || '',
       telegram_bot_token: import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '',
       telegram_chat_id: import.meta.env.VITE_TELEGRAM_CHAT_ID || ''
     };
@@ -102,29 +100,6 @@ export function SettingsTab() {
             <p className="mt-2 text-[10px] text-gray-400 font-bold uppercase  leading-relaxed">
               * Necessário escopo `instagram_basic` e `instagram_content_publish` para automação.
             </p>
-          </div>
-        </div>
-
-        {/* WhatsApp Section */}
-        <div className="bg-white p-8 rounded-md border border-gray-100 shadow-sm space-y-6">
-          <div className="flex items-center gap-3 text-gray-900 border-b border-gray-50 pb-4">
-            <MessageCircle size={24} className="text-emerald-500" />
-            <h3 className="text-xl font-bold   uppercase tracking-[0.2em] text-[12px] opacity-40">WhatsApp Gateway</h3>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">WhatsApp Instance ID</label>
-              <input type="text" value={settings?.whatsapp_instance_id || ''}
-                onChange={(e) => setSettings({ ...settings, whatsapp_instance_id: e.target.value })}
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" placeholder="instance_123..." />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">WhatsApp API Token</label>
-              <input type="password" value={settings?.whatsapp_api_token || ''}
-                onChange={(e) => setSettings({ ...settings, whatsapp_api_token: e.target.value })}
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" />
-            </div>
           </div>
         </div>
 
