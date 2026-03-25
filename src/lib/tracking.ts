@@ -77,7 +77,7 @@ export async function trackEvent(data: {
     }
 
     if (data.event_type === 'view') {
-      // @ts-ignore - Allow eventID for deduplication
+      // @ts-ignore
       window.fbq('track', 'PageView', {
         content_ids: [product?.id],
         content_name: product?.name,
@@ -87,7 +87,7 @@ export async function trackEvent(data: {
         currency: 'BRL'
       }, { eventID: event_id });
     } else {
-      // @ts-ignore - Allow eventID for deduplication
+      // @ts-ignore
       window.fbq('track', 'ViewContent', { 
         content_ids: [product?.id],
         content_name: product?.name,

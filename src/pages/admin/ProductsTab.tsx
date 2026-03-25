@@ -147,6 +147,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         bullet_points,
         affiliate_url: editingProduct.affiliate_url,
         platform: editingProduct.platform,
+        coupon_code: editingProduct.coupon_code || null,
       };
 
       // Send to our proxy API
@@ -158,7 +159,8 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         body: JSON.stringify({
           productData,
           id: editingProduct.id,
-          whatsapp_notify: editingProduct.whatsapp_notify // Send the flag
+          whatsapp_notify: editingProduct.whatsapp_notify,
+          telegram_notify: editingProduct.telegram_notify
         })
       });
 
@@ -200,61 +202,77 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center bg-white p-4 rounded-md shadow-sm border border-gray-100">
-        <div className="relative w-96">
+    <div className="space-y-4 md:space-y-6">
+      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-4 rounded-md shadow-sm border border-gray-100">
+        <div className="relative w-full md:w-96">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input 
             type="text" 
             placeholder="Buscar produtos..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-2 bg-gray-50 border border-transparent rounded-md text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+            className="w-full pl-12 pr-4 py-2.5 bg-gray-50 border border-transparent rounded-md text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
           />
         </div>
         <button
           onClick={() => {
-            setEditingProduct({ platform: 'shopee' });
+            setEditingProduct({ 
+              platform: 'shopee', 
+              bullet_points: [], 
+              whatsapp_notify: true, 
+              telegram_notify: true 
+            });
             setIsModalOpen(true);
           }}
-          className="bg-primary text-gray-900 px-6 py-2.5 rounded-md font-bold flex items-center gap-2 hover:bg-black hover:text-white transition-all shadow-sm border-blue-500 shadow-blue-100"
+          className="bg-primary text-gray-900 px-6 py-2.5 rounded-md font-bold flex items-center justify-center gap-2 hover:bg-black hover:text-white transition-all shadow-sm border-blue-500 shadow-blue-100"
         >
           <Plus size={18} /> Novo Produto
         </button>
       </div>
 
-      <div className="bg-white rounded-md border border-gray-100 overflow-hidden shadow-sm">
-        <table className="w-full text-left">
+      <div className="bg-white rounded-md border border-gray-100 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-gray-200">
+          <table className="w-full text-left min-w-[700px]">
           <thead>
             <tr className="bg-gray-50/50 border-b border-gray-100">
-              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Produto</th>
-              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Preço</th>
-              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-center">Status</th>
-              <th className="px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-right">Ação</th>
+              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Produto</th>
+              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Preço</th>
+              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-center">Status</th>
+              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-right">Ação</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-50">
             {filteredProducts.map((product) => (
               <tr key={product.id} className="hover:bg-gray-50/50 transition-all group">
-                <td className="px-8 py-4">
+                <td 
+                  className="px-4 md:px-8 py-4 cursor-pointer"
+                  onClick={() => {
+                    setEditingProduct({ 
+                      ...product, 
+                      whatsapp_notify: true, 
+                      telegram_notify: true 
+                    });
+                    setIsModalOpen(true);
+                  }}
+                >
                   <div className="flex items-center gap-4">
                     <img src={product.image_url} className="w-12 h-12 rounded-md object-cover border border-gray-100" />
                     <div>
-                      <div className="text-sm font-bold text-gray-900 group-hover:text-primary-dark transition-colors">{product.name}</div>
+                      <div className="text-sm font-bold text-gray-900 group-hover:text-primary transition-colors">{product.name}</div>
                       <div className="text-[10px] text-gray-400 font-medium truncate w-48 ">{product.slug}</div>
                     </div>
                   </div>
                 </td>
-                <td className="px-8 py-4">
+                <td className="px-4 md:px-8 py-4">
                   <div className="text-sm font-bold text-gray-900 whitespace-nowrap">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                   <div className="text-[10px] text-gray-400 line-through whitespace-nowrap">R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                 </td>
-                <td className="px-8 py-4 text-center">
+                <td className="px-4 md:px-8 py-4 text-center">
                    <div className="inline-flex px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[9px] font-bold uppercase  border border-emerald-100">
                       Ativo
                    </div>
                 </td>
-                <td className="px-8 py-4 text-right">
+                <td className="px-4 md:px-8 py-4 text-right">
                   <div className="flex items-center justify-end gap-2">
                     <button 
                       onClick={() => {
@@ -277,6 +295,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
             ))}
           </tbody>
         </table>
+        </div>
         {loading && !isModalOpen && <div className="p-40 flex items-center justify-center"><Loader2 className="animate-spin text-primary" size={40} /></div>}
       </div>
 
@@ -296,17 +315,17 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
               className="relative w-full max-w-4xl bg-white rounded-md shadow-sm overflow-hidden max-h-[90vh] overflow-y-auto"
             >
-              <div className="bg-slate-900 p-8 text-white relative">
-                 <h2 className="text-xl font-bold  uppercase ">
+              <div className="bg-slate-900 p-6 md:p-8 text-white relative">
+                 <h2 className="text-lg md:text-xl font-bold  uppercase ">
                    {editingProduct?.id ? 'Editar Promoção' : 'Postar Nova Promoção'}
                  </h2>
-                 <p className="text-[10px] text-white/40 font-bold uppercase  mt-1">
+                 <p className="text-[9px] md:text-[10px] text-white/40 font-bold uppercase  mt-1">
                    Configurações da Central de Ofertas
                  </p>
-                 <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
+                 <button onClick={() => setIsModalOpen(false)} className="absolute top-6 md:top-8 right-6 md:right-8 text-white/40 hover:text-white"><X size={20} /></button>
               </div>
 
-              <form onSubmit={handleSave} className="p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+              <form onSubmit={handleSave} className="p-4 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
                 <div className="space-y-6">
                   <div>
                     <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1 mb-2">Imagem de Capa</label>
@@ -405,7 +424,21 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                     </select>
                   </div>
 
-                  <div className="pt-4 border-t border-gray-100">
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Cupom de Desconto (Opcional)</label>
+                    <div className="relative">
+                       <Tag className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
+                       <input 
+                         type="text" 
+                         placeholder="Ex: PROMO10"
+                         className="w-full bg-gray-50 border border-transparent rounded-md py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all uppercase"
+                         value={editingProduct?.coupon_code || ''}
+                         onChange={(e) => setEditingProduct({ ...editingProduct, coupon_code: e.target.value.toUpperCase() })}
+                       />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">
                     <label className="flex items-center gap-3 cursor-pointer group">
                       <div className="relative">
                         <input 
@@ -417,8 +450,24 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                         <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
                       </div>
                       <div>
-                        <span className="text-sm font-bold text-gray-700 group-hover:text-emerald-600 transition-colors">Enviar para WhatsApp</span>
-                        <p className="text-[10px] text-gray-400 font-medium">Postar automaticamente no grupo (Evolution API)</p>
+                        <span className="text-sm font-bold text-gray-700 group-hover:text-emerald-600 transition-colors">WhatsApp</span>
+                        <p className="text-[9px] text-gray-400 font-medium">Evolution API</p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-center gap-3 cursor-pointer group">
+                      <div className="relative">
+                        <input 
+                          type="checkbox" 
+                          className="sr-only peer"
+                          checked={editingProduct?.telegram_notify || false}
+                          onChange={(e) => setEditingProduct({ ...editingProduct, telegram_notify: e.target.checked })}
+                        />
+                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-500"></div>
+                      </div>
+                      <div>
+                        <span className="text-sm font-bold text-gray-700 group-hover:text-blue-600 transition-colors">Telegram</span>
+                        <p className="text-[9px] text-gray-400 font-medium">Bot API</p>
                       </div>
                     </label>
                   </div>

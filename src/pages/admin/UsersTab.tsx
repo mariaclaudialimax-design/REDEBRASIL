@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-export function UsersTab() {
+export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnly?: boolean }) {
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -38,8 +38,13 @@ export function UsersTab() {
   });
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    if (selfOnly && currentUser) {
+      handleEditClick(currentUser.user_metadata || currentUser);
+      setLoading(false);
+    } else {
+      fetchUsers();
+    }
+  }, [selfOnly, currentUser]);
 
   const fetchUsers = async () => {
     try {
@@ -132,6 +137,52 @@ export function UsersTab() {
     return name.includes(s) || email.includes(s) || username.includes(s);
   });
 
+  if (selfOnly) {
+    return (
+      <div className="max-w-2xl mx-auto py-8">
+        <div className="bg-white rounded-md border border-gray-100 shadow-sm overflow-hidden">
+          <div className="bg-slate-900 p-8 text-white relative">
+             <h2 className="text-xl font-bold uppercase">Meu Perfil</h2>
+             <p className="text-[10px] text-white/40 font-bold uppercase mt-1">Gerenciar Dados Pessoais</p>
+          </div>
+          <form onSubmit={handleUpdateUser} className="p-8 space-y-4">
+             <div className="space-y-1">
+                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">ID Usuário</label>
+                <div className="bg-slate-50 border border-gray-100 rounded-md py-2 px-4 text-[9px] font-mono text-slate-300 truncate">{editFormData.id}</div>
+             </div>
+
+             <div className="space-y-2">
+                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Nome Completo</label>
+                <input required type="text" value={editFormData.full_name} onChange={(e) => setEditFormData({...editFormData, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+             </div>
+
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                   <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Username</label>
+                   <input required type="text" value={editFormData.username} onChange={(e) => setEditFormData({...editFormData, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                </div>
+                <div className="space-y-2">
+                   <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">E-mail</label>
+                   <input required type="email" value={editFormData.email} onChange={(e) => setEditFormData({...editFormData, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
+                </div>
+             </div>
+
+             <div className="space-y-2 pt-2 border-t border-gray-50">
+                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-orange-500 block ml-1">Alterar Senha (Opcional)</label>
+                <input type="password" value={editFormData.password} onChange={(e) => setEditFormData({...editFormData, password: e.target.value})} className="w-full bg-orange-50/30 border border-orange-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-orange-200" placeholder="•••••••• (deixe vazio se não mudar)" />
+             </div>
+
+             {error && <div className="bg-red-50 text-red-500 p-4 rounded-md text-xs font-bold border border-red-100">{error}</div>}
+
+             <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
+                {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Salvar Alterações</span>}
+             </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header Status */}
@@ -169,19 +220,20 @@ export function UsersTab() {
       </div>
 
       {/* Users List */}
-      <div className="bg-white rounded-md border border-gray-100 overflow-hidden shadow-sm">
-        <table className="w-full text-left">
-          <thead>
-            <tr className="bg-slate-50/50 border-b border-gray-100">
-               <th className="px-8 py-5 text-[10px] font-bold text-slate-400 uppercase ">Operador / Identificação</th>
-               <th className="px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-center">Acesso</th>
-               <th className="px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-right">Ação</th>
-            </tr>
-          </thead>
+      <div className="bg-white rounded-md border border-gray-100 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-gray-200">
+          <table className="w-full text-left min-w-[600px]">
+            <thead>
+              <tr className="bg-slate-50/50 border-b border-gray-100">
+                 <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-slate-400 uppercase ">Operador / Identificação</th>
+                 <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-center">Acesso</th>
+                 <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-right">Ação</th>
+              </tr>
+            </thead>
           <tbody className="divide-y divide-gray-50">
             {filteredUsers.map((user) => (
               <tr key={user.id} className="hover:bg-slate-50/50 transition-all group">
-                <td className="px-8 py-5">
+                <td className="px-4 md:px-8 py-5">
                    <div className="flex items-center gap-4">
                       <div className="w-12 h-12 bg-slate-100 rounded-md border border-slate-200 flex items-center justify-center text-slate-400 overflow-hidden shrink-0">
                          {user.avatar_url ? <img src={user.avatar_url} className="w-full h-full object-cover" /> : <User size={20} />}
@@ -197,7 +249,7 @@ export function UsersTab() {
                       </div>
                    </div>
                 </td>
-                <td className="px-8 py-5 text-center">
+                <td className="px-4 md:px-8 py-5 text-center">
                    <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-md border font-bold text-[9px] uppercase  ${
                       user.role === 'admin' ? 'bg-red-50 text-red-500 border-red-100' :
                       user.role === 'editor' ? 'bg-indigo-50 text-indigo-500 border-indigo-100' :
@@ -206,7 +258,7 @@ export function UsersTab() {
                       <Shield size={10} /> {user.role === 'admin' ? 'ADMIN' : user.role === 'editor' ? 'EDITOR' : 'OPERADOR'}
                    </div>
                 </td>
-                <td className="px-8 py-5 text-right">
+                <td className="px-4 md:px-8 py-5 text-right">
                    <button 
                       onClick={() => handleEditClick(user)}
                       className="p-3 bg-gray-50 text-slate-400 rounded-md hover:bg-slate-900 hover:text-white transition-all border border-gray-100 shadow-sm"
@@ -218,6 +270,7 @@ export function UsersTab() {
             ))}
           </tbody>
         </table>
+        </div>
         {loading && <div className="p-40 flex flex-col items-center justify-center gap-4"><Loader2 className="animate-spin text-primary" size={40} /></div>}
       </div>
 

@@ -29,7 +29,9 @@ export function SettingsTab() {
       shopee_affiliate_id: import.meta.env.VITE_SHOPEE_AFFILIATE_ID || '',
       shopee_secret: import.meta.env.VITE_SHOPEE_SECRET || '',
       whatsapp_instance_id: import.meta.env.VITE_WHATSAPP_INSTANCE_ID || '',
-      whatsapp_api_token: import.meta.env.VITE_WHATSAPP_API_TOKEN || ''
+      whatsapp_api_token: import.meta.env.VITE_WHATSAPP_API_TOKEN || '',
+      telegram_bot_token: import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '',
+      telegram_chat_id: import.meta.env.VITE_TELEGRAM_CHAT_ID || ''
     };
 
     try {
@@ -158,7 +160,30 @@ export function SettingsTab() {
           </div>
         </div>
 
-        {/* Google Section */}
+        {/* Telegram Section */}
+        <div className="bg-white p-8 rounded-md border border-gray-100 shadow-sm space-y-6">
+          <div className="flex items-center gap-3 text-gray-900 border-b border-gray-50 pb-4">
+             <div className="w-8 h-8 bg-[#0088cc] rounded-lg flex items-center justify-center text-white font-bold text-xs">
+               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.91-1.27 4.85-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
+             </div>
+            <h3 className="text-xl font-bold uppercase tracking-[0.2em] text-[12px] opacity-40">Telegram Bot</h3>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-2">Bot Token (@BotFather)</label>
+              <input type="password" value={settings?.telegram_bot_token || ''}
+                onChange={(e) => setSettings({ ...settings, telegram_bot_token: e.target.value })}
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" placeholder="000000:AAAAA..." />
+            </div>
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-2">Chat ID (Grupo ou Canal)</label>
+              <input type="text" value={settings?.telegram_chat_id || ''}
+                onChange={(e) => setSettings({ ...settings, telegram_chat_id: e.target.value })}
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary outline-none" placeholder="@meucanal ou -100..." />
+            </div>
+          </div>
+        </div>
 
 
         <div className="bg-white p-8 rounded-md border border-gray-100 shadow-sm space-y-6">

@@ -11,6 +11,7 @@ export interface Product {
   affiliate_url: string;
   platform: string;
   whatsapp_notify?: boolean; // Flag to trigger WA broadcast
+  coupon_code?: string; // Optional coupon code for the product
   created_at: string;
 }
 

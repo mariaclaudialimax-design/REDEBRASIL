@@ -5,7 +5,7 @@ export async function onRequestPost(context) {
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
 
   try {
-    const { productData, id, whatsapp_notify } = await request.json();
+    const { productData, id, whatsapp_notify, telegram_notify } = await request.json();
 
     // --- PRO-TIP: AUTOMATIC REMOTE IMAGE CAPTURE ---
     // If the image is external (from Shopee, Amazon, etc), we download it to our Supabase Storage
@@ -77,11 +77,12 @@ export async function onRequestPost(context) {
       const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
       // Ensure we don't have a trailing slash in baseUrl when joining
       const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = `${cleanBaseUrl}/${product.slug || product.id}`;
+      const productLink = product.affiliate_url;
       
       const message = `🔥 *${product.name.toUpperCase()}*\n\n` +
                       `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
                       (product.old_price > product.price ? `❌ De: ~~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}~~\n` : '') +
+                      (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
                       `✅ *Compre aqui:* ${productLink}\n\n` +
                       `👉 *Veja todos os achados em:* ${cleanBaseUrl}`;
 
@@ -116,10 +117,54 @@ export async function onRequestPost(context) {
       }
     }
 
+    // 4. TELEGRAM NOTIFICATION
+    let tgResult = null;
+    const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
+    
+    if (telegram_notify && settings?.telegram_bot_token && settings?.telegram_chat_id && result.data) {
+      const product = result.data;
+      const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
+      const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+      const productLink = product.affiliate_url;
+      
+      const tgMessage = `🔥 *${product.name.toUpperCase()}*\n\n` +
+                        `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
+                        (product.old_price > product.price ? `❌ De: R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}\n` : '') +
+                        (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
+                        `✅ *Compre aqui:* ${productLink}\n\n` +
+                        `👉 *Veja todos os achados em:* ${cleanBaseUrl}`;
+
+      try {
+        const tgResponse = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: settings.telegram_chat_id,
+            photo: product.image_url,
+            caption: tgMessage,
+            parse_mode: 'Markdown'
+          })
+        });
+        
+        const tgData = await tgResponse.json().catch(() => ({}));
+        tgResult = { status: tgResponse.status, ok: tgResponse.ok, data: tgData };
+        
+        if (tgResponse.ok) {
+          console.log('Telegram notification sent successfully');
+        } else {
+          console.error('Telegram API error:', tgData);
+        }
+      } catch (tgErr) {
+        console.error('Failed to send Telegram notification:', tgErr);
+        tgResult = { error: tgErr.message };
+      }
+    }
+
     return new Response(JSON.stringify({ 
       success: true, 
       product: result.data,
-      whatsapp: waResult 
+      whatsapp: waResult,
+      telegram: tgResult
     }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }

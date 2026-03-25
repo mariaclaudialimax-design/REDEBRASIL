@@ -76,7 +76,8 @@ export function AdminDashboard() {
       {activeTab === 'banners' && <BannersTab />}
       {activeTab === 'coupons' && <CouponsTab />}
       {activeTab === 'automation' && <AutomationTab />}
-      {activeTab === 'users' && <UsersTab />}
+      {activeTab === 'users' && <UsersTab currentUser={user} />}
+      {activeTab === 'profile' && <UsersTab currentUser={user} selfOnly={true} />}
       {activeTab === 'settings' && <SettingsTab />}
     </AdminLayout>
   );

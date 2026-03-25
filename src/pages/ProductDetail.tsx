@@ -18,6 +18,7 @@ export function ProductDetail() {
   const [showDescription, setShowDescription] = useState(false);
   const mainCtaRef = useRef<HTMLDivElement>(null);
   const [isMainCtaVisible, setIsMainCtaVisible] = useState(false);
+  const [copiedCoupon, setCopiedCoupon] = useState(false);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -108,6 +109,13 @@ export function ProductDetail() {
 
     // Redirect to affiliate URL
     window.location.href = finalUrl;
+  };
+
+  const handleCopyCoupon = () => {
+    if (!product?.coupon_code) return;
+    navigator.clipboard.writeText(product.coupon_code);
+    setCopiedCoupon(true);
+    setTimeout(() => setCopiedCoupon(false), 2000);
   };
 
   const getPlatformStyles = (platform: string) => {
@@ -291,6 +299,29 @@ export function ProductDetail() {
           )}
 
           <div className="pt-2" ref={mainCtaRef}>
+            {product.coupon_code && (
+              <div className="mb-4 p-4 bg-amber-50 rounded-2xl border border-amber-200 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-600">Cupom Disponível</span>
+                  <span className="text-xl font-black text-slate-900 mono">{product.coupon_code}</span>
+                </div>
+                <button
+                  onClick={handleCopyCoupon}
+                  className="w-full bg-white text-slate-900 border-2 border-slate-900 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-900 hover:text-white transition-all group"
+                >
+                  {copiedCoupon ? (
+                    <>
+                      <CheckCircle size={18} className="text-emerald-500" /> COPIADO!
+                    </>
+                  ) : (
+                    <>
+                      COPIAR CUPOM
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+            
             <button
               onClick={handleBuyClick}
               className={`relative overflow-hidden w-full ${platformStyles?.bg} ${platformStyles?.text} py-5 px-8 rounded-2xl font-black text-xl flex items-center justify-center gap-3 ${platformStyles?.hover} transition-all shadow-xl ${platformStyles?.shadow} transform hover:scale-[1.02] active:scale-[0.98] group/btn`}
