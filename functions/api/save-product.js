@@ -86,7 +86,7 @@ export async function onRequestPost(context) {
                       `✅ *Compre aqui:* ${productLink}`;
 
       try {
-        const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${env.EVOLUTION_INSTANCE_NAME}`, {
+        const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
