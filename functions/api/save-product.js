@@ -71,7 +71,7 @@ export async function onRequestPost(context) {
     }
 
     // 3. WHATSAPP NOTIFICATION (Evolution API)
-    // If we have the flag and the correct env vars, send to WA
+    let waResult = null;
     if (whatsapp_notify && env.EVOLUTION_API_URL && result.data) {
       const product = result.data;
       const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
@@ -84,7 +84,7 @@ export async function onRequestPost(context) {
                       `👉 *Veja todos os achados em:* ${baseUrl}`;
 
       try {
-        await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${env.EVOLUTION_INSTANCE_NAME}`, {
+        const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${env.EVOLUTION_INSTANCE_NAME}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -99,14 +99,26 @@ export async function onRequestPost(context) {
             }
           })
         });
-        console.log('WhatsApp notification sent successfully');
+        
+        const waData = await waResponse.json().catch(() => ({}));
+        waResult = { status: waResponse.status, ok: waResponse.ok, data: waData };
+        
+        if (waResponse.ok) {
+          console.log('WhatsApp notification sent successfully');
+        } else {
+          console.error('WhatsApp evolution error:', waData);
+        }
       } catch (waErr) {
         console.error('Failed to send WhatsApp notification:', waErr);
-        // We don't throw here to avoid failing the whole product save
+        waResult = { error: waErr.message };
       }
     }
 
-    return new Response(JSON.stringify({ success: true, product: result.data }), {
+    return new Response(JSON.stringify({ 
+      success: true, 
+      product: result.data,
+      whatsapp: waResult 
+    }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });

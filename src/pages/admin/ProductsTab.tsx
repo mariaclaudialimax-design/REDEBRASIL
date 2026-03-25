@@ -165,6 +165,11 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Erro ao salvar via API.');
 
+      if (result.whatsapp && !result.whatsapp.ok) {
+        console.error('WhatsApp Error:', result.whatsapp);
+        alert('✨ Produto salvo, mas houve um erro no WhatsApp: ' + (result.whatsapp.data?.message || result.whatsapp.error || 'Verifique a instância da Evolution API'));
+      }
+
       setIsModalOpen(false);
       setEditingProduct(null);
       await fetchProducts();

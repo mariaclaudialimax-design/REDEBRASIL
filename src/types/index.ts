@@ -10,6 +10,7 @@ export interface Product {
   bullet_points: string[];
   affiliate_url: string;
   platform: string;
+  whatsapp_notify?: boolean; // Flag to trigger WA broadcast
   created_at: string;
 }
 
