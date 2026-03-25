@@ -75,13 +75,15 @@ export async function onRequestPost(context) {
     if (whatsapp_notify && env.EVOLUTION_API_URL && result.data) {
       const product = result.data;
       const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
-      const productLink = `${baseUrl}/produto/${product.slug || product.id}`;
+      // Ensure we don't have a trailing slash in baseUrl when joining
+      const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+      const productLink = `${cleanBaseUrl}/${product.slug || product.id}`;
       
       const message = `🔥 *${product.name.toUpperCase()}*\n\n` +
                       `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
                       (product.old_price > product.price ? `❌ De: ~~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}~~\n` : '') +
                       `✅ *Compre aqui:* ${productLink}\n\n` +
-                      `👉 *Veja todos os achados em:* ${baseUrl}`;
+                      `👉 *Veja todos os achados em:* ${cleanBaseUrl}`;
 
       try {
         const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${env.EVOLUTION_INSTANCE_NAME}`, {
