@@ -5,7 +5,7 @@ export async function onRequestPost(context) {
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
 
   try {
-    const { productData, id } = await request.json();
+    const { productData, id, whatsapp_notify } = await request.json();
 
     // --- PRO-TIP: AUTOMATIC REMOTE IMAGE CAPTURE ---
     // If the image is external (from Shopee, Amazon, etc), we download it to our Supabase Storage
@@ -68,6 +68,42 @@ export async function onRequestPost(context) {
 
       const distinctPlatforms = Array.from(new Set(allProducts.map(p => p.platform)));
       await env.PRODUCT_CACHE.put('available_platforms', JSON.stringify(distinctPlatforms));
+    }
+
+    // 3. WHATSAPP NOTIFICATION (Evolution API)
+    // If we have the flag and the correct env vars, send to WA
+    if (whatsapp_notify && env.EVOLUTION_API_URL && result.data) {
+      const product = result.data;
+      const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
+      const productLink = `${baseUrl}/produto/${product.slug || product.id}`;
+      
+      const message = `🔥 *${product.name.toUpperCase()}*\n\n` +
+                      `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
+                      (product.old_price > product.price ? `❌ De: ~~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}~~\n` : '') +
+                      `✅ *Compre aqui:* ${productLink}\n\n` +
+                      `👉 *Veja todos os achados em:* ${baseUrl}`;
+
+      try {
+        await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${env.EVOLUTION_INSTANCE_NAME}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': env.EVOLUTION_API_KEY
+          },
+          body: JSON.stringify({
+            number: env.EVOLUTION_WA_GROUP_ID,
+            mediaMessage: {
+              mediatype: "image",
+              caption: message,
+              media: product.image_url
+            }
+          })
+        });
+        console.log('WhatsApp notification sent successfully');
+      } catch (waErr) {
+        console.error('Failed to send WhatsApp notification:', waErr);
+        // We don't throw here to avoid failing the whole product save
+      }
     }
 
     return new Response(JSON.stringify({ success: true, product: result.data }), {

@@ -9,7 +9,11 @@ const vars = [
   'VITE_META_APP_ID',
   'META_APP_SECRET',
   'VITE_SHOPEE_APP_ID',
-  'SHOPEE_SECRET'
+  'SHOPEE_SECRET',
+  'EVOLUTION_API_URL',
+  'EVOLUTION_API_KEY',
+  'EVOLUTION_INSTANCE_NAME',
+  'EVOLUTION_WA_GROUP_ID'
 ];
 const PROJECT_NAME = 'redebrasil';
 const envFile = fs.readFileSync('.env', 'utf8');

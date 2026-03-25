@@ -149,7 +149,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         platform: editingProduct.platform,
       };
 
-      // We proxy THROUGH our Cloudflare Function to handle KV Caching!
+      // Send to our proxy API
       const response = await fetch('/api/save-product', {
         method: 'POST',
         headers: {
@@ -157,7 +157,8 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         },
         body: JSON.stringify({
           productData,
-          id: editingProduct.id
+          id: editingProduct.id,
+          whatsapp_notify: editingProduct.whatsapp_notify // Send the flag
         })
       });
 
@@ -399,6 +400,24 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                     </select>
                   </div>
 
+                  <div className="pt-4 border-t border-gray-100">
+                    <label className="flex items-center gap-3 cursor-pointer group">
+                      <div className="relative">
+                        <input 
+                          type="checkbox" 
+                          className="sr-only peer"
+                          checked={editingProduct?.whatsapp_notify || false}
+                          onChange={(e) => setEditingProduct({ ...editingProduct, whatsapp_notify: e.target.checked })}
+                        />
+                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                      </div>
+                      <div>
+                        <span className="text-sm font-bold text-gray-700 group-hover:text-emerald-600 transition-colors">Enviar para WhatsApp</span>
+                        <p className="text-[10px] text-gray-400 font-medium">Postar automaticamente no grupo (Evolution API)</p>
+                      </div>
+                    </label>
+                  </div>
+                  
                   <div className="space-y-2">
                     <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Destaques (Bullets - 1 por linha)</label>
                     <textarea 
