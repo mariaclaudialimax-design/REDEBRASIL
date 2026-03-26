@@ -131,12 +131,17 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   return (
     <div className="flex flex-col gap-6 w-full">
       <Helmet>
-        <title>Rede Brasil Ofertas - Promoções, Cupons e Ofertas Verificadas</title>
-        <meta name="description" content="Encontre as melhores promoções, ofertas reais e cupons de desconto das maiores lojas do Brasil como Shopee, Amazon e Mercado Livre. Economize agora na Rede Brasil Ofertas!" />
-        <meta property="og:title" content="Rede Brasil Ofertas - O Paraíso dos Descontos" />
-        <meta property="og:description" content="Promoções verificadas e cupons de desconto em tempo real. Não compre antes de passar aqui!" />
+        <title>Rede Brasil Ofertas - Promoções, Cupons e Ofertas da Shopee, Amazon e ML</title>
+        <meta name="description" content="Sua central de economia! Encontre as melhores promoções, cupons de desconto e ofertas reais da Shopee, Amazon e Mercado Livre verificadas por especialistas. Pague menos agora!" />
+        
+        {/* Open Graph */}
+        <meta property="og:title" content="Rede Brasil Ofertas - Promoções, Cupons e Ofertas Verificadas" />
+        <meta property="og:description" content="Garimpamos as melhores ofertas da internet brasileira para você economizar de verdade. Cupons exclusivos todos os dias!" />
         <meta property="og:url" content={window.location.origin} />
+        <meta property="og:image" content={`${window.location.origin}/og-image.jpg`} />
         <meta property="og:type" content="website" />
+
+        {/* JSON-LD WebSite & SearchAction */}
         <script type="application/ld+json">
           {JSON.stringify(websiteSchema)}
         </script>

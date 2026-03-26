@@ -97,9 +97,52 @@ export function ProductDetail() {
     <div className="min-h-screen bg-transparent flex flex-col font-['Outfit']">
       {seoData && (
         <Helmet>
+          {/* SEO Standard */}
           <title>{seoData.title}</title>
           <meta name="description" content={seoData.description} />
+          <link rel="canonical" href={seoData.url} />
+
+          {/* Open Graph / Facebook / WhatsApp */}
+          <meta property="og:type" content="product" />
+          <meta property="og:title" content={seoData.title} />
+          <meta property="og:description" content={seoData.description} />
           <meta property="og:image" content={seoData.image} />
+          <meta property="og:url" content={seoData.url} />
+          <meta property="og:site_name" content="Rede Brasil Ofertas" />
+
+          {/* Twitter */}
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:title" content={seoData.title} />
+          <meta name="twitter:description" content={seoData.description} />
+          <meta name="twitter:image" content={seoData.image} />
+
+          {/* JSON-LD Structured Data (Google Rich Snippets) */}
+          <script type="application/ld+json">
+            {JSON.stringify({
+              "@context": "https://schema.org/",
+              "@type": "Product",
+              "name": product.name,
+              "image": [product.image_url],
+              "description": seoData.description,
+              "sku": product.id,
+              "brand": {
+                "@type": "Brand",
+                "name": product.platform
+              },
+              "offers": {
+                "@type": "Offer",
+                "url": seoData.url,
+                "priceCurrency": "BRL",
+                "price": product.price,
+                "itemCondition": "https://schema.org/NewCondition",
+                "availability": "https://schema.org/InStock",
+                "seller": {
+                  "@type": "Organization",
+                  "name": product.platform
+                }
+              }
+            })}
+          </script>
         </Helmet>
       )}
 
