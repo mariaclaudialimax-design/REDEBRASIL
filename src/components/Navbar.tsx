@@ -79,7 +79,7 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-xl border-b border-gray-100 font-['Outfit']">
+    <header className="sticky top-0 z-50 w-full bg-white backdrop-blur-xl border-b border-gray-200 shadow-[0_4px_15px_-3px_rgba(0,0,0,0.05)] font-['Outfit']">
         <div className="max-w-[1400px] mx-auto px-4 md:px-8 h-18 flex items-center justify-between">
           
           <Link to="/" onClick={() => handlePlatformClick(null)} className="flex items-center gap-3 group">
