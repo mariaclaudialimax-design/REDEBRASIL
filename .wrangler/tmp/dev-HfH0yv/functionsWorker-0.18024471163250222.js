@@ -18179,14 +18179,13 @@ async function onRequestPost4(context) {
       const product = result.data;
       const baseUrl = env.APP_URL || "https://redebrasilofertas.com.br";
       const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = `${cleanBaseUrl}/r/${product.id.substring(0, 8)}`;
+      const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "whatsapp") : product.affiliate_url;
       const message = `\u{1F525} *${product.name.toUpperCase()}*
 
 \u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
 ` + (product.old_price > product.price ? `\u274C De: ~~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}~~
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
-` : "") + `\u2705 *Compre aqui:*
-${productLink}`;
+` : "") + `\u2705 *Compre aqui:* ${productLink}`;
       try {
         const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
           method: "POST",
@@ -18200,7 +18199,9 @@ ${productLink}`;
             mimetype: "image/jpeg",
             caption: message,
             media: product.image_url,
-            fileName: `${product.slug || product.id}.jpg`
+            fileName: `${product.slug || product.id}.jpg`,
+            linkPreview: true
+            // 🚀 ADICIONADO: Força o link a ser clicável e com preview
           })
         });
         const waData = await waResponse.json().catch(() => ({}));
@@ -18221,14 +18222,13 @@ ${productLink}`;
       const product = result.data;
       const baseUrl = env.APP_URL || "https://redebrasilofertas.com.br";
       const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = `${cleanBaseUrl}/r/${product.id.substring(0, 8)}`;
+      const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "telegram") : product.affiliate_url;
       const tgMessage = `\u{1F525} *${product.name.toUpperCase()}*
 
 \u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
 ` + (product.old_price > product.price ? `\u274C De: R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
-` : "") + `\u2705 *Compre aqui:*
-${productLink}`;
+` : "") + `\u2705 *Compre aqui:* ${productLink}`;
       try {
         const tgResponse = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {
           method: "POST",
