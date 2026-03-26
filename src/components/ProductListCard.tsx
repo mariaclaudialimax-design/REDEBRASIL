@@ -108,9 +108,6 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
                 {product.name}
               </h3>
             </Link>
-            <span className="shrink-0 text-[9px] font-bold text-gray-300 flex items-center gap-1 uppercase tracking-widest hidden sm:flex">
-               <Clock size={10} /> 12m
-            </span>
           </div>
 
           <div className="flex items-center flex-wrap gap-x-3 gap-y-1">

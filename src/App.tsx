@@ -93,7 +93,7 @@ function AppContent() {
         </>
       )}
 
-      <main className="flex-grow bg-[#F9F9F9]">
+      <main className="flex-grow bg-[#F5F5F5]">
         <Routes>
           <Route path="/" element={
             <MainLayout topContent={

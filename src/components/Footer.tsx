@@ -3,7 +3,7 @@ import { ShoppingBag, Instagram, Facebook, Twitter, ShieldCheck } from 'lucide-r
 
 export function Footer() {
   return (
-    <footer className="bg-[#f5f5f5] text-slate-600 pt-20 pb-10 px-6 border-t border-gray-200 font-['Inter']">
+    <footer className="bg-white text-slate-600 pt-20 pb-10 px-6 border-t border-gray-100 font-['Inter']">
       <div className="max-w-7xl mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
           {/* Brand Column */}
