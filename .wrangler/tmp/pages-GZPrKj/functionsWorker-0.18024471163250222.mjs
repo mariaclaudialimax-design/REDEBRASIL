@@ -17943,13 +17943,14 @@ async function onRequestPost4(context) {
       const product = result.data;
       const baseUrl = env.APP_URL || "https://redebrasilofertas.com.br";
       const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "whatsapp") : product.affiliate_url;
+      const productLink = `${cleanBaseUrl}/r/${product.id.substring(0, 8)}`;
       const message = `\u{1F525} *${product.name.toUpperCase()}*
 
 \u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
 ` + (product.old_price > product.price ? `\u274C De: ~~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}~~
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
-` : "") + `\u2705 *Compre aqui:* ${productLink}`;
+` : "") + `\u2705 *Compre aqui:*
+${productLink}`;
       try {
         const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
           method: "POST",
@@ -17984,13 +17985,14 @@ async function onRequestPost4(context) {
       const product = result.data;
       const baseUrl = env.APP_URL || "https://redebrasilofertas.com.br";
       const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "telegram") : product.affiliate_url;
+      const productLink = `${cleanBaseUrl}/r/${product.id.substring(0, 8)}`;
       const tgMessage = `\u{1F525} *${product.name.toUpperCase()}*
 
 \u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
 ` + (product.old_price > product.price ? `\u274C De: R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
-` : "") + `\u2705 *Compre aqui:* ${productLink}`;
+` : "") + `\u2705 *Compre aqui:*
+${productLink}`;
       try {
         const tgResponse = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {
           method: "POST",
@@ -19321,7 +19323,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-heHUyz/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-7hHXc7/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19353,7 +19355,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-heHUyz/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-7hHXc7/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

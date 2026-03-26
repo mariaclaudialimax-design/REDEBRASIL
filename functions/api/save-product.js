@@ -109,16 +109,14 @@ export async function onRequestPost(context) {
       const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
       // Ensure we don't have a trailing slash in baseUrl when joining
       const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-      // Gera shortLink com subId 'whatsapp' para rastrear conversões do grupo
-      const productLink = product.platform?.toLowerCase() === 'shopee'
-        ? await generateShopeeLink(product.affiliate_url, 'whatsapp')
-        : product.affiliate_url;
+      // Garante o uso do redirecionador de elite da Rede Brasil para ser 100% clicável no WhatsApp
+      const productLink = `${cleanBaseUrl}/r/${product.id.substring(0, 8)}`;
       
       const message = `🔥 *${product.name.toUpperCase()}*\n\n` +
                       `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
                       (product.old_price > product.price ? `❌ De: ~~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}~~\n` : '') +
                       (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
-                      `✅ *Compre aqui:* ${productLink}`;
+                      `✅ *Compre aqui:*\n${productLink}`;
 
       try {
         const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
@@ -159,16 +157,14 @@ export async function onRequestPost(context) {
       const product = result.data;
       const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
       const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-      // Gera shortLink com subId 'telegram' para rastrear conversões do canal
-      const productLink = product.platform?.toLowerCase() === 'shopee'
-        ? await generateShopeeLink(product.affiliate_url, 'telegram')
-        : product.affiliate_url;
+      // Garante o uso do redirecionador de elite da Rede Brasil para o Telegram
+      const productLink = `${cleanBaseUrl}/r/${product.id.substring(0, 8)}`;
       
       const tgMessage = `🔥 *${product.name.toUpperCase()}*\n\n` +
                         `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
                         (product.old_price > product.price ? `❌ De: R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}\n` : '') +
                         (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
-                        `✅ *Compre aqui:* ${productLink}`;
+                        `✅ *Compre aqui:*\n${productLink}`;
 
       try {
         const tgResponse = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {

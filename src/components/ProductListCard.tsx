@@ -178,9 +178,9 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
                            onClick={(e) => {
                              e.preventDefault();
                              e.stopPropagation();
-                             const url = `${window.location.origin}/${product.slug}`;
+                             const url = `${window.location.origin}/r/${product.id.substring(0, 8)}`;
                              navigator.clipboard.writeText(url);
-                             alert('Link copiado!');
+                             alert('Link encurtado copiado!');
                              setShowShareMenu(false);
                            }}
                            className="w-full px-3 py-2 flex items-center gap-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-50"

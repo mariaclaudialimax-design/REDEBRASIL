@@ -171,17 +171,21 @@ export function ProductDetail() {
                        </div>
                     </div>
                     <button 
-                       onClick={() => {
-                          if (navigator.share) {
-                             navigator.share({
-                                title: product.name,
-                                text: `Veja essa oferta: ${product.name}`,
-                                url: window.location.href,
-                             });
-                          }
-                       }}
-                       className="flex items-center gap-1.5 bg-gray-50 px-4 py-1.5 rounded-full border border-gray-200 hover:bg-white transition-all shadow-sm group"
-                    >
+                        onClick={() => {
+                           const shareUrl = `${window.location.origin}/r/${product.id.substring(0, 8)}`;
+                           if (navigator.share) {
+                              navigator.share({
+                                 title: product.name,
+                                 text: `🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui:`,
+                                 url: shareUrl,
+                              });
+                           } else {
+                              navigator.clipboard.writeText(`🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui: \n${shareUrl}`);
+                              alert('Texto e link copiados com sucesso!');
+                           }
+                        }}
+                        className="flex items-center gap-1.5 bg-gray-50 px-4 py-1.5 rounded-full border border-gray-200 hover:bg-white transition-all shadow-sm group"
+                     >
                        <Share2 size={14} className="text-gray-400 group-hover:text-[#FF6B00]" />
                        <span className="text-[11px] font-black text-slate-700">Compartilhar</span>
                     </button>
