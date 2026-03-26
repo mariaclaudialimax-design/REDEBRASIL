@@ -84,9 +84,20 @@ export async function onRequestPost(context) {
 
     // 2. META CAPI
     if (metaPixelId && metaAccessToken) {
+      // Mapeamento correto de eventos:
+      // view → PageView | click → InitiateCheckout | purchase → Purchase
+      const eventMap = {
+        'view': 'PageView',
+        'click': 'InitiateCheckout',
+        'purchase': 'Purchase',
+        'page_view': 'PageView',
+        'lead': 'Lead'
+      };
+      const metaEventName = eventMap[event_type] || 'PageView';
+
       const metaBody = {
         data: [{
-          event_name: event_type === "click" ? "ViewContent" : "PageView",
+          event_name: metaEventName,
           event_time: Math.floor(Date.now() / 1000),
           event_id: event_id,
           action_source: "website",
@@ -123,7 +134,7 @@ export async function onRequestPost(context) {
         body: JSON.stringify({
           client_id: gclid || crypto.randomUUID(),
           events: [{
-            name: event_type === "click" ? "view_item" : "page_view",
+            name: event_type === "click" ? "begin_checkout" : event_type === "purchase" ? "purchase" : "page_view",
             params: { item_id: product_id }
           }]
         })

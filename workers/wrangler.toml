@@ -1,0 +1,10 @@
+name = "shopee-reconcile-cron"
+main = "shopee-cron.js"
+compatibility_date = "2024-01-01"
+
+[triggers]
+crons = ["*/1 * * * *"]  # Pulso de 1 minuto (mínimo possível)
+
+[vars]
+APP_URL = "https://redebrasilofertas.com.br"
+CRON_SECRET = "shopee-cron-2024"

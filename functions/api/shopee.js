@@ -1,14 +1,30 @@
+import { createClient } from '@supabase/supabase-js';
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   
   try {
     const { action, params } = await request.json();
 
-    const appId = env.VITE_SHOPEE_APP_ID || '';
-    const secret = env.SHOPEE_SECRET || '';
+    let appId = env.VITE_SHOPEE_APP_ID || '';
+    let secret = env.SHOPEE_SECRET || '';
+
+    // FALLBACK: Se as chaves não estiverem no servidor (Secrets), buscar no Supabase
+    if (!appId || !secret) {
+      console.log('Shopee keys missing in env. Falling back to Supabase settings...');
+      const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+      const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
+      
+      if (settings) {
+        appId = settings.shopee_app_id || appId;
+        secret = settings.shopee_secret || secret;
+        console.log('Keys loaded from Supabase: ', appId ? 'AppID OK' : 'AppID missing', secret ? 'Secret OK' : 'Secret missing');
+      }
+    }
 
     if (!appId || !secret) {
-      return new Response(JSON.stringify({ error: 'Credenciais da Shopee ausentes no servidor.' }), { status: 400 });
+      console.error('Shopee Credentials Missing:', { appId: !!appId, secret: !!secret });
+      return new Response(JSON.stringify({ error: 'Credenciais da Shopee ausentes. Por favor, configure no Painel Admin ou via Cloudflare Secrets.' }), { status: 400 });
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
@@ -19,32 +35,81 @@ export async function onRequestPost(context) {
 
     if (action === 'getOfferList') {
         query = `
-            query($keyword: String, $limit: Int, $page: Int) {
-                shopeeOfferV2(keyword: $keyword, limit: $limit, page: $page, sortType: 1) {
+            query($keyword: String, $limit: Int, $page: Int, $sortType: Int, $listType: Int, $isAMSOffer: Boolean, $productCatId: Int) {
+                productOfferV2(keyword: $keyword, limit: $limit, page: $page, sortType: $sortType, listType: $listType, isAMSOffer: $isAMSOffer, productCatId: $productCatId) {
                     nodes {
-                        offerName
+                        productName
+                        productLink
                         offerLink
                         imageUrl
-                        price
+                        priceMin
+                        priceMax
                         commissionRate
-                        platform
-                    }
-                    pageInfo {
-                        totalCount
+                        sales
+                        ratingStar
+                        shopName
+                        shopType
+                        priceDiscountRate
+                        productCatIds
                     }
                 }
             }
         `;
-        variables = { keyword: params.keyword || '', limit: params.limit || 12, page: params.page || 1 };
+        variables = { 
+            keyword: params.keyword || null, 
+            limit: params.limit || 50,
+            page: params.page || 1,
+            sortType: params.sortType || 1,
+            listType: params.listType || null,
+            isAMSOffer: params.isAMSOffer || null,
+            productCatId: params.productCatId || null
+        };
+    } else if (action === 'getShopOffers') {
+        query = `
+            query($keyword: String, $sortType: Int, $shopType: Int, $limit: Int, $page: Int) {
+                shopOfferV2(keyword: $keyword, sortType: $sortType, shopType: $shopType, limit: $limit, page: $page) {
+                    nodes {
+                        shopId
+                        shopName
+                        shopType
+                        commissionRate
+                        offerLink
+                        imageUrl
+                    }
+                }
+            }
+        `;
+        variables = {
+            keyword: params.keyword || null,
+            sortType: params.sortType || 2,
+            shopType: params.shopType || null,
+            limit: params.limit || 50,
+            page: params.page || 1
+        };
+    } else if (action === 'getCategoryList') {
+        query = `
+            query {
+                categoryList {
+                    nodes {
+                        categoryId
+                        categoryName
+                        parentId
+                    }
+                }
+            }
+        `;
+        variables = {};
     } else if (action === 'generateLink') {
         query = `
-            mutation($originUrl: String!) {
-                generateShortLink(originUrl: $originUrl) {
+            mutation($input: ShortLinkInput!) {
+                generateShortLink(input: $input) {
                     shortLink
                 }
             }
         `;
-        variables = { originUrl: params.url };
+        // subIds é array: [subId1, subId2, subId3]
+        const subIds = [params.subId1, params.subId2, params.subId3].filter(Boolean);
+        variables = { input: { originUrl: params.url, subIds: subIds.length ? subIds : undefined } };
     } else if (action === 'getConversionReport') {
         query = `
             query($startTime: Int!, $endTime: Int!, $limit: Int, $cursor: String) {
@@ -97,6 +162,15 @@ export async function onRequestPost(context) {
     });
 
     const data = await response.json();
+    
+    if (data.errors) {
+      console.error('Shopee GraphQL Errors:', JSON.stringify(data.errors, null, 2));
+      return new Response(JSON.stringify({ error: data.errors[0]?.message || 'Erro no GraphQL da Shopee' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
     return new Response(JSON.stringify(data), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }

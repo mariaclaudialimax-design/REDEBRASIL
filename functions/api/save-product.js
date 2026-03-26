@@ -70,6 +70,38 @@ export async function onRequestPost(context) {
       await env.PRODUCT_CACHE.put('available_platforms', JSON.stringify(distinctPlatforms));
     }
 
+    // Helper: Gera shortLink Shopee com subIds de canal (para grupos)
+    async function generateShopeeLink(rawUrl, channel) {
+      if (!rawUrl || !env.VITE_SHOPEE_APP_ID || !env.SHOPEE_SECRET) return rawUrl;
+      try {
+        const appId = env.VITE_SHOPEE_APP_ID;
+        const secret = env.SHOPEE_SECRET;
+        const gqlQuery = `mutation($input: ShortLinkInput!) { generateShortLink(input: $input) { shortLink } }`;
+        const variables = { input: { originUrl: rawUrl, subIds: ['redebrasil', channel] } };
+        const body = JSON.stringify({ query: gqlQuery, variables });
+        const timestamp = Math.floor(Date.now() / 1000);
+        const msgUint8 = new TextEncoder().encode(appId + timestamp + body + secret);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+        const sig = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+
+        const res = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${sig}`
+          },
+          body
+        });
+        const data = await res.json();
+        const shortLink = data.data?.generateShortLink?.shortLink;
+        console.log(`[ShopeeLink] ${channel}:`, shortLink || 'FAILED', data.errors || '');
+        return shortLink || rawUrl;
+      } catch (e) {
+        console.error(`[ShopeeLink] ${channel} error:`, e.message);
+        return rawUrl;
+      }
+    }
+
     // 3. WHATSAPP NOTIFICATION (Evolution API)
     let waResult = null;
     if (whatsapp_notify && env.EVOLUTION_API_URL && result.data) {
@@ -77,7 +109,10 @@ export async function onRequestPost(context) {
       const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
       // Ensure we don't have a trailing slash in baseUrl when joining
       const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = product.affiliate_url;
+      // Gera shortLink com subId 'whatsapp' para rastrear conversões do grupo
+      const productLink = product.platform?.toLowerCase() === 'shopee'
+        ? await generateShopeeLink(product.affiliate_url, 'whatsapp')
+        : product.affiliate_url;
       
       const message = `🔥 *${product.name.toUpperCase()}*\n\n` +
                       `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
@@ -124,7 +159,10 @@ export async function onRequestPost(context) {
       const product = result.data;
       const baseUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
       const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = product.affiliate_url;
+      // Gera shortLink com subId 'telegram' para rastrear conversões do canal
+      const productLink = product.platform?.toLowerCase() === 'shopee'
+        ? await generateShopeeLink(product.affiliate_url, 'telegram')
+        : product.affiliate_url;
       
       const tgMessage = `🔥 *${product.name.toUpperCase()}*\n\n` +
                         `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +

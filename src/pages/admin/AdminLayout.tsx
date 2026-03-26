@@ -23,6 +23,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
     { id: 'performance', label: 'Monitoramento', icon: BarChart3 },
     { id: 'products', label: 'Produtos', icon: LayoutDashboard },
     { id: 'shopee', label: 'Shopee Discovery', icon: ShoppingBag },
+    { id: 'automation', label: 'Automação Bot', icon: Zap },
     { id: 'banners', label: 'Banners', icon: Image },
     { id: 'coupons', label: 'Cupons', icon: Tag },
     { id: 'users', label: 'Equipe', icon: Users },

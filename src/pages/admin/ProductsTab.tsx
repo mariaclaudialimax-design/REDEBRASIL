@@ -30,8 +30,10 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       setEditingProduct({
         name: importData.offerName,
         price: parseFloat(importData.price),
+        old_price: parseFloat(importData.old_price) || 0,
         image_url: importData.imageUrl,
-        affiliate_url: importData.offerLink,
+        affiliate_url: importData.productLink,  // Link CRU — redirect gera afiliado+subIds na hora
+        product_link: importData.productLink,
         platform: 'shopee',
         description: '',
         bullet_points: []
@@ -146,6 +148,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         description: editingProduct.description,
         bullet_points,
         affiliate_url: editingProduct.affiliate_url,
+        product_link: editingProduct.product_link || null,
         platform: editingProduct.platform,
         coupon_code: editingProduct.coupon_code || null,
       };

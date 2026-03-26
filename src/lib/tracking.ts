@@ -78,7 +78,7 @@ export async function trackEvent(data: {
 
     if (data.event_type === 'view') {
       // @ts-ignore
-      window.fbq('track', 'PageView', {
+      (window as any).fbq('track', 'PageView', {
         content_ids: [product?.id],
         content_name: product?.name,
         content_category: product?.platform,
@@ -87,8 +87,10 @@ export async function trackEvent(data: {
         currency: 'BRL'
       }, { eventID: event_id });
     } else {
+      // Click no "Comprar" → InitiateCheckout (NÃO Purchase)
+      // O Meta só deve receber Purchase quando a compra for confirmada pela Shopee
       // @ts-ignore
-      window.fbq('track', 'ViewContent', { 
+      (window as any).fbq('track', 'InitiateCheckout', { 
         content_ids: [product?.id],
         content_name: product?.name,
         content_category: product?.platform,

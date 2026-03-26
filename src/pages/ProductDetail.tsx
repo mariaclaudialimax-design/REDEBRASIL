@@ -83,32 +83,22 @@ export function ProductDetail() {
   const handleBuyClick = async () => {
     if (!product) return;
 
-    // Track Click (fire-and-forget for maximum speed)
+    // Track InitiateCheckout (fire-and-forget for speed)
     trackEvent({
       product: product,
       event_type: 'click'
     });
 
-    // Short technical delay for browser pixel
+    // Delay mínimo para o Pixel processar
     await new Promise(resolve => setTimeout(resolve, 200));
 
-    // Setup affiliate URL with UTM tags
-    let finalUrl = product.affiliate_url;
-    const utmSource = getCookie('utm_source') || getUrlParam('utm_source');
-    
-    if (utmSource) {
-      try {
-        const urlObj = new URL(finalUrl);
-        urlObj.searchParams.set('utm_source', utmSource);
-        urlObj.searchParams.set('subid', utmSource);
-        finalUrl = urlObj.toString();
-      } catch (e) {
-        // Fallback for invalid URLs
-      }
-    }
-
-    // Redirect to affiliate URL
-    window.location.href = finalUrl;
+    // Redirecionar pelo /api/redirect que:
+    // 1. Gera subId ÚNICO para este clique
+    // 2. Salva fbp/fbc/ip/user_agent na clicks_tracking
+    // 3. Chama generateShortLink da Shopee com esse subId
+    // 4. Redireciona pro link único da Shopee
+    // Isso permite rastrear QUAL usuário comprou e enviar Purchase ao Meta
+    window.location.href = `/api/redirect?id=${product.id}`;
   };
 
   const handleCopyCoupon = () => {
@@ -372,8 +362,8 @@ export function ProductDetail() {
         </div>
       )}
 
-      {/* Comments Section */}
-      <Comments productId={product.id} />
+      {/* Comments Section Removed for higher conversion focus */}
+      {/* <Comments productId={product.id} /> */}
 
       {/* Related Products Section */}
       {relatedProducts.length > 0 && (
