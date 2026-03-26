@@ -1,0 +1,60 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
+
+:root {
+  --primary: #FDB913; /* Amarelo BRASIL */
+  --primary-hover: #E5A710;
+  --secondary: #008D36; /* Verde MAPA */
+  --success: #008D36;
+  --bg-subtle: #F0F4F1; /* Tom muito leve de verde/gelo para ser mais orgânico */
+  --text-main: #0A1F32; /* Azul Marinho Profundo */
+  --text-muted: #64748B;
+  --shadow-sm: 0 4px 20px rgba(0,0,0,0.04);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.06);
+}
+
+body {
+  font-family: 'Outfit', sans-serif;
+  background-color: var(--bg-subtle);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Utilitários de Tipografia para Conversão */
+.price-display {
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.discount-badge {
+  background: var(--success);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+/* Botão de Ação Elite */
+.cta-button {
+  background: var(--primary);
+  color: white;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.cta-button:hover {
+  background: var(--primary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(253, 185, 19, 0.25);
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s infinite;
+}

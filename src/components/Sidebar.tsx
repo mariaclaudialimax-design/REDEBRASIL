@@ -7,7 +7,7 @@ import {
   User, Flame, Users, Settings, Bookmark, 
   MessageSquare, Sun, ThumbsUp, Store, 
   HelpCircle, FileText, Shield, LogOut,
-  Mail, Apple, Chrome, ChevronDown
+  Mail, Apple, Chrome, ChevronDown, ShieldCheck
 } from 'lucide-react';
 import { AuthModal } from './AuthModal';
 import { trackWhatsAppClick } from '@/src/lib/tracking';
@@ -249,19 +249,21 @@ export function Sidebar() {
       </div>
 
       {/* Stats/Community */}
-      <div className="bg-gray-900 rounded-3xl p-6 text-white">
-        <div className="flex items-center gap-2 mb-4">
-          <ShoppingBag size={18} className="text-primary" />
-          <h3 className="font-bold uppercase text-[10px] tracking-widest text-gray-400">Comunidade</h3>
-        </div>
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-gray-400">Ofertas hoje</span>
-            <span className="font-bold text-primary">+124</span>
+      <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-gray-100">
+        <div className="flex items-center gap-2 mb-6">
+          <div className="w-8 h-8 bg-yellow-50 rounded-lg flex items-center justify-center">
+            <ShoppingBag size={16} className="text-[#FFC107]" />
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-gray-400">Usuários ativos</span>
-            <span className="font-bold text-primary">2.4k</span>
+          <h3 className="font-black uppercase text-[10px] tracking-[0.2em] text-slate-400">Comunidade</h3>
+        </div>
+        <div className="space-y-5">
+          <div className="flex justify-between items-center bg-gray-50/50 p-3 rounded-xl border border-transparent hover:border-yellow-100 transition-colors">
+            <span className="text-xs font-bold text-slate-500">Ofertas hoje</span>
+            <span className="font-black text-sm text-[#FFC107]">+124</span>
+          </div>
+          <div className="flex justify-between items-center bg-gray-50/50 p-3 rounded-xl border border-transparent hover:border-yellow-100 transition-colors">
+            <span className="text-xs font-bold text-slate-500">Membros</span>
+            <span className="font-black text-sm text-[#FFC107]">2.4K</span>
           </div>
         </div>
       </div>

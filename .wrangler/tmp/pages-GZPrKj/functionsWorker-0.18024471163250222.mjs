@@ -18256,6 +18256,15 @@ async function onRequestPost6(context) {
       if (commission < config.min_commission) continue;
       const { data: existsLink } = await supabase.from("products").select("id").eq("product_link", p.productLink).maybeSingle();
       if (existsLink) continue;
+      const firstWord = p.productName.split(" ")[0].replace(/[^a-zA-Z]/g, "");
+      if (firstWord.length > 3) {
+        const twelveHoursAgo = new Date(now.getTime() - 12 * 60 * 60 * 1e3).toISOString();
+        const { count: nicheCount } = await supabase.from("products").select("*", { count: "exact", head: true }).ilike("name", `${firstWord}%`).gt("created_at", twelveHoursAgo);
+        if (nicheCount && nicheCount >= 3) {
+          console.log(`[AutoBot] Niche flood detected for "${firstWord}" (${nicheCount}). Skipping...`);
+          continue;
+        }
+      }
       const searchTerms = p.productName.split(" ").slice(0, 3).join(" ");
       const { data: similarName } = await supabase.from("products").select("id, created_at").ilike("name", `%${searchTerms}%`).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (similarName) {
@@ -19314,7 +19323,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-qHGCGn/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-2Uc0HF/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19346,7 +19355,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-qHGCGn/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-2Uc0HF/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

@@ -18490,6 +18490,15 @@ async function onRequestPost6(context) {
       if (commission < config.min_commission) continue;
       const { data: existsLink } = await supabase.from("products").select("id").eq("product_link", p.productLink).maybeSingle();
       if (existsLink) continue;
+      const firstWord = p.productName.split(" ")[0].replace(/[^a-zA-Z]/g, "");
+      if (firstWord.length > 3) {
+        const twelveHoursAgo = new Date(now.getTime() - 12 * 60 * 60 * 1e3).toISOString();
+        const { count: nicheCount } = await supabase.from("products").select("*", { count: "exact", head: true }).ilike("name", `${firstWord}%`).gt("created_at", twelveHoursAgo);
+        if (nicheCount && nicheCount >= 3) {
+          console.log(`[AutoBot] Niche flood detected for "${firstWord}" (${nicheCount}). Skipping...`);
+          continue;
+        }
+      }
       const searchTerms = p.productName.split(" ").slice(0, 3).join(" ");
       const { data: similarName } = await supabase.from("products").select("id, created_at").ilike("name", `%${searchTerms}%`).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (similarName) {

@@ -25,11 +25,14 @@ const fetcher = async (url: string) => {
       const platform = urlObj.searchParams.get('platform');
       
       let query = supabase.from('products').select('*');
-      if (platform && platform !== 'null') query = query.eq('platform', platform);
+      if (platform && platform !== 'null') {
+        // Busca ignorando case para Shopee/shopee/SHOPEE
+        query = query.ilike('platform', platform);
+      }
       
       const { data, error } = await query
         .order('created_at', { ascending: false })
-        .limit(60);
+        .limit(100);
         
       if (error) throw error;
       return { data: data || [] };
@@ -59,11 +62,13 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
 
   // Using SWR for automated caching and background revalidation
   const { data: productsData, error: productsError, isLoading: productsLoading } = useSWR(
-    `/api/products?platform=${selectedPlatform || 'null'}&limit=60`,
+    `/api/products?platform=${selectedPlatform || 'null'}`,
     fetcher,
     {
-      revalidateOnFocus: false,
-      dedupingInterval: 60000, // 1 minute
+      revalidateOnFocus: true,
+      revalidateOnMount: true,
+      refreshInterval: 30000, // Atualiza a cada 30 segundos para pegar novos posts do bot
+      dedupingInterval: 5000, 
     }
   );
 

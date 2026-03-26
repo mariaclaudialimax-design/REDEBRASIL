@@ -92,8 +92,24 @@ export async function onRequestPost(context) {
         .maybeSingle();
       if (existsLink) continue;
 
-      // Filtro 3: DEDUPLICAÇÃO POR NOME (Similaridade)
-      // Pegamos as 3 primeiras palavras do nome para busca rápida
+      // Filtro 3: DIVERSIDADE DE NICHO (Evitar flood de um só tipo de produto, ex: Tintas)
+      const firstWord = p.productName.split(' ')[0].replace(/[^a-zA-Z]/g, '');
+      if (firstWord.length > 3) { // Ignora palavras curtas como 'O', 'De', 'Kit'
+        const twelveHoursAgo = new Date(now.getTime() - (12 * 60 * 60 * 1000)).toISOString();
+        const { count: nicheCount } = await supabase
+          .from('products')
+          .select('*', { count: 'exact', head: true })
+          .ilike('name', `${firstWord}%`)
+          .gt('created_at', twelveHoursAgo);
+        
+        // Se já postamos 3+ itens desse nicho nas últimas 12h, pula para variar o feed
+        if (nicheCount && nicheCount >= 3) {
+          console.log(`[AutoBot] Niche flood detected for "${firstWord}" (${nicheCount}). Skipping...`);
+          continue; 
+        }
+      }
+
+      // Filtro 4: DEDUPLICAÇÃO POR NOME (Similaridade)
       const searchTerms = p.productName.split(' ').slice(0, 3).join(' ');
       const { data: similarName } = await supabase
         .from('products')
@@ -103,7 +119,6 @@ export async function onRequestPost(context) {
         .limit(1)
         .maybeSingle();
 
-      // Se postado recentemente (últimas 24h), pula
       if (similarName) {
         const lastIdentical = new Date(similarName.created_at);
         if ((now - lastIdentical) / (1000 * 60 * 60) < 24) continue;
