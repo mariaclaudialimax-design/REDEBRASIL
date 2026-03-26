@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react
 import { HelmetProvider } from 'react-helmet-async';
 import { Home } from './pages/Home';
 import { ProductDetail } from './pages/ProductDetail';
+import { Redirect } from './pages/Redirect';
 import { Coupons } from './pages/Coupons';
 import Profile from './pages/Profile';
 import { AdminLogin } from './pages/AdminLogin';
@@ -113,6 +114,7 @@ function AppContent() {
           <Route path="/termos-de-uso" element={<TermsOfUse />} />
           <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
           <Route path="/aviso-legal" element={<Disclaimer />} />
+          <Route path="/r/:id" element={<Redirect />} />
           <Route path="/:slug" element={<ProductDetail />} />
         </Routes>
       </main>

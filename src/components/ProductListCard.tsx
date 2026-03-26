@@ -163,7 +163,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
                            onClick={(e) => {
                              e.preventDefault();
                              e.stopPropagation();
-                             const text = `🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui: ${window.location.origin}/r/${product.id}`;
+                             const text = `🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui: \n${window.location.origin}/r/${product.id.substring(0, 8)}`;
                              window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                              setShowShareMenu(false);
                            }}
