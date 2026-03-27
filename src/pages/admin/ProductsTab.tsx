@@ -150,6 +150,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         affiliate_url: editingProduct.affiliate_url,
         product_link: editingProduct.product_link || null,
         platform: editingProduct.platform,
+        category: editingProduct.category || 'Eletrônicos',
         coupon_code: editingProduct.coupon_code || null,
       };
 
@@ -221,13 +222,14 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
           onClick={() => {
             setEditingProduct({ 
               platform: 'shopee', 
+              category: 'Eletrônicos',
               bullet_points: [], 
               whatsapp_notify: true, 
               telegram_notify: true 
             });
             setIsModalOpen(true);
           }}
-          className="bg-primary text-gray-900 px-6 py-2.5 rounded-md font-bold flex items-center justify-center gap-2 hover:bg-black hover:text-white transition-all shadow-sm border-blue-500 shadow-blue-100"
+          className="bg-primary text-white px-6 py-2.5 rounded-md font-bold flex items-center justify-center gap-2 hover:bg-black transition-all shadow-sm shadow-blue-100"
         >
           <Plus size={18} /> Novo Produto
         </button>
@@ -239,6 +241,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
           <thead>
             <tr className="bg-gray-50/50 border-b border-gray-100">
               <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Produto</th>
+              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Categoria</th>
               <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Preço</th>
               <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-center">Status</th>
               <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-right">Ação</th>
@@ -262,9 +265,14 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                     <img src={product.image_url} className="w-12 h-12 rounded-md object-cover border border-gray-100" />
                     <div>
                       <div className="text-sm font-bold text-gray-900 group-hover:text-primary transition-colors">{product.name}</div>
-                      <div className="text-[10px] text-gray-400 font-medium truncate w-48 ">{product.slug}</div>
+                      <div className="text-[10px] text-gray-400 font-medium truncate w-48 ">@{product.platform}</div>
                     </div>
                   </div>
+                </td>
+                <td className="px-4 md:px-8 py-4">
+                   <div className="inline-flex px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md text-[10px] font-bold border border-blue-100 whitespace-nowrap">
+                      {product.category || 'Geral'}
+                   </div>
                 </td>
                 <td className="px-4 md:px-8 py-4">
                   <div className="text-sm font-bold text-gray-900 whitespace-nowrap">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
@@ -424,6 +432,24 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                       <option value="aliexpress">AliExpress</option>
                       <option value="mercadolivre">Mercado Livre</option>
                       <option value="magalu">Magalu</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Categoria do Produto</label>
+                    <select 
+                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all font-outfit"
+                      value={editingProduct?.category || 'Eletrônicos'}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
+                    >
+                      <option value="Eletrônicos">Eletrônicos</option>
+                      <option value="Casa e Decoração">Casa e Decoração</option>
+                      <option value="Moda e Acessórios">Moda e Acessórios</option>
+                      <option value="Beleza e Saúde">Beleza e Saúde</option>
+                      <option value="Brinquedos e Hobbies">Brinquedos e Hobbies</option>
+                      <option value="Esportes e Lazer">Esportes e Lazer</option>
+                      <option value="Automotivo">Automotivo</option>
+                      <option value="Bebês">Bebês</option>
                     </select>
                   </div>
 
