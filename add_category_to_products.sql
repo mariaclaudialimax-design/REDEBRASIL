@@ -1,0 +1,5 @@
+-- ADICIONA A COLUNA DE CATEGORIA NA TABELA DE PRODUTOS PARA META/GOOGLE ADS
+ALTER TABLE products ADD COLUMN IF NOT EXISTS category TEXT;
+
+-- COMENTÁRIO PARA DOCUMENTAÇÃO
+COMMENT ON COLUMN products.category IS 'Categoria do produto para o catálogo do Meta/Google Ads (DPA)';

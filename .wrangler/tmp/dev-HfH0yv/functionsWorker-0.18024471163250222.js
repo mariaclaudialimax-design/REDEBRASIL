@@ -17777,6 +17777,62 @@ async function onRequestGet2(context) {
 }
 __name(onRequestGet2, "onRequestGet2");
 __name2(onRequestGet2, "onRequestGet");
+async function onRequestGet3(context) {
+  const { env } = context;
+  const supabase = createClient(env.VITE_SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  const { data: products, error } = await supabase.from("products").select("*").order("created_at", { ascending: false }).limit(500);
+  if (error) {
+    return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+  }
+  const baseUrl = "https://redebrasilofertas.com.br";
+  const categoryMap = {
+    "Eletr\xF4nicos": "Electronics",
+    "Casa e Decora\xE7\xE3o": "Home & Garden",
+    "Moda e Acess\xF3rios": "Apparel & Accessories",
+    "Beleza e Sa\xFAde": "Health & Beauty",
+    "Brinquedos e Hobbies": "Toys & Games",
+    "Esportes e Lazer": "Sporting Goods",
+    "Automotivo": "Vehicles & Parts",
+    "Beb\xEAs": "Baby & Toddler"
+  };
+  const items = products.map((p) => {
+    const title = p.name.replace(/[&<>"']/g, "");
+    const category = categoryMap[p.category] || "Media > Software > Digital Goods";
+    const link = `${baseUrl}/${p.slug}`;
+    const price = `${p.price.toFixed(2)} BRL`;
+    return `
+    <item>
+      <g:id>${p.id}</g:id>
+      <g:title>${title}</g:title>
+      <g:description>Oferta imperd\xEDvel na ${p.platform}: ${title} por apenas R$ ${p.price.toLocaleString("pt-BR")}. Confira na Rede Brasil Ofertas!</g:description>
+      <g:link>${link}</g:link>
+      <g:image_link>${p.image_url}</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in stock</g:availability>
+      <g:price>${price}</g:price>
+      <g:google_product_category>${category}</g:google_product_category>
+      <g:brand>${p.platform}</g:brand>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>`;
+  }).join("");
+  const xml = `<?xml version="1.0"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>Rede Brasil Ofertas - Cat\xE1logo Din\xE2mico</title>
+    <link>${baseUrl}</link>
+    <description>As melhores ofertas e cupons do Brasil integrados com I.A.</description>
+    ${items}
+  </channel>
+</rss>`;
+  return new Response(xml, {
+    headers: {
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600"
+    }
+  });
+}
+__name(onRequestGet3, "onRequestGet3");
+__name2(onRequestGet3, "onRequestGet");
 async function onRequestPost(context) {
   const { request, env } = context;
   try {
@@ -17845,7 +17901,7 @@ async function onRequestPost2({ request, env }) {
 }
 __name(onRequestPost2, "onRequestPost2");
 __name2(onRequestPost2, "onRequestPost");
-async function onRequestGet3(context) {
+async function onRequestGet4(context) {
   const { env } = context;
   if (env.PRODUCT_CACHE) {
     const cached = await env.PRODUCT_CACHE.get("available_platforms");
@@ -17878,9 +17934,9 @@ async function onRequestGet3(context) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 }
-__name(onRequestGet3, "onRequestGet3");
-__name2(onRequestGet3, "onRequestGet");
-async function onRequestGet4(context) {
+__name(onRequestGet4, "onRequestGet4");
+__name2(onRequestGet4, "onRequestGet");
+async function onRequestGet5(context) {
   const { env, request } = context;
   const url = new URL(request.url);
   const platform = url.searchParams.get("platform");
@@ -17906,9 +17962,9 @@ async function onRequestGet4(context) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 }
-__name(onRequestGet4, "onRequestGet4");
-__name2(onRequestGet4, "onRequestGet");
-async function onRequestGet5(context) {
+__name(onRequestGet5, "onRequestGet5");
+__name2(onRequestGet5, "onRequestGet");
+async function onRequestGet6(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const productId = url.searchParams.get("id");
@@ -18096,9 +18152,9 @@ async function onRequestGet5(context) {
     return new Response("Erro ao processar redirecionamento.", { status: 500 });
   }
 }
-__name(onRequestGet5, "onRequestGet5");
-__name2(onRequestGet5, "onRequestGet");
-async function onRequestGet6(context) {
+__name(onRequestGet6, "onRequestGet6");
+__name2(onRequestGet6, "onRequestGet");
+async function onRequestGet7(context) {
   const { env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   try {
@@ -18144,8 +18200,8 @@ async function onRequestGet6(context) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 }
-__name(onRequestGet6, "onRequestGet6");
-__name2(onRequestGet6, "onRequestGet");
+__name(onRequestGet7, "onRequestGet7");
+__name2(onRequestGet7, "onRequestGet");
 async function onRequestPost3(context) {
   const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
@@ -18209,6 +18265,7 @@ async function onRequestPost4(context) {
     async function getAIEnhancements(rawTitle, rawPrice) {
       let cleanTitle2 = rawTitle.split(" ").filter((word, index, self2) => self2.indexOf(word) === index).join(" ").replace(/\s+/g, " ").trim();
       let aiCaption2 = null;
+      let aiCategory2 = null;
       const apiKeys = (env.GEMINI_API_KEY || "").split(",").map((k) => k.trim()).filter(Boolean);
       if (apiKeys.length > 0) {
         for (const key of apiKeys) {
@@ -18216,10 +18273,18 @@ async function onRequestPost4(context) {
             const prompt = `Aja como um especialista em ofertas super descontra\xEDdo. 
             Tarefa 1: Limpe o t\xEDtulo do produto para ficar atraente e curto (m\xE1ximo 50 caracteres). 
             Tarefa 2: Crie UMA frase curta e engra\xE7ada (m\xE1ximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
-            Regras: 
-            - NUNCA use "VIP", "Membros" ou o PRE\xC7O no texto. 
-            - D\xEA um motivo r\xE1pido/engra\xE7ado para comprar.
-            - Responda APENAS JSON {"title": "T\xEDtulo Limpo", "caption": "Gancho"}. 
+            Tarefa 3: Classifique o produto em APENAS UMA das categorias abaixo:
+            - Eletr\xF4nicos
+            - Casa e Decora\xE7\xE3o
+            - Moda e Acess\xF3rios
+            - Beleza e Sa\xFAde
+            - Brinquedos e Hobbies
+            - Esportes e Lazer
+            - Automotivo
+            - Beb\xEAs
+            Regras Importantes: 
+            - NUNCA use "VIP", "Membros" ou o PRE\xC7O no texto do Gancho. 
+            - Responda APENAS JSON {"title": "T\xEDtulo Limpo", "caption": "Gancho", "category": "Categoria Escolhida"}. 
             Produto: ${rawTitle} - R$ ${rawPrice}`;
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${key}`, {
               method: "POST",
@@ -18235,6 +18300,7 @@ async function onRequestPost4(context) {
               const parsed = JSON.parse(textResponse);
               if (parsed.title) cleanTitle2 = parsed.title;
               if (parsed.caption) aiCaption2 = parsed.caption;
+              if (parsed.category) aiCategory2 = parsed.category;
               break;
             } else if (res.status === 429) {
               console.warn(`Chave ${key.substring(0, 10)}... esgotada. Tentando pr\xF3xima...`);
@@ -18245,16 +18311,14 @@ async function onRequestPost4(context) {
           }
         }
       } else {
-        if (cleanTitle2.length > 80) {
-          cleanTitle2 = cleanTitle2.substring(0, 77) + "...";
-        }
       }
-      return { cleanTitle: cleanTitle2, aiCaption: aiCaption2 };
+      return { cleanTitle: cleanTitle2, aiCaption: aiCaption2, aiCategory: aiCategory2 };
     }
     __name(getAIEnhancements, "getAIEnhancements");
     __name2(getAIEnhancements, "getAIEnhancements");
-    const { cleanTitle, aiCaption } = await getAIEnhancements(productData.name, productData.price);
+    const { cleanTitle, aiCaption, aiCategory } = await getAIEnhancements(productData.name, productData.price);
     productData.name = cleanTitle;
+    if (aiCategory) productData.category = aiCategory;
     const productToSave = id ? { ...productData, id } : productData;
     const { data: product, error: saveError } = await supabase.from("products").upsert([productToSave], { onConflict: "id" }).select().single();
     if (saveError) throw saveError;
@@ -19030,7 +19094,7 @@ async function onRequestPost9(context) {
 }
 __name(onRequestPost9, "onRequestPost9");
 __name2(onRequestPost9, "onRequestPost");
-async function onRequestGet7(context) {
+async function onRequestGet8(context) {
   const { request, env, params } = context;
   const productId = params.id;
   if (!productId) {
@@ -19103,9 +19167,9 @@ async function onRequestGet7(context) {
     return new Response("Redirecionando...", { status: 302, headers: { Location: "https://redebrasilofertas.com.br" } });
   }
 }
-__name(onRequestGet7, "onRequestGet7");
-__name2(onRequestGet7, "onRequestGet");
-async function onRequestGet8(context) {
+__name(onRequestGet8, "onRequestGet8");
+__name2(onRequestGet8, "onRequestGet");
+async function onRequestGet9(context) {
   const { env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   const siteUrl = env.APP_URL || "https://redebrasilofertas.com.br";
@@ -19148,8 +19212,8 @@ async function onRequestGet8(context) {
     return new Response("Error generating sitemap", { status: 500 });
   }
 }
-__name(onRequestGet8, "onRequestGet8");
-__name2(onRequestGet8, "onRequestGet");
+__name(onRequestGet9, "onRequestGet9");
+__name2(onRequestGet9, "onRequestGet");
 var routes = [
   {
     routePath: "/api/auth/callback",
@@ -19164,6 +19228,13 @@ var routes = [
     method: "GET",
     middlewares: [],
     modules: [onRequestGet2]
+  },
+  {
+    routePath: "/api/catalog.xml",
+    mountPath: "/api",
+    method: "GET",
+    middlewares: [],
+    modules: [onRequestGet3]
   },
   {
     routePath: "/api/create-user",
@@ -19184,28 +19255,28 @@ var routes = [
     mountPath: "/api",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet3]
+    modules: [onRequestGet4]
   },
   {
     routePath: "/api/products",
     mountPath: "/api",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet4]
+    modules: [onRequestGet5]
   },
   {
     routePath: "/api/redirect",
     mountPath: "/api",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet5]
+    modules: [onRequestGet6]
   },
   {
     routePath: "/api/rehost-images",
     mountPath: "/api",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet6]
+    modules: [onRequestGet7]
   },
   {
     routePath: "/api/save-banner",
@@ -19261,14 +19332,14 @@ var routes = [
     mountPath: "/r",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet7]
+    modules: [onRequestGet8]
   },
   {
     routePath: "/sitemap.xml",
     mountPath: "/",
     method: "GET",
     middlewares: [],
-    modules: [onRequestGet8]
+    modules: [onRequestGet9]
   }
 ];
 function lexer(str) {

@@ -1,5 +1,6 @@
 import { onRequestGet as __api_auth_callback_js_onRequestGet } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\auth\\callback.js"
 import { onRequestGet as __api_banners_js_onRequestGet } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\banners.js"
+import { onRequestGet as __api_catalog_xml_js_onRequestGet } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\catalog.xml.js"
 import { onRequestPost as __api_create_user_js_onRequestPost } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\create-user.js"
 import { onRequestPost as __api_meta_exchange_js_onRequestPost } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\meta-exchange.js"
 import { onRequestGet as __api_platforms_js_onRequestGet } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\platforms.js"
@@ -30,6 +31,13 @@ export const routes = [
       method: "GET",
       middlewares: [],
       modules: [__api_banners_js_onRequestGet],
+    },
+  {
+      routePath: "/api/catalog.xml",
+      mountPath: "/api",
+      method: "GET",
+      middlewares: [],
+      modules: [__api_catalog_xml_js_onRequestGet],
     },
   {
       routePath: "/api/create-user",

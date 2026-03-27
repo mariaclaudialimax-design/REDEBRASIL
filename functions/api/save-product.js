@@ -41,6 +41,7 @@ export async function onRequestPost(context) {
         .trim();
 
       let aiCaption = null;
+      let aiCategory = null;
 
       const apiKeys = (env.GEMINI_API_KEY || '').split(',').map(k => k.trim()).filter(Boolean);
 
@@ -50,10 +51,18 @@ export async function onRequestPost(context) {
             const prompt = `Aja como um especialista em ofertas super descontraído. 
             Tarefa 1: Limpe o título do produto para ficar atraente e curto (máximo 50 caracteres). 
             Tarefa 2: Crie UMA frase curta e engraçada (máximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
-            Regras: 
-            - NUNCA use "VIP", "Membros" ou o PREÇO no texto. 
-            - Dê um motivo rápido/engraçado para comprar.
-            - Responda APENAS JSON {"title": "Título Limpo", "caption": "Gancho"}. 
+            Tarefa 3: Classifique o produto em APENAS UMA das categorias abaixo:
+            - Eletrônicos
+            - Casa e Decoração
+            - Moda e Acessórios
+            - Beleza e Saúde
+            - Brinquedos e Hobbies
+            - Esportes e Lazer
+            - Automotivo
+            - Bebês
+            Regras Importantes: 
+            - NUNCA use "VIP", "Membros" ou o PREÇO no texto do Gancho. 
+            - Responda APENAS JSON {"title": "Título Limpo", "caption": "Gancho", "category": "Categoria Escolhida"}. 
             Produto: ${rawTitle} - R$ ${rawPrice}`;
 
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${key}`, {
@@ -71,6 +80,7 @@ export async function onRequestPost(context) {
               const parsed = JSON.parse(textResponse);
               if (parsed.title) cleanTitle = parsed.title;
               if (parsed.caption) aiCaption = parsed.caption;
+              if (parsed.category) aiCategory = parsed.category;
               
               // Se conseguimos sucesso com uma chave, paramos o loop
               break; 
@@ -83,17 +93,15 @@ export async function onRequestPost(context) {
           }
         }
       } else {
-        // Fallback manual: corta títulos gigantescos de Shopee
-        if (cleanTitle.length > 80) {
-          cleanTitle = cleanTitle.substring(0, 77) + '...';
-        }
+        // Fallback manual...
       }
 
-      return { cleanTitle, aiCaption };
+      return { cleanTitle, aiCaption, aiCategory };
     }
 
-    const { cleanTitle, aiCaption } = await getAIEnhancements(productData.name, productData.price);
+    const { cleanTitle, aiCaption, aiCategory } = await getAIEnhancements(productData.name, productData.price);
     productData.name = cleanTitle;
+    if (aiCategory) productData.category = aiCategory;
 
     // 1. SAVE TO SUPABASE (upsert sempre — funciona para criar e editar)
     const productToSave = id ? { ...productData, id } : productData;
