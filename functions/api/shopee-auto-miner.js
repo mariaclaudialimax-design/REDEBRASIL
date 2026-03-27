@@ -129,15 +129,17 @@ export async function onRequestPost(context) {
       break;
     }
 
+    const nextPage = page >= 100 ? 1 : page + 1;
+
     if (!selectedProduct) {
       // Nenhum produto novo nessa página, pula para a próxima página no próximo ciclo
       await supabase.from('automation_settings')
-        .update({ current_page: page + 1, last_run: now.toISOString() })
+        .update({ current_page: nextPage, last_run: now.toISOString() })
         .eq('id', 'shopee_bot');
-      return jsonResponse({ message: 'Todos produtos da página já foram postados. Pulando página.' });
+      return jsonResponse({ message: 'Todos produtos da página já foram postados. Pulando.' });
     }
 
-    // 5. Salvar e Auto-Postar
+    // 5. Salvar e Auto-Postar (Avança de página para o próximo robô pegar novidades)
     const slug = generateSlug(selectedProduct.productName);
     const currentPrice = parseFloat(selectedProduct.priceMin);
     const disc = selectedProduct.priceDiscountRate || 0;
@@ -174,7 +176,7 @@ export async function onRequestPost(context) {
     await supabase.from('automation_settings')
       .update({ 
         last_run: now.toISOString(),
-        current_page: page // Mantém a página para o robô vasculhar o resto dos 50 itens
+        current_page: nextPage 
       })
       .eq('id', 'shopee_bot');
 

@@ -18370,9 +18370,10 @@ async function onRequestPost6(context) {
       selectedProduct.commission = commission;
       break;
     }
+    const nextPage = page >= 100 ? 1 : page + 1;
     if (!selectedProduct) {
-      await supabase.from("automation_settings").update({ current_page: page + 1, last_run: now.toISOString() }).eq("id", "shopee_bot");
-      return jsonResponse({ message: "Todos produtos da p\xE1gina j\xE1 foram postados. Pulando p\xE1gina." });
+      await supabase.from("automation_settings").update({ current_page: nextPage, last_run: now.toISOString() }).eq("id", "shopee_bot");
+      return jsonResponse({ message: "Todos produtos da p\xE1gina j\xE1 foram postados. Pulando." });
     }
     const slug = generateSlug(selectedProduct.productName);
     const currentPrice = parseFloat(selectedProduct.priceMin);
@@ -18404,8 +18405,7 @@ async function onRequestPost6(context) {
     const saveResult = await saveRes.json();
     await supabase.from("automation_settings").update({
       last_run: now.toISOString(),
-      current_page: page
-      // Mantém a página para o robô vasculhar o resto dos 50 itens
+      current_page: nextPage
     }).eq("id", "shopee_bot");
     return jsonResponse({
       success: true,
@@ -19416,7 +19416,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-0YteRs/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-PASdFC/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19448,7 +19448,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-0YteRs/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-PASdFC/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;
