@@ -118,7 +118,7 @@ export async function onRequestPost(context) {
                       `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
                       (product.old_price > product.price ? `❌ De: ~~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}~~\n` : '') +
                       (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
-                      `✅ *Compre aqui:* ${productLink}`;
+                      `🛒 *Link de compra:*\n${productLink}`;
 
       try {
         const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {

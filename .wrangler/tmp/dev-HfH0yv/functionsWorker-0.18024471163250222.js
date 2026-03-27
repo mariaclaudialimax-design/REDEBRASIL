@@ -17931,7 +17931,7 @@ async function onRequestGet5(context) {
   }
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   try {
-    const { data: product, error: productError } = await supabase.from("products").select("affiliate_url, product_link, name, price").eq("id", productId).single();
+    const { data: product, error: productError } = await supabase.from("products").select("affiliate_url, product_link, name, price, coupon_code, platform").eq("id", productId).single();
     if (productError || !product) {
       return new Response("Produto n\xE3o encontrado.", { status: 404 });
     }
@@ -18007,8 +18007,100 @@ async function onRequestGet5(context) {
     } catch (e) {
       console.error("[Redirect] \u274C generateShortLink failed:", e.message);
     }
-    console.log("[Redirect] \u2192 Final URL:", redirectUrl);
-    return Response.redirect(redirectUrl, 302);
+    const delay = product.coupon_code ? 5e3 : 2e3;
+    const platformName = product.platform ? product.platform.charAt(0).toUpperCase() + product.platform.slice(1) : "Loja";
+    const html = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Redirecionando... | Rede Brasil Ofertas</title>
+      <style>
+        body { 
+          margin: 0; padding: 0; 
+          display: flex; align-items: center; justify-content: center; 
+          height: 100vh; background-color: #f7f9fc; 
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+          color: #1a202c;
+        }
+        .card { 
+          background: white; padding: 2rem; border-radius: 1rem; 
+          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+          max-width: 400px; width: 90%; text-align: center;
+        }
+        .loader {
+          border: 3px solid #f3f3f3; border-top: 3px solid #3182ce;
+          border-radius: 50%; width: 30px; height: 30px;
+          animation: spin 1s linear infinite; margin: 0 auto 1.5rem;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        h1 { font-size: 1.25rem; margin-bottom: 0.5rem; font-weight: 700; }
+        p { color: #4a5568; font-size: 0.875rem; line-height: 1.5; }
+        .coupon-box {
+          margin: 1.5rem 0; padding: 1rem; background: #ebf8ff;
+          border: 2px dashed #4299e1; border-radius: 0.5rem;
+        }
+        .coupon-label { font-size: 0.75rem; color: #2b6cb0; text-transform: uppercase; font-weight: 700; margin-bottom: 0.25rem; }
+        .coupon-code { font-size: 1.5rem; font-weight: 800; color: #2c5282; letter-spacing: 0.05em; }
+        .copy-btn {
+          margin-top: 0.5rem; background: #3182ce; color: white; border: none;
+          padding: 0.5rem 1rem; border-radius: 0.25rem; cursor: pointer; font-weight: 600;
+        }
+        .timer { font-size: 0.75rem; color: #a0aec0; margin-top: 2rem; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="loader"></div>
+        <h1>Estamos te levando para a ${platformName}</h1>
+        <p>Aguarde uns instantes enquanto preparamos o seu desconto especial.</p>
+        
+        ${product.coupon_code ? `
+          <div class="coupon-box">
+            <div class="coupon-label">Cupom de Desconto</div>
+            <div class="coupon-code" id="coupon">${product.coupon_code}</div>
+            <button class="copy-btn" onclick="copyCoupon()">Copiar Cupom</button>
+          </div>
+          <p style="font-size: 11px; color: #e53e3e;">Copiou? Agora \xE9 s\xF3 colar no carrinho da loja!</p>
+        ` : ""}
+
+        <div class="timer">Redirecionando em <span id="secs">${delay / 1e3}</span> segundos...</div>
+      </div>
+
+      <script>
+        let timeLeft = ${delay / 1e3};
+        const timerEl = document.getElementById('secs');
+        
+        const countdown = setInterval(() => {
+          timeLeft--;
+          if (timerEl) timerEl.innerText = timeLeft;
+          if (timeLeft <= 0) {
+            clearInterval(countdown);
+            window.location.href = "${redirectUrl}";
+          }
+        }, 1000);
+
+        function copyCoupon() {
+          const coupon = document.getElementById('coupon').innerText;
+          navigator.clipboard.writeText(coupon);
+          document.querySelector('.copy-btn').innerText = 'Copiado! \u2705';
+          setTimeout(() => {
+             document.querySelector('.copy-btn').innerText = 'Copiar Cupom';
+          }, 2000);
+        }
+        
+        // Redirecionamento de seguran\xE7a caso o JS trave
+        setTimeout(() => {
+          window.location.href = "${redirectUrl}";
+        }, ${delay + 500});
+      <\/script>
+    </body>
+    </html>
+    `;
+    return new Response(html, {
+      headers: { "Content-Type": "text/html; charset=utf-8" }
+    });
   } catch (err) {
     console.error("Redirect Logic Error:", err);
     return new Response("Erro ao processar redirecionamento.", { status: 500 });
@@ -18185,7 +18277,8 @@ async function onRequestPost4(context) {
 \u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
 ` + (product.old_price > product.price ? `\u274C De: ~~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}~~
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
-` : "") + `\u2705 *Compre aqui:* ${productLink}`;
+` : "") + `\u{1F6D2} *Link de compra:*
+${productLink}`;
       try {
         const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
           method: "POST",
