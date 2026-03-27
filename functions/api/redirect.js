@@ -39,21 +39,26 @@ export async function onRequestGet(context) {
     // 3. Gerar traceId ALFANUMÉRICO (Shopee rejeita _, - nos subIds)
     const traceId = `RB${Date.now()}${Math.random().toString(36).substr(2, 6)}`;
 
-    await supabase
-      .from('clicks_tracking')
-      .insert({
-        product_id: productId,
-        platform: 'shopee',
-        fbp,
-        fbc,
-        ip_address: ip,
-        user_agent: ua,
-        shopee_subid: traceId,
-        city,
-        region,
-        postal_code: postalCode,
-        country
-      });
+    // Tracking não-fatal: se tabela não existir, não quebra o redirect
+    try {
+      await supabase
+        .from('clicks_tracking')
+        .insert({
+          product_id: productId,
+          platform: 'shopee',
+          fbp,
+          fbc,
+          ip_address: ip,
+          user_agent: ua,
+          shopee_subid: traceId,
+          city,
+          region,
+          postal_code: postalCode,
+          country
+        });
+    } catch (trackErr) {
+      console.error('[Redirect] Tracking insert failed (non-fatal):', trackErr.message);
+    }
 
     // 4. Gerar link de afiliado com subIds via Shopee API
     // Usa product_link (URL crua) como originUrl → Shopee adiciona afiliado + subIds
