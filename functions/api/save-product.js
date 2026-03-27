@@ -42,35 +42,45 @@ export async function onRequestPost(context) {
 
       let aiCaption = null;
 
-      if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY') {
-        try {
-          const prompt = `Aja como um especialista em ofertas super descontraído. 
-          Tarefa 1: Limpe o título do produto para ficar atraente e curto (máximo 50 caracteres). 
-          Tarefa 2: Crie UMA frase curta e engraçada (máximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
-          Regras: 
-          - NUNCA use "VIP", "Membros" ou o PREÇO no texto. 
-          - Dê um motivo rápido/engraçado para comprar.
-          - Responda APENAS JSON {"title": "Título Limpo", "caption": "Gancho"}. 
-          Produto: ${rawTitle} - R$ ${rawPrice}`;
+      const apiKeys = (env.GEMINI_API_KEY || '').split(',').map(k => k.trim()).filter(Boolean);
 
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { response_mime_type: "application/json" }
-            })
-          });
-          
-          if (res.ok) {
-            const aiData = await res.json();
-            const textResponse = aiData.candidates[0].content.parts[0].text;
-            const parsed = JSON.parse(textResponse);
-            if (parsed.title) cleanTitle = parsed.title;
-            if (parsed.caption) aiCaption = parsed.caption;
+      if (apiKeys.length > 0) {
+        for (const key of apiKeys) {
+          try {
+            const prompt = `Aja como um especialista em ofertas super descontraído. 
+            Tarefa 1: Limpe o título do produto para ficar atraente e curto (máximo 50 caracteres). 
+            Tarefa 2: Crie UMA frase curta e engraçada (máximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
+            Regras: 
+            - NUNCA use "VIP", "Membros" ou o PREÇO no texto. 
+            - Dê um motivo rápido/engraçado para comprar.
+            - Responda APENAS JSON {"title": "Título Limpo", "caption": "Gancho"}. 
+            Produto: ${rawTitle} - R$ ${rawPrice}`;
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${key}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { response_mime_type: "application/json" }
+              })
+            });
+            
+            if (res.ok) {
+              const aiData = await res.json();
+              const textResponse = aiData.candidates[0].content.parts[0].text;
+              const parsed = JSON.parse(textResponse);
+              if (parsed.title) cleanTitle = parsed.title;
+              if (parsed.caption) aiCaption = parsed.caption;
+              
+              // Se conseguimos sucesso com uma chave, paramos o loop
+              break; 
+            } else if (res.status === 429) {
+              console.warn(`Chave ${key.substring(0, 10)}... esgotada. Tentando próxima...`);
+              continue; 
+            }
+          } catch (aiErr) {
+            console.error('Tentativa com chave falhou:', aiErr);
           }
-        } catch (aiErr) {
-          console.error('AI Enhancement failed:', aiErr);
         }
       } else {
         // Fallback manual: corta títulos gigantescos de Shopee

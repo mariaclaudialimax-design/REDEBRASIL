@@ -17974,33 +17974,40 @@ async function onRequestPost4(context) {
     async function getAIEnhancements(rawTitle, rawPrice) {
       let cleanTitle2 = rawTitle.split(" ").filter((word, index, self2) => self2.indexOf(word) === index).join(" ").replace(/\s+/g, " ").trim();
       let aiCaption2 = null;
-      if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY") {
-        try {
-          const prompt = `Aja como um especialista em ofertas super descontra\xEDdo. 
-          Tarefa 1: Limpe o t\xEDtulo do produto para ficar atraente e curto (m\xE1ximo 50 caracteres). 
-          Tarefa 2: Crie UMA frase curta e engra\xE7ada (m\xE1ximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
-          Regras: 
-          - NUNCA use "VIP", "Membros" ou o PRE\xC7O no texto. 
-          - D\xEA um motivo r\xE1pido/engra\xE7ado para comprar.
-          - Responda APENAS JSON {"title": "T\xEDtulo Limpo", "caption": "Gancho"}. 
-          Produto: ${rawTitle} - R$ ${rawPrice}`;
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { response_mime_type: "application/json" }
-            })
-          });
-          if (res.ok) {
-            const aiData = await res.json();
-            const textResponse = aiData.candidates[0].content.parts[0].text;
-            const parsed = JSON.parse(textResponse);
-            if (parsed.title) cleanTitle2 = parsed.title;
-            if (parsed.caption) aiCaption2 = parsed.caption;
+      const apiKeys = (env.GEMINI_API_KEY || "").split(",").map((k) => k.trim()).filter(Boolean);
+      if (apiKeys.length > 0) {
+        for (const key of apiKeys) {
+          try {
+            const prompt = `Aja como um especialista em ofertas super descontra\xEDdo. 
+            Tarefa 1: Limpe o t\xEDtulo do produto para ficar atraente e curto (m\xE1ximo 50 caracteres). 
+            Tarefa 2: Crie UMA frase curta e engra\xE7ada (m\xE1ximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
+            Regras: 
+            - NUNCA use "VIP", "Membros" ou o PRE\xC7O no texto. 
+            - D\xEA um motivo r\xE1pido/engra\xE7ado para comprar.
+            - Responda APENAS JSON {"title": "T\xEDtulo Limpo", "caption": "Gancho"}. 
+            Produto: ${rawTitle} - R$ ${rawPrice}`;
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${key}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { response_mime_type: "application/json" }
+              })
+            });
+            if (res.ok) {
+              const aiData = await res.json();
+              const textResponse = aiData.candidates[0].content.parts[0].text;
+              const parsed = JSON.parse(textResponse);
+              if (parsed.title) cleanTitle2 = parsed.title;
+              if (parsed.caption) aiCaption2 = parsed.caption;
+              break;
+            } else if (res.status === 429) {
+              console.warn(`Chave ${key.substring(0, 10)}... esgotada. Tentando pr\xF3xima...`);
+              continue;
+            }
+          } catch (aiErr) {
+            console.error("Tentativa com chave falhou:", aiErr);
           }
-        } catch (aiErr) {
-          console.error("AI Enhancement failed:", aiErr);
         }
       } else {
         if (cleanTitle2.length > 80) {
@@ -19519,7 +19526,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-1ENgdW/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-3GenWe/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19551,7 +19558,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-1ENgdW/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-3GenWe/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;
