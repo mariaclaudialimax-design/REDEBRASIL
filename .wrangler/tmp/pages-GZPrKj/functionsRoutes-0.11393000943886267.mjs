@@ -13,6 +13,7 @@ import { onRequestPost as __api_shopee_auto_miner_js_onRequestPost } from "C:\\U
 import { onRequestPost as __api_shopee_reconcile_js_onRequestPost } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\shopee-reconcile.js"
 import { onRequestPost as __api_track_js_onRequestPost } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\track.js"
 import { onRequestPost as __api_update_user_js_onRequestPost } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\api\\update-user.js"
+import { onRequestGet as __r__id__js_onRequestGet } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\r\\[id].js"
 import { onRequestGet as __sitemap_xml_js_onRequestGet } from "C:\\Users\\Henrique\\Desktop\\redebrasil\\functions\\sitemap.xml.js"
 
 export const routes = [
@@ -120,6 +121,13 @@ export const routes = [
       method: "POST",
       middlewares: [],
       modules: [__api_update_user_js_onRequestPost],
+    },
+  {
+      routePath: "/r/:id",
+      mountPath: "/r",
+      method: "GET",
+      middlewares: [],
+      modules: [__r__id__js_onRequestGet],
     },
   {
       routePath: "/sitemap.xml",

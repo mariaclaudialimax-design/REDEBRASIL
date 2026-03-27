@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 // Gatilho: Cron a cada X minutos.
 
 export async function onRequestPost(context) {
-  const { env } = context;
+  const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   const appId = env.VITE_SHOPEE_APP_ID;
   const secret = env.SHOPEE_SECRET;
@@ -159,8 +159,12 @@ export async function onRequestPost(context) {
       bullet_points: ['Melhor Preço do Ano', 'Oferta por Tempo Limitado', 'Entrega Rápida']
     };
 
+    // Detectar a baseUrl dinamicamente (Local ou Cloudflare)
+    const urlObj = new URL(request.url);
+    const baseUrl = env.APP_URL || `${urlObj.protocol}//${urlObj.host}`;
+    
     // Salvar via API interna (para disparar notificações WA/TG)
-    const saveRes = await fetch(`${env.APP_URL}/api/save-product`, {
+    const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
