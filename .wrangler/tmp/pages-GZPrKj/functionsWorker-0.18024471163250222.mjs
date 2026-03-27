@@ -17987,15 +17987,16 @@ async function onRequestPost4(context) {
     if (saveError) throw saveError;
     const product = savedData;
     const { data: allProducts } = await supabase.from("products").select("*").order("created_at", { ascending: false }).limit(100);
-    if (allProducts && env.PRODUCT_CACHE) {
-      await env.PRODUCT_CACHE.put("all_products", JSON.stringify(allProducts));
+    if (allProducts && (env.PRODUCT_CACHE || env.PRODUCTS_CACHE)) {
+      const cache = env.PRODUCT_CACHE || env.PRODUCTS_CACHE;
+      await cache.put("all_products", JSON.stringify(allProducts));
       const platforms = ["Amazon", "Mercado Livre", "Shopee", "AliExpress", "Magalu", "Samsung"];
       for (const p of platforms) {
-        const platformProducts = allProducts.filter((item) => item.platform.toLowerCase() === p.toLowerCase());
-        await env.PRODUCT_CACHE.put(`platform_${p.toLowerCase()}`, JSON.stringify(platformProducts));
+        const platformProducts = allProducts.filter((item) => item.platform && item.platform.toLowerCase() === p.toLowerCase());
+        await cache.put(`platform_${p.toLowerCase()}`, JSON.stringify(platformProducts));
       }
-      const distinctPlatforms = Array.from(new Set(allProducts.map((p) => p.platform)));
-      await env.PRODUCT_CACHE.put("available_platforms", JSON.stringify(distinctPlatforms));
+      const distinctPlatforms = Array.from(new Set(allProducts.map((p) => p.platform).filter(Boolean)));
+      await cache.put("available_platforms", JSON.stringify(distinctPlatforms));
     }
     async function generateShopeeLink(rawUrl, channel) {
       if (!rawUrl || !env.VITE_SHOPEE_APP_ID || !env.SHOPEE_SECRET) return rawUrl;
@@ -19498,7 +19499,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-1PHe6d/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-jEmGWY/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19530,7 +19531,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-1PHe6d/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-jEmGWY/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

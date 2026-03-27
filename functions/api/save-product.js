@@ -59,17 +59,18 @@ export async function onRequestPost(context) {
       .order('created_at', { ascending: false })
       .limit(100);
 
-    if (allProducts && env.PRODUCT_CACHE) {
-      await env.PRODUCT_CACHE.put('all_products', JSON.stringify(allProducts));
+    if (allProducts && (env.PRODUCT_CACHE || env.PRODUCTS_CACHE)) {
+      const cache = env.PRODUCT_CACHE || env.PRODUCTS_CACHE;
+      await cache.put('all_products', JSON.stringify(allProducts));
       
       const platforms = ['Amazon', 'Mercado Livre', 'Shopee', 'AliExpress', 'Magalu', 'Samsung'];
       for (const p of platforms) {
-        const platformProducts = allProducts.filter(item => item.platform.toLowerCase() === p.toLowerCase());
-        await env.PRODUCT_CACHE.put(`platform_${p.toLowerCase()}`, JSON.stringify(platformProducts));
+        const platformProducts = allProducts.filter(item => item.platform && item.platform.toLowerCase() === p.toLowerCase());
+        await cache.put(`platform_${p.toLowerCase()}`, JSON.stringify(platformProducts));
       }
 
-      const distinctPlatforms = Array.from(new Set(allProducts.map(p => p.platform)));
-      await env.PRODUCT_CACHE.put('available_platforms', JSON.stringify(distinctPlatforms));
+      const distinctPlatforms = Array.from(new Set(allProducts.map(p => p.platform).filter(Boolean)));
+      await cache.put('available_platforms', JSON.stringify(distinctPlatforms));
     }
 
     // Helper: Gera shortLink Shopee com subIds de canal (para grupos)
