@@ -113,14 +113,23 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
             </h3>
           </Link>
           
-          <div className="flex items-baseline gap-1.5">
-             <span className="text-xl md:text-2xl font-black text-slate-900 tracking-tighter">
-                R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-             </span>
-             {product.old_price > product.price && (
-                <span className="text-[11px] font-medium text-gray-300 line-through">
-                   R$ {product.old_price.toLocaleString('pt-BR')}
+          <div className="flex items-center gap-2">
+             <div className="flex items-baseline gap-1.5">
+                <span className="text-xl md:text-2xl font-black text-slate-900 tracking-tighter">
+                   R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
+                {product.old_price > product.price && (
+                   <span className="text-[11px] font-medium text-gray-300 line-through">
+                      R$ {product.old_price.toLocaleString('pt-BR')}
+                   </span>
+                )}
+             </div>
+             {/* Selinho de Desconto Minimalista ao lado do preço */}
+             {discount > 0 && (
+                <div className="flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 rounded-md text-[10px] font-black text-emerald-600 border border-emerald-100/50">
+                   <Zap size={10} className="fill-emerald-500 text-emerald-500" />
+                   -{discount}%
+                </div>
              )}
           </div>
         </div>
@@ -128,14 +137,6 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
         {/* 🔘 Ações - Rodapé (Estilo Pelando com nosso Share) */}
         <div className="flex items-center justify-between gap-4 mt-auto border-t border-gray-50 pt-3">
           <div className="flex items-center gap-3">
-             {/* Selinho de Desconto Minimalista */}
-             {discount > 0 && (
-                <div className="flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 rounded-md text-[10px] font-black text-emerald-600 border border-emerald-100/50">
-                   <Zap size={10} className="fill-emerald-500 text-emerald-500" />
-                   -{discount}%
-                </div>
-             )}
-
              {/* Nosso WhatsApp Share Button & Menu */}
              <div className="relative">
                 <button 
@@ -197,10 +198,10 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
              </div>
           </div>
 
-          {/* CTA Principal */}
+          {/* CTA Principal com Margem à Direita */}
           <Link
             to={`/${product.slug}`}
-            className="px-4 md:px-6 py-2 bg-white border border-gray-200 hover:border-primary text-slate-700 font-bold text-[11px] md:text-xs rounded-full flex items-center gap-2 transition-all group/btn shadow-sm hover:translate-x-0.5"
+            className="px-4 md:px-6 py-2 bg-white border border-gray-200 hover:border-primary text-slate-700 font-bold text-[11px] md:text-xs rounded-full flex items-center gap-2 transition-all group/btn shadow-sm hover:translate-x-0.5 mr-2 md:mr-4"
           >
             Ver oferta <ChevronRight size={14} className="text-[#FFC107]" />
           </Link>
