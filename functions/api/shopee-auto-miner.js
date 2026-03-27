@@ -1,13 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
 // Robot Miner: Busca, filtra e publica ofertas da Shopee automaticamente.
-// Gatilho: Cron a cada X minutos.
+// Gatilho: Cron a cada X minutos via shopee-cron Worker.
 
 export async function onRequestPost(context) {
   const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  const appId = env.VITE_SHOPEE_APP_ID;
-  const secret = env.SHOPEE_SECRET;
+  const appId = (env.VITE_SHOPEE_APP_ID || '').trim();
+  const secret = (env.SHOPEE_SECRET || '').trim();
 
   try {
     // 1. Verificar Configurações de Automação
@@ -21,7 +21,7 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: 'Automação desativada ou não configurada.' }, 200);
     }
 
-    // 2. Verificar se está dentro do intervalo (ex: a cada 10 min)
+    // 2. Verificar intervalo
     const now = new Date();
     const lastRun = config.last_run ? new Date(config.last_run) : new Date(0);
     const diffMin = (now - lastRun) / (1000 * 60);
@@ -30,9 +30,13 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
 
-    // 3. Buscar produtos na Shopee (Página Atual do Robô)
+    // 3. Buscar produtos na Shopee
     const page = config.current_page || 1;
     console.log(`[AutoBot] Minerando página ${page}...`);
+
+    if (!appId || !secret) {
+      return jsonResponse({ error: 'Credenciais Shopee ausentes no ambiente Cloudflare.' }, 500);
+    }
 
     const gqlQuery = `
       query($limit: Int, $page: Int, $listType: Int, $isAMSOffer: Boolean) {
@@ -50,7 +54,7 @@ export async function onRequestPost(context) {
         }
       }
     `;
-    const variables = { limit: 50, page, listType: 2, isAMSOffer: true }; // AMS Offer (mais comissão)
+    const variables = { limit: 50, page, listType: 2, isAMSOffer: true };
     const body = JSON.stringify({ query: gqlQuery, variables });
     const timestamp = Math.floor(Date.now() / 1000);
     const msgUint8 = new TextEncoder().encode(appId + timestamp + body + secret);
@@ -67,24 +71,27 @@ export async function onRequestPost(context) {
     });
 
     const shopeeData = await shopeeRes.json();
+
+    if (shopeeData.errors) {
+      console.error('[AutoBot] Shopee API Error:', shopeeData.errors);
+      return jsonResponse({ error: shopeeData.errors[0]?.message || 'Shopee GraphQL error' }, 500);
+    }
+
     const rawProducts = shopeeData.data?.productOfferV2?.nodes || [];
 
     if (rawProducts.length === 0) {
-      // Reinicia pág se vazio
       await supabase.from('automation_settings').update({ current_page: 1 }).eq('id', 'shopee_bot');
       return jsonResponse({ message: 'Shopee retornou vazio. Reiniciando contador de páginas.' });
     }
 
-    // 4. Filtrar Melhor Produto (Deduplicação e Critérios)
+    // 4. Filtrar Melhor Produto (Deduplicação)
     let selectedProduct = null;
     for (const p of rawProducts) {
       const commRate = parseFloat(p.commissionRate || '0');
       const commission = commRate < 1 ? commRate * 100 : commRate;
 
-      // Filtro 1: Comissão Mínima
       if (commission < config.min_commission) continue;
 
-      // Filtro 2: Já existe esse LINK exato?
       const { data: existsLink } = await supabase
         .from('products')
         .select('id')
@@ -92,24 +99,18 @@ export async function onRequestPost(context) {
         .maybeSingle();
       if (existsLink) continue;
 
-      // Filtro 3: DIVERSIDADE DE NICHO (Evitar flood de um só tipo de produto, ex: Tintas)
       const firstWord = p.productName.split(' ')[0].replace(/[^a-zA-Z]/g, '');
-      if (firstWord.length > 3) { // Ignora palavras curtas como 'O', 'De', 'Kit'
+      if (firstWord.length > 3) {
         const twelveHoursAgo = new Date(now.getTime() - (12 * 60 * 60 * 1000)).toISOString();
         const { count: nicheCount } = await supabase
           .from('products')
           .select('*', { count: 'exact', head: true })
           .ilike('name', `${firstWord}%`)
           .gt('created_at', twelveHoursAgo);
-        
-        // Se já postamos 3+ itens desse nicho nas últimas 12h, pula para variar o feed
-        if (nicheCount && nicheCount >= 3) {
-          console.log(`[AutoBot] Niche flood detected for "${firstWord}" (${nicheCount}). Skipping...`);
-          continue; 
-        }
+
+        if (nicheCount && nicheCount >= 3) continue;
       }
 
-      // Filtro 4: DEDUPLICAÇÃO POR NOME (Similaridade)
       const searchTerms = p.productName.split(' ').slice(0, 3).join(' ');
       const { data: similarName } = await supabase
         .from('products')
@@ -124,22 +125,20 @@ export async function onRequestPost(context) {
         if ((now - lastIdentical) / (1000 * 60 * 60) < 24) continue;
       }
 
-      selectedProduct = p;
-      selectedProduct.commission = commission;
+      selectedProduct = { ...p, commission };
       break;
     }
 
     const nextPage = page >= 100 ? 1 : page + 1;
 
     if (!selectedProduct) {
-      // Nenhum produto novo nessa página, pula para a próxima página no próximo ciclo
       await supabase.from('automation_settings')
         .update({ current_page: nextPage, last_run: now.toISOString() })
         .eq('id', 'shopee_bot');
       return jsonResponse({ message: 'Todos produtos da página já foram postados. Pulando.' });
     }
 
-    // 5. Salvar e Auto-Postar (Avança de página para o próximo robô pegar novidades)
+    // 5. Montar produto e salvar via API interna
     const slug = generateSlug(selectedProduct.productName);
     const currentPrice = parseFloat(selectedProduct.priceMin);
     const disc = selectedProduct.priceDiscountRate || 0;
@@ -148,22 +147,19 @@ export async function onRequestPost(context) {
     const productData = {
       name: selectedProduct.productName,
       slug,
-      short_url: `${env.APP_URL || ''}/${slug}`,
       image_url: selectedProduct.imageUrl,
       price: currentPrice,
       old_price: oldPrice,
-      affiliate_url: selectedProduct.productLink, // SALVAR LINK CRU (para redirect dinâmico no site)
+      affiliate_url: selectedProduct.productLink,
       product_link: selectedProduct.productLink,
       platform: 'shopee',
       description: 'Oferta importada automaticamente pelo Robô Rede Brasil.',
       bullet_points: ['Melhor Preço do Ano', 'Oferta por Tempo Limitado', 'Entrega Rápida']
     };
 
-    // Detectar a baseUrl dinamicamente (Local ou Cloudflare)
     const urlObj = new URL(request.url);
-    const baseUrl = env.APP_URL || `${urlObj.protocol}//${urlObj.host}`;
-    
-    // Salvar via API interna (para disparar notificações WA/TG)
+    const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
+
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -178,18 +174,15 @@ export async function onRequestPost(context) {
 
     // 6. Atualizar Estado da Automação
     await supabase.from('automation_settings')
-      .update({ 
-        last_run: now.toISOString(),
-        current_page: nextPage 
-      })
+      .update({ last_run: now.toISOString(), current_page: nextPage })
       .eq('id', 'shopee_bot');
 
-    return jsonResponse({ 
-      success: true, 
-      product: selectedProduct.productName, 
+    return jsonResponse({
+      success: true,
+      product: selectedProduct.productName,
       commission: selectedProduct.commission.toFixed(1) + '%',
-      wa: saveResult.whatsapp?.ok || 'skip',
-      tg: saveResult.telegram?.ok || 'skip'
+      wa: saveResult.whatsapp?.ok ?? 'skip',
+      tg: saveResult.telegram?.ok ?? 'skip'
     });
 
   } catch (err) {
