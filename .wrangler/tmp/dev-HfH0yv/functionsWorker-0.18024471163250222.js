@@ -18211,20 +18211,20 @@ async function onRequestPost4(context) {
       let aiCaption2 = null;
       if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY") {
         try {
-          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce super descontra\xEDdo. 
-          Tarefa 1: Limpe o t\xEDtulo do produto abaixo para ficar atraente, profissional e curto (m\xE1ximo 60 caracteres). 
-          Tarefa 2: Crie uma legenda curta para WhatsApp (m\xE1ximo 250 caracteres) com tom engra\xE7ado, informal e de "amigo dando a dica", use emojis. 
-          Regras Importantes: 
-          - NUNCA use as palavras "VIP", "VIPs" ou "Membros". 
-          - Foque no benef\xEDcio/utilidade do produto com humor.
-          - Responda APENAS em JSON no formato {"title": "T\xEDtulo Limpo", "caption": "Legenda WhatsApp"}. 
+          const prompt = `Aja como um especialista em ofertas super descontra\xEDdo. 
+          Tarefa 1: Limpe o t\xEDtulo do produto para ficar atraente e curto (m\xE1ximo 50 caracteres). 
+          Tarefa 2: Crie UMA frase curta e engra\xE7ada (m\xE1ximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
+          Regras: 
+          - NUNCA use "VIP", "Membros" ou o PRE\xC7O no texto. 
+          - D\xEA um motivo r\xE1pido/engra\xE7ado para comprar.
+          - Responda APENAS JSON {"title": "T\xEDtulo Limpo", "caption": "Gancho"}. 
           Produto: ${rawTitle} - R$ ${rawPrice}`;
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json" }
+              generationConfig: { response_mime_type: "application/json" }
             })
           });
           if (res.ok) {
@@ -18299,15 +18299,15 @@ async function onRequestPost4(context) {
     if (whatsapp_notify && env.EVOLUTION_API_URL && product) {
       const baseUrl = (env.APP_URL || "https://redebrasilofertas.com.br").replace(/\/$/, "");
       const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "whatsapp") : product.affiliate_url;
-      const message = aiCaption ? `${aiCaption}
+      const message = (aiCaption ? `${aiCaption}
 
-\u{1F6D2} *Link de compra:*
-${productLink}` : `\u{1F525} *${product.name.toUpperCase()}*
+` : "") + `\u{1F525} *${product.name.toUpperCase()}*
 
-\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
+\u{1F4B0} *VALOR:* *R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
 ` + (product.old_price > product.price ? `\u274C De: ~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
-` : "") + `\u{1F6D2} *Link de compra:*
+` : "") + `
+\u{1F6D2} *Compre aqui:*
 ${productLink}`;
       try {
         const evolutionUrl = (env.EVOLUTION_API_URL || "").replace(/\/$/, "");
@@ -18605,13 +18605,15 @@ async function onRequestPost6(context) {
       await supabase.from("automation_settings").update({ current_page: 1 }).eq("id", "shopee_bot");
       return jsonResponse({ message: "Shopee retornou vazio. Reiniciando contador de p\xE1ginas." });
     }
+    const productLinks = rawProducts.map((p) => p.productLink);
+    const { data: existingProducts } = await supabase.from("products").select("product_link").in("product_link", productLinks);
+    const existingLinks = new Set(existingProducts?.map((p) => p.product_link) || []);
     let selectedProduct = null;
     let fallbackProduct = null;
     for (const p of rawProducts) {
       const commRate = parseFloat(p.commissionRate || "0");
       const commission = commRate < 1 ? commRate * 100 : commRate;
-      const { data: existsLink } = await supabase.from("products").select("id").eq("product_link", p.productLink).maybeSingle();
-      if (existsLink) continue;
+      if (existingLinks.has(p.productLink)) continue;
       const candidate = { ...p, commission };
       if (commission >= config.min_commission) {
         selectedProduct = candidate;
@@ -18622,7 +18624,6 @@ async function onRequestPost6(context) {
       }
     }
     if (!selectedProduct && fallbackProduct) {
-      console.log(`[AutoBot] Usando Fallback: ${fallbackProduct.productName} (${fallbackProduct.commission.toFixed(1)}%)`);
       selectedProduct = fallbackProduct;
     }
     const nextPage = page >= 100 ? 1 : page + 1;

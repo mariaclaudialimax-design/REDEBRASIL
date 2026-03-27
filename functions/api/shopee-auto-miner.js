@@ -84,7 +84,15 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: 'Shopee retornou vazio. Reiniciando contador de páginas.' });
     }
 
-    // 4. Filtrar Melhor Produto (Deduplicação com Fallback)
+    // 4. Filtrar Melhor Produto (Deduplicação em LOTE para evitar limite de subrequests)
+    const productLinks = rawProducts.map(p => p.productLink);
+    const { data: existingProducts } = await supabase
+      .from('products')
+      .select('product_link')
+      .in('product_link', productLinks);
+
+    const existingLinks = new Set(existingProducts?.map(p => p.product_link) || []);
+
     let selectedProduct = null;
     let fallbackProduct = null;
 
@@ -92,32 +100,25 @@ export async function onRequestPost(context) {
       const commRate = parseFloat(p.commissionRate || '0');
       const commission = commRate < 1 ? commRate * 100 : commRate;
 
-      // 🛑 DEDUPLICAÇÃO BÁSICA (Evita posts repetidos de qualquer jeito)
-      const { data: existsLink } = await supabase
-        .from('products')
-        .select('id')
-        .eq('product_link', p.productLink)
-        .maybeSingle();
-      if (existsLink) continue;
+      // 🛑 DEDUPLICAÇÃO EM MEMÓRIA (Muito mais rápido e seguro)
+      if (existingLinks.has(p.productLink)) continue;
 
-      // Se passou na deduplicação, ele é um candidato
       const candidate = { ...p, commission };
 
-      // ✅ PRIORIDADE 1: Bateu a comissão mínima? Ele é o escolhido!
+      // ✅ PRIORIDADE 1: Bateu a comissão mínima?
       if (commission >= config.min_commission) {
         selectedProduct = candidate;
         break;
       }
 
-      // ✅ PRIORIDADE 2: Fallback (Se não acharmos nenhum com comissão alta, pegamos o melhor desta página)
+      // ✅ PRIORIDADE 2: Melhor fallback da página
       if (!fallbackProduct || commission > fallbackProduct.commission) {
         fallbackProduct = candidate;
       }
     }
 
-    // Se não achou nenhum com comissão alta, usa o melhor disponível na página
+    // Se não achou nenhum com comissão alta, usa o melhor disponível
     if (!selectedProduct && fallbackProduct) {
-      console.log(`[AutoBot] Usando Fallback: ${fallbackProduct.productName} (${fallbackProduct.commission.toFixed(1)}%)`);
       selectedProduct = fallbackProduct;
     }
 

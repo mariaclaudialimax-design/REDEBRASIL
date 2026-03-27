@@ -44,13 +44,13 @@ export async function onRequestPost(context) {
 
       if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY') {
         try {
-          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce super descontraído. 
-          Tarefa 1: Limpe o título do produto abaixo para ficar atraente, profissional e curto (máximo 60 caracteres). 
-          Tarefa 2: Crie uma legenda curta para WhatsApp (máximo 250 caracteres) com tom engraçado, informal e de "amigo dando a dica", use emojis. 
-          Regras Importantes: 
-          - NUNCA use as palavras "VIP", "VIPs" ou "Membros". 
-          - Foque no benefício/utilidade do produto com humor.
-          - Responda APENAS em JSON no formato {"title": "Título Limpo", "caption": "Legenda WhatsApp"}. 
+          const prompt = `Aja como um especialista em ofertas super descontraído. 
+          Tarefa 1: Limpe o título do produto para ficar atraente e curto (máximo 50 caracteres). 
+          Tarefa 2: Crie UMA frase curta e engraçada (máximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
+          Regras: 
+          - NUNCA use "VIP", "Membros" ou o PREÇO no texto. 
+          - Dê um motivo rápido/engraçado para comprar.
+          - Responda APENAS JSON {"title": "Título Limpo", "caption": "Gancho"}. 
           Produto: ${rawTitle} - R$ ${rawPrice}`;
 
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
@@ -58,7 +58,7 @@ export async function onRequestPost(context) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json" }
+              generationConfig: { response_mime_type: "application/json" }
             })
           });
           
@@ -155,13 +155,13 @@ export async function onRequestPost(context) {
         ? await generateShopeeLink(product.affiliate_url, 'whatsapp')
         : product.affiliate_url;
 
-      const message = aiCaption 
-        ? `${aiCaption}\n\n🛒 *Link de compra:*\n${productLink}`
-        : `🔥 *${product.name.toUpperCase()}*\n\n` +
-          `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
-          (product.old_price > product.price ? `❌ De: ~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~\n` : '') +
-          (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
-          `🛒 *Link de compra:*\n${productLink}`;
+      // Monta a mensagem com estrutura fixa + IA como "tempero" super curto
+      const message = (aiCaption ? `${aiCaption}\n\n` : '') +
+        `🔥 *${product.name.toUpperCase()}*\n\n` +
+        `💰 *VALOR:* *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
+        (product.old_price > product.price ? `❌ De: ~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~\n` : '') +
+        (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
+        `\n🛒 *Compre aqui:*\n${productLink}`;
 
       try {
         const evolutionUrl = (env.EVOLUTION_API_URL || '').replace(/\/$/, '');
