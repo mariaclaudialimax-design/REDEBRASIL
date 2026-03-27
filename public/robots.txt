@@ -1,13 +1,9 @@
-# Robot de SEO Explosivo - Rede Brasil Ofertas 🚀🇧🇷🎯
-# Sitemap Dinâmico via Functions
 Sitemap: https://redebrasilofertas.com.br/sitemap.xml
 
 User-agent: *
 Allow: /
-Allow: /api/redirect
-Disallow: /api/auth
-Disallow: /api/admin
+Disallow: /api/
 Disallow: /perfil
+Disallow: /admin
 
-# Frequência recomendada para rastreamento
 Crawl-delay: 1

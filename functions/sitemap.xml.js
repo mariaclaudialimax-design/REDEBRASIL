@@ -10,7 +10,7 @@ export async function onRequestGet(context) {
     // 1. Buscar todos os slugs de produtos
     const { data: products } = await supabase
       .from('products')
-      .select('slug, updated_at')
+      .select('slug, updated_at, price, old_price')
       .order('updated_at', { ascending: false });
 
     // 2. Montar XML do Sitemap
@@ -30,12 +30,14 @@ export async function onRequestGet(context) {
     // Inserir cada produto no sitemap
     if (products) {
       products.forEach(p => {
+        const discount = p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
+        const priority = discount >= 40 ? '0.9' : discount >= 20 ? '0.8' : '0.7';
         xml += `
     <url>
         <loc>${siteUrl}/${p.slug}</loc>
         <lastmod>${new Date(p.updated_at).toISOString().split('T')[0]}</lastmod>
-        <changefreq>weekly</changefreq>
-        <priority>0.7</priority>
+        <changefreq>daily</changefreq>
+        <priority>${priority}</priority>
     </url>`;
       });
     }
