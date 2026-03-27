@@ -40,10 +40,12 @@ export async function onRequestPost(context) {
       }
     }
 
-    // 1. Save to Supabase (Upsert sempre é mais seguro para automação)
+    // 1. Save to Supabase (Garante Upsert com ID se presente)
+    const productToSave = id ? { ...productData, id } : productData;
+    
     const { data: savedData, error: saveError } = await supabase
       .from('products')
-      .upsert([productData], { onConflict: 'id' })
+      .upsert([productToSave], { onConflict: 'id' })
       .select()
       .single();
 

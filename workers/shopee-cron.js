@@ -5,9 +5,10 @@
 export default {
   // Executado pelo cron trigger
   async scheduled(event, env, ctx) {
-    const reconcileUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
+    let reconcileUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').trim();
+    if (reconcileUrl.endsWith('/')) reconcileUrl = reconcileUrl.slice(0, -1);
     
-    console.log('[Cron] Pulse check ' + new Date().toISOString());
+    console.log(`[Cron] Pulse check: ${reconcileUrl}`);
     
     try {
       // 1. Chamar o Auto-Minerador (Ofertas Automáticas + Autopost)

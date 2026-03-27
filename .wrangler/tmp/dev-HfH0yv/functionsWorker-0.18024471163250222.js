@@ -18217,7 +18217,8 @@ async function onRequestPost4(context) {
         console.error("Failed to capture remote image:", imgErr);
       }
     }
-    const { data: savedData, error: saveError } = await supabase.from("products").upsert([productData], { onConflict: "id" }).select().single();
+    const productToSave = id ? { ...productData, id } : productData;
+    const { data: savedData, error: saveError } = await supabase.from("products").upsert([productToSave], { onConflict: "id" }).select().single();
     if (saveError) throw saveError;
     const product = savedData;
     const { data: allProducts } = await supabase.from("products").select("*").order("created_at", { ascending: false }).limit(100);
