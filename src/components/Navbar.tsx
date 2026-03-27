@@ -25,11 +25,11 @@ const MenuLink = ({ icon, label, badge, onClick, variant = 'default' }: {
   <button 
     onClick={onClick}
     className={`w-full flex items-center justify-between p-4 rounded-2xl transition-all active:scale-[0.98] group
-      ${variant === 'danger' ? 'hover:bg-red-50' : 'hover:bg-yellow-50/50'}`}
+      ${variant === 'danger' ? 'hover:bg-red-50' : 'hover:bg-blue-50/50'}`}
   >
     <div className="flex items-center gap-4">
       <div className={`p-2.5 rounded-xl transition-colors
-        ${variant === 'danger' ? 'bg-red-50 text-red-500' : 'bg-gray-50 text-slate-400 group-hover:bg-yellow-100 group-hover:text-amber-600'}`}>
+        ${variant === 'danger' ? 'bg-red-50 text-red-500' : 'bg-gray-50 text-slate-400 group-hover:bg-blue-100 group-hover:text-blue-600'}`}>
         {icon}
       </div>
       <div className="flex flex-col items-start">
@@ -40,11 +40,11 @@ const MenuLink = ({ icon, label, badge, onClick, variant = 'default' }: {
     </div>
     <div className="flex items-center gap-2">
        {badge && (
-         <span className="text-[10px] font-black text-amber-600 bg-yellow-50 px-2.5 py-1 rounded-lg border border-yellow-100 uppercase">
+         <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100 uppercase">
            {badge}
          </span>
        )}
-       <ChevronRight size={16} className="text-gray-300 group-hover:text-amber-300" />
+       <ChevronRight size={16} className="text-gray-300 group-hover:text-blue-300" />
     </div>
   </button>
 );
@@ -94,7 +94,7 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
       <div className="max-w-[1400px] mx-auto px-4 md:px-8 h-18 flex items-center justify-between gap-4">
         
         <Link to="/" onClick={() => handlePlatformClick(null)} className="flex items-center gap-3 group shrink-0">
-          <div className="w-10 h-10 bg-[#FFC107] rounded-xl flex items-center justify-center shadow-lg shadow-yellow-500/20 group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 bg-[#2563EB] rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
             <ShoppingBag className="text-white" size={20} strokeWidth={2.5} />
           </div>
           <div className="flex flex-col justify-center pt-0.5">
@@ -111,7 +111,7 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
               placeholder="O que você está procurando hoje?"
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
-              className="w-full h-11 pl-12 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-yellow-400/50 focus:border-yellow-400 transition-all group-hover:bg-white"
+              className="w-full h-11 pl-12 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-400/50 focus:border-blue-400 transition-all group-hover:bg-white"
             />
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-amber-500 transition-colors" size={18} />
           </form>
@@ -129,12 +129,12 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
 
            <button className="relative w-10 h-10 flex items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors">
               <Bell size={20} />
-              <span className="absolute top-2 right-2 w-2 h-2 bg-[#FFCC00] rounded-full border-2 border-white" />
+              <span className="absolute top-2 right-2 w-2 h-2 bg-[#2563EB] rounded-full border-2 border-white" />
            </button>
 
            <button 
              onClick={() => setIsMenuOpen(true)}
-             className="flex items-center gap-2 p-1 pl-3 rounded-full border border-gray-100 hover:border-yellow-400 transition-all bg-white shadow-sm"
+             className="flex items-center gap-2 p-1 pl-3 rounded-full border border-gray-100 hover:border-blue-400 transition-all bg-white shadow-sm"
            >
               <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center overflow-hidden border border-gray-100">
                  {user?.user_metadata?.avatar_url ? (
@@ -215,13 +215,13 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
                           <span className="text-sm font-black text-slate-800 truncate max-w-[140px]">
                              {user?.user_metadata?.full_name || user?.email || 'Visitante'}
                           </span>
-                          <span className="text-[10px] font-bold text-amber-500 uppercase tracking-widest">Membro Especial</span>
+                           <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">Membro Especial</span>
                        </div>
                     </div>
                     {!user && (
                        <button 
                          onClick={() => navigate('/login')}
-                         className="w-full bg-white border border-slate-200 py-2.5 rounded-xl text-xs font-black text-amber-600 hover:bg-yellow-50 transition-all shadow-sm"
+                         className="w-full bg-white border border-slate-200 py-2.5 rounded-xl text-xs font-black text-blue-600 hover:bg-blue-50 transition-all shadow-sm"
                        >
                          Entrar na conta
                        </button>
@@ -238,16 +238,16 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
 
                  <div className="space-y-1 pt-4 border-t border-gray-50">
                     <span className="px-4 text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] mb-2 block">Lojas Oficiais</span>
-                    <div className="grid grid-cols-2 gap-2 px-2">
-                       <button onClick={() => handlePlatformClick('Shopee')} className="flex items-center gap-2 p-3 bg-gray-50 rounded-2xl hover:bg-yellow-50 transition-all border border-transparent hover:border-yellow-200">
-                          <Store size={16} className="text-amber-500" />
-                          <span className="text-xs font-bold text-slate-600">Shopee</span>
-                       </button>
-                       <button onClick={() => handlePlatformClick('Amazon')} className="flex items-center gap-2 p-3 bg-gray-50 rounded-2xl hover:bg-yellow-50 transition-all border border-transparent hover:border-yellow-200">
-                          <Store size={16} className="text-amber-500" />
-                          <span className="text-xs font-bold text-slate-600">Amazon</span>
-                       </button>
-                    </div>
+                     <div className="grid grid-cols-2 gap-2 px-2">
+                        <button onClick={() => handlePlatformClick('Shopee')} className="flex items-center gap-2 p-3 bg-gray-50 rounded-2xl hover:bg-blue-50 transition-all border border-transparent hover:border-blue-200">
+                           <Store size={16} className="text-blue-500" />
+                           <span className="text-xs font-bold text-slate-600">Shopee</span>
+                        </button>
+                        <button onClick={() => handlePlatformClick('Amazon')} className="flex items-center gap-2 p-3 bg-gray-50 rounded-2xl hover:bg-blue-50 transition-all border border-transparent hover:border-blue-200">
+                           <Store size={16} className="text-blue-500" />
+                           <span className="text-xs font-bold text-slate-600">Amazon</span>
+                        </button>
+                     </div>
                  </div>
 
                  <div className="space-y-1 pt-4 border-t border-gray-50">

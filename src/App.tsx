@@ -85,7 +85,7 @@ function AppContent() {
                 <MessageCircle size={14} fill="currentColor" /> WhatsApp
              </div>
              <span className="text-xs md:text-sm font-bold text-white tracking-tight truncate">Ofertas e cupons no seu celular!</span>
-             <span className="text-xs font-black text-[#FDB913] hover:underline shrink-0 hidden sm:block uppercase tracking-widest ml-1">Entrar no Grupo</span>
+             <span className="text-xs font-black text-[#60A5FA] hover:underline shrink-0 hidden sm:block uppercase tracking-widest ml-1">Entrar no Grupo</span>
           </a>
           <Navbar 
             onSearch={setSearchQuery} 

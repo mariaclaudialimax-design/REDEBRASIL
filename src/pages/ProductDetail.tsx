@@ -184,9 +184,9 @@ export function ProductDetail() {
 
                  <div className="flex items-center justify-between border-t border-gray-50 pt-3">
                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 bg-[#FFC107]/10 px-3 py-1 rounded-full border border-[#FFC107]/20">
-                           <TrendingUp size={14} className="text-[#FFC107]" />
-                           <span className="text-[11px] font-black text-[#FFC107]">845° 🔥</span>
+                        <div className="flex items-center gap-1.5 bg-[#2563EB]/10 px-3 py-1 rounded-full border border-[#2563EB]/20">
+                           <TrendingUp size={14} className="text-[#2563EB]" />
+                           <span className="text-[11px] font-black text-[#2563EB]">845° 🔥</span>
                         </div>
                      </div>
                      <button 
@@ -205,7 +205,7 @@ export function ProductDetail() {
                         }}
                         className="flex items-center gap-1.5 bg-gray-50 px-4 py-1.5 rounded-full border border-gray-200 hover:bg-white transition-all shadow-sm group"
                      >
-                        <Share2 size={14} className="text-gray-400 group-hover:text-[#FFC107]" />
+                        <Share2 size={14} className="text-gray-400 group-hover:text-[#2563EB]" />
                         <span className="text-[11px] font-black text-slate-700">Compartilhar</span>
                      </button>
                  </div>
@@ -247,7 +247,7 @@ export function ProductDetail() {
                  <div className="space-y-3" ref={mainCtaRef}>
                      <button 
                         onClick={handleBuyClick}
-                        className="w-full h-14 bg-[#1A1A1A] hover:bg-[#FFC107] text-white hover:text-black rounded-2xl font-black text-base flex items-center justify-center gap-2 transform active:scale-[0.98] transition-all shadow-xl shadow-black/10"
+                        className="w-full h-14 bg-[#2563EB] hover:bg-[#1E40AF] text-white rounded-2xl font-black text-base flex items-center justify-center gap-2 transform active:scale-[0.98] transition-all shadow-xl shadow-blue-500/20"
                      >
                         Comprar Agora <ChevronRight size={20} />
                      </button>
@@ -255,7 +255,7 @@ export function ProductDetail() {
                     {product.coupon_code && (
                        <div className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-xl">
                           <span className="text-[10px] font-black text-gray-400">{product.coupon_code}</span>
-                           <button onClick={handleCopyCoupon} className="text-[10px] font-black text-[#FFC107]">{copiedCoupon ? 'COPIADO' : 'COPIAR'}</button>
+                           <button onClick={handleCopyCoupon} className="text-[10px] font-black text-[#2563EB]">{copiedCoupon ? 'COPIADO' : 'COPIAR'}</button>
                        </div>
                     )}
                  </div>

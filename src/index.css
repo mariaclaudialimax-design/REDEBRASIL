@@ -3,8 +3,8 @@
 
 @theme {
   --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --color-primary: #facc15; /* yellow-400 */
-  --color-primary-dark: #eab308; /* yellow-500 */
+  --color-primary: #2563eb; /* blue-600 */
+  --color-primary-dark: #1e40af; /* blue-800 */
   
   --animate-shimmer: shimmer 2.5s infinite;
 
