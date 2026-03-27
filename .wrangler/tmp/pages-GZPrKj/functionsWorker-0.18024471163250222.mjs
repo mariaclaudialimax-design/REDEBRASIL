@@ -18038,8 +18038,8 @@ async function onRequestPost4(context) {
       const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "whatsapp") : product.affiliate_url;
       const message = `\u{1F525} *${product.name.toUpperCase()}*
 
-\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
-` + (product.old_price > product.price ? `\u274C De: ~~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}~~
+\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
+` + (product.old_price > product.price ? `\u274C De: ~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
 ` : "") + `\u{1F6D2} *Link de compra:*
 ${productLink}`;
@@ -18082,8 +18082,8 @@ ${productLink}`;
       const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "telegram") : product.affiliate_url;
       const tgMessage = `\u{1F525} *${product.name.toUpperCase()}*
 
-\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
-` + (product.old_price > product.price ? `\u274C De: R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
+` + (product.old_price > product.price ? `\u274C De: R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
 ` : "") + `\u2705 *Compre aqui:* ${productLink}`;
       try {
@@ -19416,7 +19416,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-kme1l8/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-8WiISU/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19448,7 +19448,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-kme1l8/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-8WiISU/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

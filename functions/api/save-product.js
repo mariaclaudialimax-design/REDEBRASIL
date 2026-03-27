@@ -115,8 +115,8 @@ export async function onRequestPost(context) {
         : product.affiliate_url;
       
       const message = `🔥 *${product.name.toUpperCase()}*\n\n` +
-                      `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
-                      (product.old_price > product.price ? `❌ De: ~~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}~~\n` : '') +
+                      `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
+                      (product.old_price > product.price ? `❌ De: ~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~\n` : '') +
                       (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
                       `🛒 *Link de compra:*\n${productLink}`;
 
@@ -166,8 +166,8 @@ export async function onRequestPost(context) {
         : product.affiliate_url;
       
       const tgMessage = `🔥 *${product.name.toUpperCase()}*\n\n` +
-                        `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n` +
-                        (product.old_price > product.price ? `❌ De: R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}\n` : '') +
+                        `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
+                        (product.old_price > product.price ? `❌ De: R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n` : '') +
                         (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
                         `✅ *Compre aqui:* ${productLink}`;
 

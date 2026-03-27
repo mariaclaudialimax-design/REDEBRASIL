@@ -18274,8 +18274,8 @@ async function onRequestPost4(context) {
       const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "whatsapp") : product.affiliate_url;
       const message = `\u{1F525} *${product.name.toUpperCase()}*
 
-\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
-` + (product.old_price > product.price ? `\u274C De: ~~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}~~
+\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
+` + (product.old_price > product.price ? `\u274C De: ~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
 ` : "") + `\u{1F6D2} *Link de compra:*
 ${productLink}`;
@@ -18318,8 +18318,8 @@ ${productLink}`;
       const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "telegram") : product.affiliate_url;
       const tgMessage = `\u{1F525} *${product.name.toUpperCase()}*
 
-\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}*
-` + (product.old_price > product.price ? `\u274C De: R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
+` + (product.old_price > product.price ? `\u274C De: R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
 ` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
 ` : "") + `\u2705 *Compre aqui:* ${productLink}`;
       try {
