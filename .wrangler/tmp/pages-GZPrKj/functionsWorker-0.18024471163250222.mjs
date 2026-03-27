@@ -38,8 +38,8 @@ function __awaiter(thisArg, _arguments, P, generator) {
       }
     }
     __name(rejected, "rejected");
-    function step(result2) {
-      result2.done ? resolve(result2.value) : adopt(result2.value).then(fulfilled, rejected);
+    function step(result) {
+      result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected);
     }
     __name(step, "step");
     step((generator = generator.apply(thisArg, _arguments || [])).next());
@@ -5249,8 +5249,8 @@ var Serializer = class {
   }
   decode(rawPayload, callback) {
     if (this._isArrayBuffer(rawPayload)) {
-      let result2 = this._binaryDecode(rawPayload);
-      return callback(result2);
+      let result = this._binaryDecode(rawPayload);
+      return callback(result);
     }
     if (typeof rawPayload === "string") {
       const jsonPayload = JSON.parse(rawPayload);
@@ -7150,9 +7150,9 @@ var Socket = class {
       this.log("push", `${topic} ${event} (${join_ref}, ${ref})`, payload);
     }
     if (this.isConnected()) {
-      this.encode(data, (result2) => this.conn.send(result2));
+      this.encode(data, (result) => this.conn.send(result));
     } else {
-      this.sendBuffer.push(() => this.encode(data, (result2) => this.conn.send(result2)));
+      this.sendBuffer.push(() => this.encode(data, (result) => this.conn.send(result)));
     }
   }
   /**
@@ -8481,13 +8481,13 @@ Option 2: Install and provide the "ws" package:
    */
   async removeAllChannels() {
     const promises = this.channels.map(async (channel) => {
-      const result3 = await channel.unsubscribe();
+      const result2 = await channel.unsubscribe();
       channel.teardown();
-      return result3;
+      return result2;
     });
-    const result2 = await Promise.all(promises);
+    const result = await Promise.all(promises);
     this.disconnect();
-    return result2;
+    return result;
   }
   /**
    * Logs the message.
@@ -8786,14 +8786,14 @@ Option 2: Install and provide the "ws" package:
     var _a, _b, _c, _d, _e, _f, _g, _h, _j;
     this.worker = (_a = options === null || options === void 0 ? void 0 : options.worker) !== null && _a !== void 0 ? _a : false;
     this.accessToken = (_b = options === null || options === void 0 ? void 0 : options.accessToken) !== null && _b !== void 0 ? _b : null;
-    const result2 = {};
-    result2.timeout = (_c = options === null || options === void 0 ? void 0 : options.timeout) !== null && _c !== void 0 ? _c : DEFAULT_TIMEOUT;
-    result2.heartbeatIntervalMs = (_d = options === null || options === void 0 ? void 0 : options.heartbeatIntervalMs) !== null && _d !== void 0 ? _d : CONNECTION_TIMEOUTS.HEARTBEAT_INTERVAL;
-    result2.transport = (_e = options === null || options === void 0 ? void 0 : options.transport) !== null && _e !== void 0 ? _e : websocket_factory_default.getWebSocketConstructor();
-    result2.params = options === null || options === void 0 ? void 0 : options.params;
-    result2.logger = options === null || options === void 0 ? void 0 : options.logger;
-    result2.heartbeatCallback = this._wrapHeartbeatCallback(options === null || options === void 0 ? void 0 : options.heartbeatCallback);
-    result2.reconnectAfterMs = (_f = options === null || options === void 0 ? void 0 : options.reconnectAfterMs) !== null && _f !== void 0 ? _f : ((tries) => {
+    const result = {};
+    result.timeout = (_c = options === null || options === void 0 ? void 0 : options.timeout) !== null && _c !== void 0 ? _c : DEFAULT_TIMEOUT;
+    result.heartbeatIntervalMs = (_d = options === null || options === void 0 ? void 0 : options.heartbeatIntervalMs) !== null && _d !== void 0 ? _d : CONNECTION_TIMEOUTS.HEARTBEAT_INTERVAL;
+    result.transport = (_e = options === null || options === void 0 ? void 0 : options.transport) !== null && _e !== void 0 ? _e : websocket_factory_default.getWebSocketConstructor();
+    result.params = options === null || options === void 0 ? void 0 : options.params;
+    result.logger = options === null || options === void 0 ? void 0 : options.logger;
+    result.heartbeatCallback = this._wrapHeartbeatCallback(options === null || options === void 0 ? void 0 : options.heartbeatCallback);
+    result.reconnectAfterMs = (_f = options === null || options === void 0 ? void 0 : options.reconnectAfterMs) !== null && _f !== void 0 ? _f : ((tries) => {
       return RECONNECT_INTERVALS[tries - 1] || DEFAULT_RECONNECT_FALLBACK;
     });
     let defaultEncode;
@@ -8813,24 +8813,24 @@ Option 2: Install and provide the "ws" package:
         defaultDecode = this.serializer.decode.bind(this.serializer);
         break;
       default:
-        throw new Error(`Unsupported serializer version: ${result2.vsn}`);
+        throw new Error(`Unsupported serializer version: ${result.vsn}`);
     }
-    result2.vsn = vsn;
-    result2.encode = (_h = options === null || options === void 0 ? void 0 : options.encode) !== null && _h !== void 0 ? _h : defaultEncode;
-    result2.decode = (_j = options === null || options === void 0 ? void 0 : options.decode) !== null && _j !== void 0 ? _j : defaultDecode;
-    result2.beforeReconnect = this._reconnectAuth.bind(this);
+    result.vsn = vsn;
+    result.encode = (_h = options === null || options === void 0 ? void 0 : options.encode) !== null && _h !== void 0 ? _h : defaultEncode;
+    result.decode = (_j = options === null || options === void 0 ? void 0 : options.decode) !== null && _j !== void 0 ? _j : defaultDecode;
+    result.beforeReconnect = this._reconnectAuth.bind(this);
     if ((options === null || options === void 0 ? void 0 : options.logLevel) || (options === null || options === void 0 ? void 0 : options.log_level)) {
       this.logLevel = options.logLevel || options.log_level;
-      result2.params = Object.assign(Object.assign({}, result2.params), { log_level: this.logLevel });
+      result.params = Object.assign(Object.assign({}, result.params), { log_level: this.logLevel });
     }
     if (this.worker) {
       if (typeof window !== "undefined" && !window.Worker) {
         throw new Error("Web Worker is not supported");
       }
       this.workerUrl = options === null || options === void 0 ? void 0 : options.workerUrl;
-      result2.autoSendHeartbeat = !this.worker;
+      result.autoSendHeartbeat = !this.worker;
     }
-    return result2;
+    return result;
   }
   /** @internal */
   async _reconnectAuth() {
@@ -9450,12 +9450,12 @@ var isPlainObject = /* @__PURE__ */ __name((value) => {
 var recursiveToCamel = /* @__PURE__ */ __name((item) => {
   if (Array.isArray(item)) return item.map((el) => recursiveToCamel(el));
   else if (typeof item === "function" || item !== Object(item)) return item;
-  const result2 = {};
+  const result = {};
   Object.entries(item).forEach(([key, value]) => {
     const newKey = key.replace(/([-_][a-z])/gi, (c) => c.toUpperCase().replace(/[-_]/g, ""));
-    result2[newKey] = recursiveToCamel(value);
+    result[newKey] = recursiveToCamel(value);
   });
-  return result2;
+  return result;
 }, "recursiveToCamel");
 var isValidBucketName = /* @__PURE__ */ __name((bucketName) => {
   if (!bucketName || typeof bucketName !== "string") return false;
@@ -9554,15 +9554,15 @@ var _getRequestParams = /* @__PURE__ */ __name((method, options, parameters, bod
 }, "_getRequestParams");
 async function _handleRequest(fetcher, method, url, options, parameters, body, namespace) {
   return new Promise((resolve, reject) => {
-    fetcher(url, _getRequestParams(method, options, parameters, body)).then((result2) => {
-      if (!result2.ok) throw result2;
-      if (options === null || options === void 0 ? void 0 : options.noResolveJson) return result2;
+    fetcher(url, _getRequestParams(method, options, parameters, body)).then((result) => {
+      if (!result.ok) throw result;
+      if (options === null || options === void 0 ? void 0 : options.noResolveJson) return result;
       if (namespace === "vectors") {
-        const contentType = result2.headers.get("content-type");
-        if (result2.headers.get("content-length") === "0" || result2.status === 204) return {};
+        const contentType = result.headers.get("content-type");
+        if (result.headers.get("content-length") === "0" || result.status === 204) return {};
         if (!contentType || !contentType.includes("application/json")) return {};
       }
-      return result2.json();
+      return result.json();
     }).then((data) => resolve(data)).catch((error) => handleError(error, reject, options, namespace));
   });
 }
@@ -12182,32 +12182,32 @@ function stringFromUTF8(byte, state, emit) {
 }
 __name(stringFromUTF8, "stringFromUTF8");
 function base64UrlToUint8Array(str) {
-  const result2 = [];
+  const result = [];
   const state = { queue: 0, queuedBits: 0 };
   const onByte = /* @__PURE__ */ __name((byte) => {
-    result2.push(byte);
+    result.push(byte);
   }, "onByte");
   for (let i = 0; i < str.length; i += 1) {
     byteFromBase64URL(str.charCodeAt(i), state, onByte);
   }
-  return new Uint8Array(result2);
+  return new Uint8Array(result);
 }
 __name(base64UrlToUint8Array, "base64UrlToUint8Array");
 function stringToUint8Array(str) {
-  const result2 = [];
-  stringToUTF8(str, (byte) => result2.push(byte));
-  return new Uint8Array(result2);
+  const result = [];
+  stringToUTF8(str, (byte) => result.push(byte));
+  return new Uint8Array(result);
 }
 __name(stringToUint8Array, "stringToUint8Array");
 function bytesToBase64URL(bytes) {
-  const result2 = [];
+  const result = [];
   const state = { queue: 0, queuedBits: 0 };
   const onChar = /* @__PURE__ */ __name((char) => {
-    result2.push(char);
+    result.push(char);
   }, "onChar");
   bytes.forEach((byte) => byteToBase64URL(byte, state, onChar));
   byteToBase64URL(null, state, onChar);
-  return result2.join("");
+  return result.join("");
 }
 __name(bytesToBase64URL, "bytesToBase64URL");
 
@@ -12253,21 +12253,21 @@ var supportsLocalStorage = /* @__PURE__ */ __name(() => {
   return localStorageWriteTests.writable;
 }, "supportsLocalStorage");
 function parseParametersFromURL(href) {
-  const result2 = {};
+  const result = {};
   const url = new URL(href);
   if (url.hash && url.hash[0] === "#") {
     try {
       const hashSearchParams = new URLSearchParams(url.hash.substring(1));
       hashSearchParams.forEach((value, key) => {
-        result2[key] = value;
+        result[key] = value;
       });
     } catch (e) {
     }
   }
   url.searchParams.forEach((value, key) => {
-    result2[key] = value;
+    result[key] = value;
   });
-  return result2;
+  return result;
 }
 __name(parseParametersFromURL, "parseParametersFromURL");
 var resolveFetch3 = /* @__PURE__ */ __name((customFetch) => {
@@ -12345,9 +12345,9 @@ function retryable(fn, isRetryable) {
     (async () => {
       for (let attempt = 0; attempt < Infinity; attempt++) {
         try {
-          const result2 = await fn(attempt);
-          if (!isRetryable(attempt, null, result2)) {
-            accept(result2);
+          const result = await fn(attempt);
+          if (!isRetryable(attempt, null, result)) {
+            accept(result);
             return;
           }
         } catch (e) {
@@ -12582,21 +12582,21 @@ async function _request(fetcher, method, url, options) {
 __name(_request, "_request");
 async function _handleRequest2(fetcher, method, url, options, parameters, body) {
   const requestParams = _getRequestParams2(method, options, parameters, body);
-  let result2;
+  let result;
   try {
-    result2 = await fetcher(url, Object.assign({}, requestParams));
+    result = await fetcher(url, Object.assign({}, requestParams));
   } catch (e) {
     console.error(e);
     throw new AuthRetryableFetchError(_getErrorMessage2(e), 0);
   }
-  if (!result2.ok) {
-    await handleError2(result2);
+  if (!result.ok) {
+    await handleError2(result);
   }
   if (options === null || options === void 0 ? void 0 : options.noResolveJson) {
-    return result2;
+    return result;
   }
   try {
-    return await result2.json();
+    return await result.json();
   } catch (e) {
     await handleError2(e);
   }
@@ -13315,8 +13315,8 @@ async function navigatorLock(name, acquireTimeout, fn) {
         } else {
           if (internals.debug) {
             try {
-              const result2 = await globalThis.navigator.locks.query();
-              console.log("@supabase/gotrue-js: Navigator LockManager state", JSON.stringify(result2, null, "  "));
+              const result = await globalThis.navigator.locks.query();
+              console.log("@supabase/gotrue-js: Navigator LockManager state", JSON.stringify(result, null, "  "));
             } catch (e) {
               console.warn("@supabase/gotrue-js: Error when querying Navigator LockManager state", e);
             }
@@ -13692,15 +13692,15 @@ function deserializeCredentialCreationOptions(options) {
   );
   const challenge = base64UrlToUint8Array(challengeStr).buffer;
   const user = Object.assign(Object.assign({}, userOpts), { id: base64UrlToUint8Array(userOpts.id).buffer });
-  const result2 = Object.assign(Object.assign({}, restOptions), {
+  const result = Object.assign(Object.assign({}, restOptions), {
     challenge,
     user
   });
   if (excludeCredentials && excludeCredentials.length > 0) {
-    result2.excludeCredentials = new Array(excludeCredentials.length);
+    result.excludeCredentials = new Array(excludeCredentials.length);
     for (let i = 0; i < excludeCredentials.length; i++) {
       const cred = excludeCredentials[i];
-      result2.excludeCredentials[i] = Object.assign(Object.assign({}, cred), {
+      result.excludeCredentials[i] = Object.assign(Object.assign({}, cred), {
         id: base64UrlToUint8Array(cred.id).buffer,
         type: cred.type || "public-key",
         // Cast transports to handle future transport types like "cable"
@@ -13708,7 +13708,7 @@ function deserializeCredentialCreationOptions(options) {
       });
     }
   }
-  return result2;
+  return result;
 }
 __name(deserializeCredentialCreationOptions, "deserializeCredentialCreationOptions");
 function deserializeCredentialRequestOptions(options) {
@@ -13723,12 +13723,12 @@ function deserializeCredentialRequestOptions(options) {
     ["challenge", "allowCredentials"]
   );
   const challenge = base64UrlToUint8Array(challengeStr).buffer;
-  const result2 = Object.assign(Object.assign({}, restOptions), { challenge });
+  const result = Object.assign(Object.assign({}, restOptions), { challenge });
   if (allowCredentials && allowCredentials.length > 0) {
-    result2.allowCredentials = new Array(allowCredentials.length);
+    result.allowCredentials = new Array(allowCredentials.length);
     for (let i = 0; i < allowCredentials.length; i++) {
       const cred = allowCredentials[i];
-      result2.allowCredentials[i] = Object.assign(Object.assign({}, cred), {
+      result.allowCredentials[i] = Object.assign(Object.assign({}, cred), {
         id: base64UrlToUint8Array(cred.id).buffer,
         type: cred.type || "public-key",
         // Cast transports to handle future transport types like "cable"
@@ -13736,7 +13736,7 @@ function deserializeCredentialRequestOptions(options) {
       });
     }
   }
-  return result2;
+  return result;
 }
 __name(deserializeCredentialRequestOptions, "deserializeCredentialRequestOptions");
 function serializeCredentialCreationResponse(credential) {
@@ -13876,7 +13876,7 @@ var DEFAULT_REQUEST_OPTIONS = {
 function deepMerge(...sources) {
   const isObject = /* @__PURE__ */ __name((val) => val !== null && typeof val === "object" && !Array.isArray(val), "isObject");
   const isArrayBufferLike = /* @__PURE__ */ __name((val) => val instanceof ArrayBuffer || ArrayBuffer.isView(val), "isArrayBufferLike");
-  const result2 = {};
+  const result = {};
   for (const source of sources) {
     if (!source)
       continue;
@@ -13885,22 +13885,22 @@ function deepMerge(...sources) {
       if (value === void 0)
         continue;
       if (Array.isArray(value)) {
-        result2[key] = value;
+        result[key] = value;
       } else if (isArrayBufferLike(value)) {
-        result2[key] = value;
+        result[key] = value;
       } else if (isObject(value)) {
-        const existing = result2[key];
+        const existing = result[key];
         if (isObject(existing)) {
-          result2[key] = deepMerge(existing, value);
+          result[key] = deepMerge(existing, value);
         } else {
-          result2[key] = deepMerge(value);
+          result[key] = deepMerge(value);
         }
       } else {
-        result2[key] = value;
+        result[key] = value;
       }
     }
   }
-  return result2;
+  return result;
 }
 __name(deepMerge, "deepMerge");
 function mergeCredentialCreationOptions(baseOptions, overrides) {
@@ -14361,11 +14361,11 @@ var GoTrueClient = class _GoTrueClient {
    * and the provided result contains a non-nullish error, the error is thrown instead of
    * being returned. This ensures consistent behavior across all public API methods.
    */
-  _returnResult(result2) {
-    if (this.throwOnError && result2 && result2.error) {
-      throw result2.error;
+  _returnResult(result) {
+    if (this.throwOnError && result && result.error) {
+      throw result.error;
     }
-    return result2;
+    return result;
   }
   _logPrefix() {
     return `GoTrueClient@${this.storageKey}:${this.instanceID} (${version3}) ${(/* @__PURE__ */ new Date()).toISOString()}`;
@@ -15219,15 +15219,15 @@ var GoTrueClient = class _GoTrueClient {
         ;
         [codeChallenge, codeChallengeMethod] = await getCodeChallengeAndMethod(this.storage, this.storageKey);
       }
-      const result2 = await _request(this.fetch, "POST", `${this.url}/sso`, {
+      const result = await _request(this.fetch, "POST", `${this.url}/sso`, {
         body: Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({}, "providerId" in params ? { provider_id: params.providerId } : null), "domain" in params ? { domain: params.domain } : null), { redirect_to: (_b = (_a = params.options) === null || _a === void 0 ? void 0 : _a.redirectTo) !== null && _b !== void 0 ? _b : void 0 }), ((_c = params === null || params === void 0 ? void 0 : params.options) === null || _c === void 0 ? void 0 : _c.captchaToken) ? { gotrue_meta_security: { captcha_token: params.options.captchaToken } } : null), { skip_http_redirect: true, code_challenge: codeChallenge, code_challenge_method: codeChallengeMethod }),
         headers: this.headers,
         xform: _ssoResponse
       });
-      if (((_d = result2.data) === null || _d === void 0 ? void 0 : _d.url) && isBrowser() && !((_e = params.options) === null || _e === void 0 ? void 0 : _e.skipBrowserRedirect)) {
-        window.location.assign(result2.data.url);
+      if (((_d = result.data) === null || _d === void 0 ? void 0 : _d.url) && isBrowser() && !((_e = params.options) === null || _e === void 0 ? void 0 : _e.skipBrowserRedirect)) {
+        window.location.assign(result.data.url);
       }
-      return this._returnResult(result2);
+      return this._returnResult(result);
     } catch (error) {
       await removeItemAsync(this.storage, `${this.storageKey}-code-verifier`);
       if (isAuthError(error)) {
@@ -15248,8 +15248,8 @@ var GoTrueClient = class _GoTrueClient {
   }
   async _reauthenticate() {
     try {
-      return await this._useSession(async (result2) => {
-        const { data: { session }, error: sessionError } = result2;
+      return await this._useSession(async (result) => {
+        const { data: { session }, error: sessionError } = result;
         if (sessionError)
           throw sessionError;
         if (!session)
@@ -15321,12 +15321,12 @@ var GoTrueClient = class _GoTrueClient {
    */
   async getSession() {
     await this.initializePromise;
-    const result2 = await this._acquireLock(this.lockAcquireTimeout, async () => {
-      return this._useSession(async (result3) => {
-        return result3;
+    const result = await this._acquireLock(this.lockAcquireTimeout, async () => {
+      return this._useSession(async (result2) => {
+        return result2;
       });
     });
-    return result2;
+    return result;
   }
   /**
    * Acquires a global lock based on the storage key.
@@ -15336,36 +15336,36 @@ var GoTrueClient = class _GoTrueClient {
     try {
       if (this.lockAcquired) {
         const last = this.pendingInLock.length ? this.pendingInLock[this.pendingInLock.length - 1] : Promise.resolve();
-        const result2 = (async () => {
+        const result = (async () => {
           await last;
           return await fn();
         })();
         this.pendingInLock.push((async () => {
           try {
-            await result2;
+            await result;
           } catch (e) {
           }
         })());
-        return result2;
+        return result;
       }
       return await this.lock(`lock:${this.storageKey}`, acquireTimeout, async () => {
         this._debug("#_acquireLock", "lock acquired for storage key", this.storageKey);
         try {
           this.lockAcquired = true;
-          const result2 = fn();
+          const result = fn();
           this.pendingInLock.push((async () => {
             try {
-              await result2;
+              await result;
             } catch (e) {
             }
           })());
-          await result2;
+          await result;
           while (this.pendingInLock.length) {
             const waitOn = [...this.pendingInLock];
             await Promise.all(waitOn);
             this.pendingInLock.splice(0, waitOn.length);
           }
-          return await result2;
+          return await result;
         } finally {
           this._debug("#_acquireLock", "lock released for storage key", this.storageKey);
           this.lockAcquired = false;
@@ -15384,8 +15384,8 @@ var GoTrueClient = class _GoTrueClient {
   async _useSession(fn) {
     this._debug("#_useSession", "begin");
     try {
-      const result2 = await this.__loadSession();
-      return await fn(result2);
+      const result = await this.__loadSession();
+      return await fn(result);
     } finally {
       this._debug("#_useSession", "end");
     }
@@ -15456,13 +15456,13 @@ var GoTrueClient = class _GoTrueClient {
       return await this._getUser(jwt);
     }
     await this.initializePromise;
-    const result2 = await this._acquireLock(this.lockAcquireTimeout, async () => {
+    const result = await this._acquireLock(this.lockAcquireTimeout, async () => {
       return await this._getUser();
     });
-    if (result2.data.user) {
+    if (result.data.user) {
       this.suppressGetSessionWarning = true;
     }
-    return result2;
+    return result;
   }
   async _getUser(jwt) {
     try {
@@ -15473,9 +15473,9 @@ var GoTrueClient = class _GoTrueClient {
           xform: _userResponse
         });
       }
-      return await this._useSession(async (result2) => {
+      return await this._useSession(async (result) => {
         var _a, _b, _c;
-        const { data, error } = result2;
+        const { data, error } = result;
         if (error) {
           throw error;
         }
@@ -15510,8 +15510,8 @@ var GoTrueClient = class _GoTrueClient {
   }
   async _updateUser(attributes, options = {}) {
     try {
-      return await this._useSession(async (result2) => {
-        const { data: sessionData, error: sessionError } = result2;
+      return await this._useSession(async (result) => {
+        const { data: sessionData, error: sessionError } = result;
         if (sessionError) {
           throw sessionError;
         }
@@ -15620,10 +15620,10 @@ var GoTrueClient = class _GoTrueClient {
   }
   async _refreshSession(currentSession) {
     try {
-      return await this._useSession(async (result2) => {
+      return await this._useSession(async (result) => {
         var _a;
         if (!currentSession) {
-          const { data, error: error2 } = result2;
+          const { data, error: error2 } = result;
           if (error2) {
             throw error2;
           }
@@ -15764,9 +15764,9 @@ var GoTrueClient = class _GoTrueClient {
     });
   }
   async _signOut({ scope } = { scope: "global" }) {
-    return await this._useSession(async (result2) => {
+    return await this._useSession(async (result) => {
       var _a;
-      const { data, error: sessionError } = result2;
+      const { data, error: sessionError } = result;
       if (sessionError && !isAuthSessionMissingError(sessionError)) {
         return this._returnResult({ error: sessionError });
       }
@@ -15807,10 +15807,10 @@ var GoTrueClient = class _GoTrueClient {
     return { data: { subscription } };
   }
   async _emitInitialSession(id) {
-    return await this._useSession(async (result2) => {
+    return await this._useSession(async (result) => {
       var _a, _b;
       try {
-        const { data: { session }, error } = result2;
+        const { data: { session }, error } = result;
         if (error)
           throw error;
         await ((_a = this.stateChangeEmitters.get(id)) === null || _a === void 0 ? void 0 : _a.callback("INITIAL_SESSION", session));
@@ -15886,9 +15886,9 @@ var GoTrueClient = class _GoTrueClient {
   async linkIdentityOAuth(credentials) {
     var _a;
     try {
-      const { data, error } = await this._useSession(async (result2) => {
+      const { data, error } = await this._useSession(async (result) => {
         var _a2, _b, _c, _d, _e;
-        const { data: data2, error: error2 } = result2;
+        const { data: data2, error: error2 } = result;
         if (error2)
           throw error2;
         const url = await this._getUrlForProvider(`${this.url}/user/identities/authorize`, credentials.provider, {
@@ -15919,10 +15919,10 @@ var GoTrueClient = class _GoTrueClient {
     }
   }
   async linkIdentityIdToken(credentials) {
-    return await this._useSession(async (result2) => {
+    return await this._useSession(async (result) => {
       var _a;
       try {
-        const { error: sessionError, data: { session } } = result2;
+        const { error: sessionError, data: { session } } = result;
         if (sessionError)
           throw sessionError;
         const { options, provider, token, access_token, nonce } = credentials;
@@ -15967,9 +15967,9 @@ var GoTrueClient = class _GoTrueClient {
    */
   async unlinkIdentity(identity) {
     try {
-      return await this._useSession(async (result2) => {
+      return await this._useSession(async (result) => {
         var _a, _b;
-        const { data, error } = result2;
+        const { data, error } = result;
         if (error) {
           throw error;
         }
@@ -16129,18 +16129,18 @@ var GoTrueClient = class _GoTrueClient {
         throw new AuthSessionMissingError();
       await this._saveSession(data.session);
       await this._notifyAllSubscribers("TOKEN_REFRESHED", data.session);
-      const result2 = { data: data.session, error: null };
-      this.refreshingDeferred.resolve(result2);
-      return result2;
+      const result = { data: data.session, error: null };
+      this.refreshingDeferred.resolve(result);
+      return result;
     } catch (error) {
       this._debug(debugName, "error", error);
       if (isAuthError(error)) {
-        const result2 = { data: null, error };
+        const result = { data: null, error };
         if (!isAuthRetryableFetchError(error)) {
           await this._removeSession();
         }
-        (_a = this.refreshingDeferred) === null || _a === void 0 ? void 0 : _a.resolve(result2);
-        return result2;
+        (_a = this.refreshingDeferred) === null || _a === void 0 ? void 0 : _a.resolve(result);
+        return result;
       }
       (_b = this.refreshingDeferred) === null || _b === void 0 ? void 0 : _b.reject(error);
       throw error;
@@ -16320,8 +16320,8 @@ var GoTrueClient = class _GoTrueClient {
         try {
           const now = Date.now();
           try {
-            return await this._useSession(async (result2) => {
-              const { data: { session } } = result2;
+            return await this._useSession(async (result) => {
+              const { data: { session } } = result;
               if (!session || !session.refresh_token || !session.expires_at) {
                 this._debug("#_autoRefreshTokenTick()", "no session");
                 return;
@@ -16433,9 +16433,9 @@ var GoTrueClient = class _GoTrueClient {
   }
   async _unenroll(params) {
     try {
-      return await this._useSession(async (result2) => {
+      return await this._useSession(async (result) => {
         var _a;
-        const { data: sessionData, error: sessionError } = result2;
+        const { data: sessionData, error: sessionError } = result;
         if (sessionError) {
           return this._returnResult({ data: null, error: sessionError });
         }
@@ -16453,9 +16453,9 @@ var GoTrueClient = class _GoTrueClient {
   }
   async _enroll(params) {
     try {
-      return await this._useSession(async (result2) => {
+      return await this._useSession(async (result) => {
         var _a, _b;
-        const { data: sessionData, error: sessionError } = result2;
+        const { data: sessionData, error: sessionError } = result;
         if (sessionError) {
           return this._returnResult({ data: null, error: sessionError });
         }
@@ -16483,9 +16483,9 @@ var GoTrueClient = class _GoTrueClient {
   async _verify(params) {
     return this._acquireLock(this.lockAcquireTimeout, async () => {
       try {
-        return await this._useSession(async (result2) => {
+        return await this._useSession(async (result) => {
           var _a;
-          const { data: sessionData, error: sessionError } = result2;
+          const { data: sessionData, error: sessionError } = result;
           if (sessionError) {
             return this._returnResult({ data: null, error: sessionError });
           }
@@ -16515,9 +16515,9 @@ var GoTrueClient = class _GoTrueClient {
   async _challenge(params) {
     return this._acquireLock(this.lockAcquireTimeout, async () => {
       try {
-        return await this._useSession(async (result2) => {
+        return await this._useSession(async (result) => {
           var _a;
-          const { data: sessionData, error: sessionError } = result2;
+          const { data: sessionData, error: sessionError } = result;
           if (sessionError) {
             return this._returnResult({ data: null, error: sessionError });
           }
@@ -16660,8 +16660,8 @@ var GoTrueClient = class _GoTrueClient {
    */
   async _getAuthorizationDetails(authorizationId) {
     try {
-      return await this._useSession(async (result2) => {
-        const { data: { session }, error: sessionError } = result2;
+      return await this._useSession(async (result) => {
+        const { data: { session }, error: sessionError } = result;
         if (sessionError) {
           return this._returnResult({ data: null, error: sessionError });
         }
@@ -16687,8 +16687,8 @@ var GoTrueClient = class _GoTrueClient {
    */
   async _approveAuthorization(authorizationId, options) {
     try {
-      return await this._useSession(async (result2) => {
-        const { data: { session }, error: sessionError } = result2;
+      return await this._useSession(async (result) => {
+        const { data: { session }, error: sessionError } = result;
         if (sessionError) {
           return this._returnResult({ data: null, error: sessionError });
         }
@@ -16721,8 +16721,8 @@ var GoTrueClient = class _GoTrueClient {
    */
   async _denyAuthorization(authorizationId, options) {
     try {
-      return await this._useSession(async (result2) => {
-        const { data: { session }, error: sessionError } = result2;
+      return await this._useSession(async (result) => {
+        const { data: { session }, error: sessionError } = result;
         if (sessionError) {
           return this._returnResult({ data: null, error: sessionError });
         }
@@ -16755,8 +16755,8 @@ var GoTrueClient = class _GoTrueClient {
    */
   async _listOAuthGrants() {
     try {
-      return await this._useSession(async (result2) => {
-        const { data: { session }, error: sessionError } = result2;
+      return await this._useSession(async (result) => {
+        const { data: { session }, error: sessionError } = result;
         if (sessionError) {
           return this._returnResult({ data: null, error: sessionError });
         }
@@ -16782,8 +16782,8 @@ var GoTrueClient = class _GoTrueClient {
    */
   async _revokeOAuthGrant(options) {
     try {
-      return await this._useSession(async (result2) => {
-        const { data: { session }, error: sessionError } = result2;
+      return await this._useSession(async (result) => {
+        const { data: { session }, error: sessionError } = result;
         if (sessionError) {
           return this._returnResult({ data: null, error: sessionError });
         }
@@ -17009,7 +17009,7 @@ function applySettingDefaults(options, defaults) {
   var _DEFAULT_GLOBAL_OPTIO, _globalOptions$header;
   const { db: dbOptions, auth: authOptions, realtime: realtimeOptions, global: globalOptions } = options;
   const { db: DEFAULT_DB_OPTIONS$1, auth: DEFAULT_AUTH_OPTIONS$1, realtime: DEFAULT_REALTIME_OPTIONS$1, global: DEFAULT_GLOBAL_OPTIONS$1 } = defaults;
-  const result2 = {
+  const result = {
     db: _objectSpread23(_objectSpread23({}, DEFAULT_DB_OPTIONS$1), dbOptions),
     auth: _objectSpread23(_objectSpread23({}, DEFAULT_AUTH_OPTIONS$1), authOptions),
     realtime: _objectSpread23(_objectSpread23({}, DEFAULT_REALTIME_OPTIONS$1), realtimeOptions),
@@ -17017,9 +17017,9 @@ function applySettingDefaults(options, defaults) {
     global: _objectSpread23(_objectSpread23(_objectSpread23({}, DEFAULT_GLOBAL_OPTIONS$1), globalOptions), {}, { headers: _objectSpread23(_objectSpread23({}, (_DEFAULT_GLOBAL_OPTIO = DEFAULT_GLOBAL_OPTIONS$1 === null || DEFAULT_GLOBAL_OPTIONS$1 === void 0 ? void 0 : DEFAULT_GLOBAL_OPTIONS$1.headers) !== null && _DEFAULT_GLOBAL_OPTIO !== void 0 ? _DEFAULT_GLOBAL_OPTIO : {}), (_globalOptions$header = globalOptions === null || globalOptions === void 0 ? void 0 : globalOptions.headers) !== null && _globalOptions$header !== void 0 ? _globalOptions$header : {}) }),
     accessToken: /* @__PURE__ */ __name(async () => "", "accessToken")
   };
-  if (options.accessToken) result2.accessToken = options.accessToken;
-  else delete result2.accessToken;
-  return result2;
+  if (options.accessToken) result.accessToken = options.accessToken;
+  else delete result.accessToken;
+  return result;
 }
 __name(applySettingDefaults, "applySettingDefaults");
 function validateSupabaseUrl(supabaseUrl) {
@@ -17645,36 +17645,22 @@ async function onRequestGet4(context) {
   const { env, request } = context;
   const url = new URL(request.url);
   const platform = url.searchParams.get("platform");
-  const limit = Math.min(parseInt(url.searchParams.get("limit") || "48"), 100);
-  if (env.PRODUCT_CACHE) {
-    let cacheKey = platform && platform !== "null" ? `platform_${platform.toLowerCase()}` : "all_products";
-    const cachedData = await env.PRODUCT_CACHE.get(cacheKey);
-    if (cachedData) {
-      const all = JSON.parse(cachedData);
-      const slice = all.slice(0, limit);
-      return new Response(JSON.stringify({ data: slice, from_cache: true }), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-          "X-Cache": "HIT",
-          "Cache-Control": "public, max-age=60, s-maxage=300"
-        }
-      });
-    }
-  }
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+  const limit = Math.min(parseInt(url.searchParams.get("limit") || "20"), 100);
+  const page = Math.max(parseInt(url.searchParams.get("page") || "1"), 1);
+  const offset = (page - 1) * limit;
+  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_KEY);
   try {
-    let query = supabase.from("products").select("*").order("created_at", { ascending: false }).limit(limit);
+    let query = supabase.from("products").select("*", { count: "exact" }).order("created_at", { ascending: false }).range(offset, offset + limit - 1);
     if (platform && platform !== "null") {
       query = query.eq("platform", platform);
     }
-    const { data, error } = await query;
+    const { data, error, count: total } = await query;
     if (error) throw error;
-    return new Response(JSON.stringify({ data, from_cache: false }), {
+    return new Response(JSON.stringify({ data, total, from_cache: false }), {
       status: 200,
       headers: {
         "Content-Type": "application/json",
-        "X-Cache": "MISS"
+        "Cache-Control": "no-cache"
       }
     });
   } catch (err) {
@@ -17708,19 +17694,23 @@ async function onRequestGet5(context) {
     const fbp = cookieHeader.match(/_fbp=([^;]+)/)?.[1];
     const fbc = cookieHeader.match(/_fbc=([^;]+)/)?.[1];
     const traceId = `RB${Date.now()}${Math.random().toString(36).substr(2, 6)}`;
-    await supabase.from("clicks_tracking").insert({
-      product_id: productId,
-      platform: "shopee",
-      fbp,
-      fbc,
-      ip_address: ip,
-      user_agent: ua,
-      shopee_subid: traceId,
-      city,
-      region,
-      postal_code: postalCode,
-      country
-    });
+    try {
+      await supabase.from("clicks_tracking").insert({
+        product_id: productId,
+        platform: "shopee",
+        fbp,
+        fbc,
+        ip_address: ip,
+        user_agent: ua,
+        shopee_subid: traceId,
+        city,
+        region,
+        postal_code: postalCode,
+        country
+      });
+    } catch (trackErr) {
+      console.error("[Redirect] Tracking insert failed (non-fatal):", trackErr.message);
+    }
     const originUrl = product.product_link || product.affiliate_url;
     let redirectUrl = product.affiliate_url || originUrl;
     console.log("[Redirect] Product:", productId, "| Origin URL:", originUrl, "| TraceId:", traceId);
@@ -17925,13 +17915,13 @@ async function onRequestPost3(context) {
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   try {
     const { bannerData, id } = await request.json();
-    let result2;
+    let result;
     if (id) {
-      result2 = await supabase.from("banners").update(bannerData).eq("id", id).select().single();
+      result = await supabase.from("banners").update(bannerData).eq("id", id).select().single();
     } else {
-      result2 = await supabase.from("banners").insert([bannerData]).select().single();
+      result = await supabase.from("banners").insert([bannerData]).select().single();
     }
-    if (result2.error) throw result2.error;
+    if (result.error) throw result.error;
     if (env.PRODUCT_CACHE) {
       const { data: allBanners } = await supabase.from("banners").select("*").eq("active", true).order("order_index", { ascending: true }).order("created_at", { ascending: false });
       if (allBanners) {
@@ -17944,7 +17934,7 @@ async function onRequestPost3(context) {
         console.log("Banner Cache Updated Successfully");
       }
     }
-    return new Response(JSON.stringify({ success: true, banner: result2.data }), {
+    return new Response(JSON.stringify({ success: true, banner: result.data }), {
       status: 200,
       headers: { "Content-Type": "application/json" }
     });
@@ -17964,18 +17954,17 @@ async function onRequestPost4(context) {
     if (productData.image_url && !productData.image_url.includes(env.SUPABASE_URL)) {
       try {
         const imageRes = await fetch(productData.image_url, {
-          headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36" }
+          headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
         });
         if (imageRes.ok) {
           const blob = await imageRes.blob();
           const contentType = imageRes.headers.get("content-type") || "image/jpeg";
           const ext = contentType.split("/")[1] || "jpg";
           const fileName = `remote/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-          const { data: uploadData, error: uploadError } = await supabase.storage.from("images").upload(fileName, blob, { contentType, cacheControl: "3600", upsert: true });
+          const { error: uploadError } = await supabase.storage.from("images").upload(fileName, blob, { contentType, cacheControl: "3600", upsert: true });
           if (!uploadError) {
             const { data: { publicUrl } } = supabase.storage.from("images").getPublicUrl(fileName);
             productData.image_url = publicUrl;
-            console.log("Image captured and internalized:", publicUrl);
           }
         }
       } catch (imgErr) {
@@ -17983,26 +17972,29 @@ async function onRequestPost4(context) {
       }
     }
     const productToSave = id ? { ...productData, id } : productData;
-    const { data: savedData, error: saveError } = await supabase.from("products").upsert([productToSave], { onConflict: "id" }).select().single();
+    const { data: product, error: saveError } = await supabase.from("products").upsert([productToSave], { onConflict: "id" }).select().single();
     if (saveError) throw saveError;
-    const product = savedData;
-    const { data: allProducts } = await supabase.from("products").select("*").order("created_at", { ascending: false }).limit(100);
-    if (allProducts && (env.PRODUCT_CACHE || env.PRODUCTS_CACHE)) {
+    try {
+      const { data: allProducts } = await supabase.from("products").select("*").order("created_at", { ascending: false }).limit(100);
       const cache = env.PRODUCT_CACHE || env.PRODUCTS_CACHE;
-      await cache.put("all_products", JSON.stringify(allProducts));
-      const platforms = ["Amazon", "Mercado Livre", "Shopee", "AliExpress", "Magalu", "Samsung"];
-      for (const p of platforms) {
-        const platformProducts = allProducts.filter((item) => item.platform && item.platform.toLowerCase() === p.toLowerCase());
-        await cache.put(`platform_${p.toLowerCase()}`, JSON.stringify(platformProducts));
+      if (allProducts && cache) {
+        await cache.put("all_products", JSON.stringify(allProducts));
+        const platforms = ["Amazon", "Mercado Livre", "Shopee", "AliExpress", "Magalu", "Samsung"];
+        for (const p of platforms) {
+          const filtered = allProducts.filter((item) => item.platform && item.platform.toLowerCase() === p.toLowerCase());
+          await cache.put(`platform_${p.toLowerCase()}`, JSON.stringify(filtered));
+        }
+        const distinct = Array.from(new Set(allProducts.map((p) => p.platform).filter(Boolean)));
+        await cache.put("available_platforms", JSON.stringify(distinct));
       }
-      const distinctPlatforms = Array.from(new Set(allProducts.map((p) => p.platform).filter(Boolean)));
-      await cache.put("available_platforms", JSON.stringify(distinctPlatforms));
+    } catch (cacheErr) {
+      console.error("Cache regeneration failed (non-fatal):", cacheErr);
     }
     async function generateShopeeLink(rawUrl, channel) {
       if (!rawUrl || !env.VITE_SHOPEE_APP_ID || !env.SHOPEE_SECRET) return rawUrl;
       try {
-        const appId = env.VITE_SHOPEE_APP_ID;
-        const secret = env.SHOPEE_SECRET;
+        const appId = (env.VITE_SHOPEE_APP_ID || "").trim();
+        const secret = (env.SHOPEE_SECRET || "").trim();
         const gqlQuery = `mutation($input: ShortLinkInput!) { generateShortLink(input: $input) { shortLink } }`;
         const variables = { input: { originUrl: rawUrl, subIds: ["redebrasil", channel] } };
         const body = JSON.stringify({ query: gqlQuery, variables });
@@ -18019,70 +18011,54 @@ async function onRequestPost4(context) {
           body
         });
         const data = await res.json();
-        const shortLink = data.data?.generateShortLink?.shortLink;
-        console.log(`[ShopeeLink] ${channel}:`, shortLink || "FAILED", data.errors || "");
-        return shortLink || rawUrl;
+        return data.data?.generateShortLink?.shortLink || rawUrl;
       } catch (e) {
-        console.error(`[ShopeeLink] ${channel} error:`, e.message);
         return rawUrl;
       }
     }
     __name(generateShopeeLink, "generateShopeeLink");
     let waResult = null;
-    if (whatsapp_notify && env.EVOLUTION_API_URL && result.data) {
-      const product2 = result.data;
-      const baseUrl = env.APP_URL || "https://redebrasilofertas.com.br";
-      const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = product2.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product2.affiliate_url, "whatsapp") : product2.affiliate_url;
-      const message = `\u{1F525} *${product2.name.toUpperCase()}*
+    if (whatsapp_notify && env.EVOLUTION_API_URL && product) {
+      const baseUrl = (env.APP_URL || "https://redebrasilofertas.com.br").replace(/\/$/, "");
+      const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "whatsapp") : product.affiliate_url;
+      const message = `\u{1F525} *${product.name.toUpperCase()}*
 
-\u{1F4B0} *Por apenas: R$ ${product2.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
-` + (product2.old_price > product2.price ? `\u274C De: ~R$ ${product2.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~
-` : "") + (product2.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product2.coupon_code}
+\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
+` + (product.old_price > product.price ? `\u274C De: ~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~
+` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
 ` : "") + `\u{1F6D2} *Link de compra:*
 ${productLink}`;
       try {
-        const waResponse = await fetch(`${env.EVOLUTION_API_URL}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
+        const evolutionUrl = (env.EVOLUTION_API_URL || "").replace(/\/$/, "");
+        const waResponse = await fetch(`${evolutionUrl}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": env.EVOLUTION_API_KEY
-          },
+          headers: { "Content-Type": "application/json", "apikey": env.EVOLUTION_API_KEY },
           body: JSON.stringify({
             number: env.EVOLUTION_WA_GROUP_ID,
             mediatype: "image",
             mimetype: "image/jpeg",
             caption: message,
-            media: product2.image_url,
-            fileName: `${product2.slug || product2.id}.jpg`,
-            linkPreview: true
-            // 🚀 ADICIONADO: Força o link a ser clicável e com preview
+            media: product.image_url,
+            fileName: `${product.slug || product.id}.jpg`
           })
         });
         const waData = await waResponse.json().catch(() => ({}));
         waResult = { status: waResponse.status, ok: waResponse.ok, data: waData };
-        if (waResponse.ok) {
-          console.log("WhatsApp notification sent successfully");
-        } else {
-          console.error("WhatsApp evolution error:", waData);
-        }
+        if (!waResponse.ok) console.error("WhatsApp error:", waData);
       } catch (waErr) {
-        console.error("Failed to send WhatsApp notification:", waErr);
+        console.error("Failed to send WhatsApp:", waErr);
         waResult = { error: waErr.message };
       }
     }
     let tgResult = null;
     const { data: settings } = await supabase.from("settings").select("*").eq("id", "global").single();
-    if (telegram_notify && settings?.telegram_bot_token && settings?.telegram_chat_id && result.data) {
-      const product2 = result.data;
-      const baseUrl = env.APP_URL || "https://redebrasilofertas.com.br";
-      const cleanBaseUrl = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-      const productLink = product2.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product2.affiliate_url, "telegram") : product2.affiliate_url;
-      const tgMessage = `\u{1F525} *${product2.name.toUpperCase()}*
+    if (telegram_notify && settings?.telegram_bot_token && settings?.telegram_chat_id && product) {
+      const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "telegram") : product.affiliate_url;
+      const tgMessage = `\u{1F525} *${product.name.toUpperCase()}*
 
-\u{1F4B0} *Por apenas: R$ ${product2.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
-` + (product2.old_price > product2.price ? `\u274C De: R$ ${product2.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-` : "") + (product2.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product2.coupon_code}
+\u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
+` + (product.old_price > product.price ? `\u274C De: R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+` : "") + (product.coupon_code ? `\u{1F39F}\uFE0F *Cupom:* ${product.coupon_code}
 ` : "") + `\u2705 *Compre aqui:* ${productLink}`;
       try {
         const tgResponse = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {
@@ -18090,26 +18066,22 @@ ${productLink}`;
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             chat_id: settings.telegram_chat_id,
-            photo: product2.image_url,
+            photo: product.image_url,
             caption: tgMessage,
             parse_mode: "Markdown"
           })
         });
         const tgData = await tgResponse.json().catch(() => ({}));
         tgResult = { status: tgResponse.status, ok: tgResponse.ok, data: tgData };
-        if (tgResponse.ok) {
-          console.log("Telegram notification sent successfully");
-        } else {
-          console.error("Telegram API error:", tgData);
-        }
+        if (!tgResponse.ok) console.error("Telegram error:", tgData);
       } catch (tgErr) {
-        console.error("Failed to send Telegram notification:", tgErr);
+        console.error("Failed to send Telegram:", tgErr);
         tgResult = { error: tgErr.message };
       }
     }
     return new Response(JSON.stringify({
       success: true,
-      product: result.data,
+      product,
       whatsapp: waResult,
       telegram: tgResult
     }), {
@@ -18118,7 +18090,10 @@ ${productLink}`;
     });
   } catch (err) {
     console.error("Save Product Error:", err);
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" }
+    });
   }
 }
 __name(onRequestPost4, "onRequestPost");
@@ -18128,15 +18103,15 @@ async function onRequestPost5(context) {
   const { request, env } = context;
   try {
     const { action, params } = await request.json();
-    let appId = env.VITE_SHOPEE_APP_ID || "";
-    let secret = env.SHOPEE_SECRET || "";
+    let appId = (env.VITE_SHOPEE_APP_ID || "").trim();
+    let secret = (env.SHOPEE_SECRET || "").trim();
     if (!appId || !secret) {
-      console.log("Shopee keys missing in env. Falling back to Supabase settings...");
+      console.log("Shopee keys missing in env. Checking Supabase fallback...");
       const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
       const { data: settings } = await supabase.from("settings").select("*").eq("id", "global").single();
       if (settings) {
-        appId = settings.shopee_app_id || appId;
-        secret = settings.shopee_secret || secret;
+        appId = (settings.shopee_app_id || appId || "").trim();
+        secret = (settings.shopee_secret || secret || "").trim();
         console.log("Keys loaded from Supabase: ", appId ? "AppID OK" : "AppID missing", secret ? "Secret OK" : "Secret missing");
       }
     }
@@ -18291,8 +18266,8 @@ __name(onRequestPost5, "onRequestPost");
 async function onRequestPost6(context) {
   const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  const appId = env.VITE_SHOPEE_APP_ID;
-  const secret = env.SHOPEE_SECRET;
+  const appId = (env.VITE_SHOPEE_APP_ID || "").trim();
+  const secret = (env.SHOPEE_SECRET || "").trim();
   try {
     const { data: config, error: configError } = await supabase.from("automation_settings").select("*").eq("id", "shopee_bot").single();
     if (configError || !config || !config.is_active) {
@@ -18306,6 +18281,9 @@ async function onRequestPost6(context) {
     }
     const page = config.current_page || 1;
     console.log(`[AutoBot] Minerando p\xE1gina ${page}...`);
+    if (!appId || !secret) {
+      return jsonResponse({ error: "Credenciais Shopee ausentes no ambiente Cloudflare." }, 500);
+    }
     const gqlQuery = `
       query($limit: Int, $page: Int, $listType: Int, $isAMSOffer: Boolean) {
         productOfferV2(limit: $limit, page: $page, listType: $listType, isAMSOffer: $isAMSOffer) {
@@ -18337,6 +18315,10 @@ async function onRequestPost6(context) {
       body
     });
     const shopeeData = await shopeeRes.json();
+    if (shopeeData.errors) {
+      console.error("[AutoBot] Shopee API Error:", shopeeData.errors);
+      return jsonResponse({ error: shopeeData.errors[0]?.message || "Shopee GraphQL error" }, 500);
+    }
     const rawProducts = shopeeData.data?.productOfferV2?.nodes || [];
     if (rawProducts.length === 0) {
       await supabase.from("automation_settings").update({ current_page: 1 }).eq("id", "shopee_bot");
@@ -18353,10 +18335,7 @@ async function onRequestPost6(context) {
       if (firstWord.length > 3) {
         const twelveHoursAgo = new Date(now.getTime() - 12 * 60 * 60 * 1e3).toISOString();
         const { count: nicheCount } = await supabase.from("products").select("*", { count: "exact", head: true }).ilike("name", `${firstWord}%`).gt("created_at", twelveHoursAgo);
-        if (nicheCount && nicheCount >= 3) {
-          console.log(`[AutoBot] Niche flood detected for "${firstWord}" (${nicheCount}). Skipping...`);
-          continue;
-        }
+        if (nicheCount && nicheCount >= 3) continue;
       }
       const searchTerms = p.productName.split(" ").slice(0, 3).join(" ");
       const { data: similarName } = await supabase.from("products").select("id, created_at").ilike("name", `%${searchTerms}%`).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -18364,8 +18343,7 @@ async function onRequestPost6(context) {
         const lastIdentical = new Date(similarName.created_at);
         if ((now - lastIdentical) / (1e3 * 60 * 60) < 24) continue;
       }
-      selectedProduct = p;
-      selectedProduct.commission = commission;
+      selectedProduct = { ...p, commission };
       break;
     }
     const nextPage = page >= 100 ? 1 : page + 1;
@@ -18380,19 +18358,17 @@ async function onRequestPost6(context) {
     const productData = {
       name: selectedProduct.productName,
       slug,
-      short_url: `${env.APP_URL || ""}/${slug}`,
       image_url: selectedProduct.imageUrl,
       price: currentPrice,
       old_price: oldPrice,
       affiliate_url: selectedProduct.productLink,
-      // SALVAR LINK CRU (para redirect dinâmico no site)
       product_link: selectedProduct.productLink,
       platform: "shopee",
       description: "Oferta importada automaticamente pelo Rob\xF4 Rede Brasil.",
       bullet_points: ["Melhor Pre\xE7o do Ano", "Oferta por Tempo Limitado", "Entrega R\xE1pida"]
     };
     const urlObj = new URL(request.url);
-    const baseUrl = env.APP_URL || `${urlObj.protocol}//${urlObj.host}`;
+    const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, "");
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -18403,16 +18379,13 @@ async function onRequestPost6(context) {
       })
     });
     const saveResult = await saveRes.json();
-    await supabase.from("automation_settings").update({
-      last_run: now.toISOString(),
-      current_page: nextPage
-    }).eq("id", "shopee_bot");
+    await supabase.from("automation_settings").update({ last_run: now.toISOString(), current_page: nextPage }).eq("id", "shopee_bot");
     return jsonResponse({
       success: true,
       product: selectedProduct.productName,
       commission: selectedProduct.commission.toFixed(1) + "%",
-      wa: saveResult.whatsapp?.ok || "skip",
-      tg: saveResult.telegram?.ok || "skip"
+      wa: saveResult.whatsapp?.ok ?? "skip",
+      tg: saveResult.telegram?.ok ?? "skip"
     });
   } catch (err) {
     console.error("[AutoBot Error]", err);
@@ -18851,7 +18824,7 @@ async function onRequestGet8(context) {
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   const siteUrl = env.APP_URL || "https://redebrasilofertas.com.br";
   try {
-    const { data: products } = await supabase.from("products").select("slug, updated_at").order("updated_at", { ascending: false });
+    const { data: products } = await supabase.from("products").select("slug, updated_at, price, old_price").order("updated_at", { ascending: false });
     let xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
@@ -18866,12 +18839,14 @@ async function onRequestGet8(context) {
     </url>`;
     if (products) {
       products.forEach((p) => {
+        const discount = p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
+        const priority = discount >= 40 ? "0.9" : discount >= 20 ? "0.8" : "0.7";
         xml += `
     <url>
         <loc>${siteUrl}/${p.slug}</loc>
         <lastmod>${new Date(p.updated_at).toISOString().split("T")[0]}</lastmod>
-        <changefreq>weekly</changefreq>
-        <priority>0.7</priority>
+        <changefreq>daily</changefreq>
+        <priority>${priority}</priority>
     </url>`;
       });
     }
@@ -19103,7 +19078,7 @@ function parse(str, options) {
   }
   var tokens = lexer(str);
   var _a = options.prefixes, prefixes = _a === void 0 ? "./" : _a, _b = options.delimiter, delimiter = _b === void 0 ? "/#?" : _b;
-  var result2 = [];
+  var result = [];
   var key = 0;
   var i = 0;
   var path = "";
@@ -19119,12 +19094,12 @@ function parse(str, options) {
     throw new TypeError("Unexpected ".concat(nextType, " at ").concat(index, ", expected ").concat(type));
   }, "mustConsume");
   var consumeText = /* @__PURE__ */ __name(function() {
-    var result3 = "";
+    var result2 = "";
     var value2;
     while (value2 = tryConsume("CHAR") || tryConsume("ESCAPED_CHAR")) {
-      result3 += value2;
+      result2 += value2;
     }
-    return result3;
+    return result2;
   }, "consumeText");
   var isSafe = /* @__PURE__ */ __name(function(value2) {
     for (var _i = 0, delimiter_1 = delimiter; _i < delimiter_1.length; _i++) {
@@ -19135,7 +19110,7 @@ function parse(str, options) {
     return false;
   }, "isSafe");
   var safePattern = /* @__PURE__ */ __name(function(prefix2) {
-    var prev = result2[result2.length - 1];
+    var prev = result[result.length - 1];
     var prevText = prefix2 || (prev && typeof prev === "string" ? prev : "");
     if (prev && !prevText) {
       throw new TypeError('Must have text between two parameters, missing text after "'.concat(prev.name, '"'));
@@ -19155,10 +19130,10 @@ function parse(str, options) {
         prefix = "";
       }
       if (path) {
-        result2.push(path);
+        result.push(path);
         path = "";
       }
-      result2.push({
+      result.push({
         name: name || key++,
         prefix,
         suffix: "",
@@ -19173,7 +19148,7 @@ function parse(str, options) {
       continue;
     }
     if (path) {
-      result2.push(path);
+      result.push(path);
       path = "";
     }
     var open = tryConsume("OPEN");
@@ -19183,7 +19158,7 @@ function parse(str, options) {
       var pattern_1 = tryConsume("PATTERN") || "";
       var suffix = consumeText();
       mustConsume("CLOSE");
-      result2.push({
+      result.push({
         name: name_1 || (pattern_1 ? key++ : ""),
         pattern: name_1 && !pattern_1 ? safePattern(prefix) : pattern_1,
         prefix,
@@ -19194,7 +19169,7 @@ function parse(str, options) {
     }
     mustConsume("END");
   }
-  return result2;
+  return result;
 }
 __name(parse, "parse");
 function match(str, options) {
@@ -19403,9 +19378,9 @@ var pages_template_worker_default = {
         }
         request = new Request(url, init);
       }
-      const result2 = handlerIterator.next();
-      if (result2.done === false) {
-        const { handler, params, path } = result2.value;
+      const result = handlerIterator.next();
+      if (result.done === false) {
+        const { handler, params, path } = result.value;
         const context = {
           request: new Request(request.clone()),
           functionPath: path,
@@ -19499,7 +19474,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-jEmGWY/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-J0Xr87/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19531,7 +19506,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-jEmGWY/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-J0Xr87/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

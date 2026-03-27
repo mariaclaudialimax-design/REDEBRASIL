@@ -3,8 +3,12 @@ import { useLocation, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
-import { ShoppingBag, Flame, Clock, MessageSquare, Star, Ticket, ChevronRight, Loader2 } from 'lucide-react';
+import { 
+  ShoppingBag, Flame, Clock, MessageSquare, Star, Ticket, ChevronRight, Loader2,
+  RefreshCw
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useInView } from 'react-intersection-observer';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { BannerRenderer } from '@/src/components/BannerRenderer';
 import useSWR from 'swr';
@@ -16,29 +20,28 @@ const fetcher = async (url: string) => {
     return await res.json();
   } catch (err) {
     console.log('⚡ Fallback Local ativado para:', url);
-    // Extrai o path
-    const path = url.split('?')[0];
+    const urlObj = new URL(url, window.location.origin);
+    const path = urlObj.pathname;
     
-    // Tratativa para produtos
     if (path === '/api/products') {
-      const urlObj = new URL(url, window.location.origin);
       const platform = urlObj.searchParams.get('platform');
+      const page = parseInt(urlObj.searchParams.get('page') || '1');
+      const limit = parseInt(urlObj.searchParams.get('limit') || '20');
+      const offset = (page - 1) * limit;
       
-      let query = supabase.from('products').select('*');
+      let query = supabase.from('products').select('*', { count: 'exact' });
       if (platform && platform !== 'null') {
-        // Busca ignorando case para Shopee/shopee/SHOPEE
         query = query.ilike('platform', platform);
       }
       
-      const { data, error } = await query
+      const { data, error, count } = await query
         .order('created_at', { ascending: false })
-        .limit(100);
+        .range(offset, offset + limit - 1);
         
       if (error) throw error;
-      return { data: data || [] };
+      return { data: data || [], count };
     }
     
-    // Tratativa para plataformas disponíveis
     if (path === '/api/platforms') {
       const { data, error } = await supabase.from('products').select('platform');
       if (error) throw error;
@@ -58,25 +61,61 @@ interface HomeProps {
 
 export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSelect }: HomeProps) {
   const [featuredCoupons, setFeaturedCoupons] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [hasMore, setHasMore] = useState(true);
   const location = useLocation();
 
-  // Using SWR for automated caching and background revalidation
-  const { data: productsData, error: productsError, isLoading: productsLoading } = useSWR(
-    `/api/products?platform=${selectedPlatform || 'null'}`,
+  const { ref: loadMoreRef, inView } = useInView({
+    threshold: 0,
+    rootMargin: '400px', 
+  });
+
+  const { data: productsData, isLoading: productsLoading } = useSWR(
+    `/api/products?platform=${selectedPlatform || 'null'}&page=${page}&limit=20`,
     fetcher,
     {
-      revalidateOnFocus: true,
-      revalidateOnMount: true,
-      refreshInterval: 30000, // Atualiza a cada 30 segundos para pegar novos posts do bot
-      dedupingInterval: 5000, 
+      revalidateOnFocus: false,
+      dedupingInterval: 10000,
     }
   );
 
-  // Fetch available platforms dynanically to only show those with products
+  // Load next page when in view
+  useEffect(() => {
+    if (inView && hasMore && !productsLoading && allProducts.length > 0) {
+      setPage(prev => prev + 1);
+    }
+  }, [inView, hasMore, productsLoading]);
+
+  // Reset pagination when platform changes
+  useEffect(() => {
+    setPage(1);
+    setAllProducts([]);
+    setHasMore(true);
+  }, [selectedPlatform, searchQuery]);
+
+  useEffect(() => {
+    if (productsData?.data) {
+      if (page === 1) {
+        setAllProducts(productsData.data);
+      } else {
+        setAllProducts(prev => {
+          const combined = [...prev, ...productsData.data];
+          return Array.from(new Map(combined.map(p => [p.id, p])).values());
+        });
+      }
+      
+      if (productsData.data.length < 20) {
+        setHasMore(false);
+      }
+    }
+  }, [productsData, page]);
+
   const { data: platformsList } = useSWR('/api/platforms', fetcher);
 
-  const products = productsData?.data || [];
-  const loading = productsLoading;
+  const products = allProducts;
+  const loading = productsLoading && page === 1;
+  const loadingMore = productsLoading && page > 1;
 
   useEffect(() => {
     if (location.state?.platform !== undefined && onPlatformSelect) {
@@ -107,14 +146,8 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     return allPlatforms.filter(p => platformsList.includes(p.name));
   }, [platformsList]);
 
-  const filteredProducts = useMemo(() => {
-    if (!products) return [];
-    return products.filter((product: Product) => {
-      const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                           product.description.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesSearch;
-    });
-  }, [products, searchQuery]);
+  const filteredProducts = products; // Already filtered by server pagination
+
 
   const websiteSchema = {
     "@context": "https://schema.org",
@@ -253,6 +286,24 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
                 </React.Fragment>
               ))}
             </AnimatePresence>
+            
+            {/* Infinite Scroll Trigger */}
+            <div ref={loadMoreRef} className="py-20 flex flex-col items-center gap-4">
+              {hasMore ? (
+                <div className="flex flex-col items-center gap-3 opacity-60">
+                  <div className="relative">
+                    <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+                    <RefreshCw className="absolute inset-0 m-auto text-primary animate-pulse" size={16} />
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Minerando mais ofertas...</span>
+                </div>
+              ) : products.length > 0 && (
+                <div className="py-10 text-center opacity-40">
+                  <div className="h-[1px] w-24 bg-gradient-to-r from-transparent via-slate-300 to-transparent mx-auto mb-6" />
+                  <span className="text-[9px] font-black uppercase tracking-[0.4em] text-slate-600">Você chegou ao fim do estoque de hoje</span>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

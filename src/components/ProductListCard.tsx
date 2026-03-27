@@ -114,9 +114,10 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
           </Link>
           
           <div className="flex items-center gap-2">
-             <div className="flex items-baseline gap-1.5">
+             <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                 <span className="text-xl md:text-2xl font-black text-slate-900 tracking-tighter">
-                   R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                   <span className="text-[12px] md:text-sm mr-0.5">R$</span>
+                   {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
                 {product.old_price > product.price && (
                    <span className="text-[11px] font-medium text-gray-300 line-through">

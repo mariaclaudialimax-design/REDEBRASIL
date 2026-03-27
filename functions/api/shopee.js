@@ -6,18 +6,19 @@ export async function onRequestPost(context) {
   try {
     const { action, params } = await request.json();
 
-    let appId = env.VITE_SHOPEE_APP_ID || '';
-    let secret = env.SHOPEE_SECRET || '';
-
-    // FALLBACK: Se as chaves não estiverem no servidor (Secrets), buscar no Supabase
+    // Prioridade absoluta para as chaves sincronizadas no ambiente
+    let appId = (env.VITE_SHOPEE_APP_ID || '').trim();
+    let secret = (env.SHOPEE_SECRET || '').trim();
+    
+    // FALLBACK: Apenas se não houver NADA no ambiente
     if (!appId || !secret) {
-      console.log('Shopee keys missing in env. Falling back to Supabase settings...');
+      console.log('Shopee keys missing in env. Checking Supabase fallback...');
       const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
       const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
       
       if (settings) {
-        appId = settings.shopee_app_id || appId;
-        secret = settings.shopee_secret || secret;
+        appId = (settings.shopee_app_id || appId || '').trim();
+        secret = (settings.shopee_secret || secret || '').trim();
         console.log('Keys loaded from Supabase: ', appId ? 'AppID OK' : 'AppID missing', secret ? 'Secret OK' : 'Secret missing');
       }
     }

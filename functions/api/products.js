@@ -5,25 +5,26 @@ export async function onRequestGet(context) {
   const url = new URL(request.url);
   
   const platform = url.searchParams.get('platform');
-  const limit = Math.min(parseInt(url.searchParams.get('limit') || '48'), 100);
+  const limit = Math.min(parseInt(url.searchParams.get('limit') || '20'), 100);
+  const page = Math.max(parseInt(url.searchParams.get('page') || '1'), 1);
+  const offset = (page - 1) * limit;
 
-  // Vai direto ao Supabase — sem depender do KV que pode estar preso
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_KEY);
   try {
     let query = supabase
       .from('products')
-      .select('*')
+      .select('*', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit - 1);
 
     if (platform && platform !== 'null') {
       query = query.eq('platform', platform);
     }
 
-    const { data, error } = await query;
+    const { data, error, count: total } = await query;
     if (error) throw error;
 
-    return new Response(JSON.stringify({ data, from_cache: false }), {
+    return new Response(JSON.stringify({ data, total, from_cache: false }), {
       status: 200,
       headers: {
         'Content-Type': 'application/json',

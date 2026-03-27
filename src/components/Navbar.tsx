@@ -5,7 +5,7 @@ import { Product } from '@/src/types';
 import { 
   ShoppingBag, Bell, Menu, X, ChevronRight, 
   User, Home, Ticket, MessageCircle, LogOut,
-  Bookmark, ShieldCheck, Settings, Heart, Zap, Store
+  Bookmark, ShieldCheck, Settings, Heart, Zap, Store, Search
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -51,9 +51,20 @@ const MenuLink = ({ icon, label, badge, onClick, variant = 'default' }: {
 
 export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState('');
   const [user, setUser] = useState<any>(null);
   const navigate = useNavigate();
   const location = useLocation();
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (onSearch) {
+      onSearch(searchValue);
+      if (location.pathname !== '/') navigate('/');
+      setIsSearchOpen(false);
+    }
+  };
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => setUser(user));
@@ -80,38 +91,88 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white backdrop-blur-xl border-b border-gray-200 shadow-[0_4px_15px_-3px_rgba(0,0,0,0.05)] font-['Outfit']">
-        <div className="max-w-[1400px] mx-auto px-4 md:px-8 h-18 flex items-center justify-between">
-          
-          <Link to="/" onClick={() => handlePlatformClick(null)} className="flex items-center gap-3 group">
-            <div className="w-10 h-10 bg-[#FFC107] rounded-xl flex items-center justify-center shadow-lg shadow-yellow-500/20 group-hover:scale-105 transition-transform">
-              <ShoppingBag className="text-white" size={20} strokeWidth={2.5} />
-            </div>
-            <div className="flex flex-col justify-center pt-0.5">
-               <span className="text-lg font-black text-slate-800 tracking-tight uppercase leading-none">Rede Brasil</span>
-               <span className="text-[10px] font-bold text-slate-400 tracking-[0.45em] uppercase mt-1 leading-none ml-0.5">Ofertas</span>
-            </div>
-          </Link>
-
-          <div className="flex items-center gap-3">
-             <button className="relative w-10 h-10 flex items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors">
-                <Bell size={20} />
-                <span className="absolute top-2 right-2 w-2 h-2 bg-[#FFCC00] rounded-full border-2 border-white" />
-             </button>
-             <button 
-               onClick={() => setIsMenuOpen(true)}
-               className="flex items-center gap-2 p-1 pl-3 rounded-full border border-gray-100 hover:border-yellow-400 transition-all bg-white shadow-sm"
-             >
-                <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center overflow-hidden border border-gray-100">
-                   {user?.user_metadata?.avatar_url ? (
-                     <img src={user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
-                   ) : (
-                     <User size={18} className="text-white" />
-                   )}
-                </div>
-                <Menu size={20} className="mr-2 text-slate-600" />
-             </button>
+      <div className="max-w-[1400px] mx-auto px-4 md:px-8 h-18 flex items-center justify-between gap-4">
+        
+        <Link to="/" onClick={() => handlePlatformClick(null)} className="flex items-center gap-3 group shrink-0">
+          <div className="w-10 h-10 bg-[#FFC107] rounded-xl flex items-center justify-center shadow-lg shadow-yellow-500/20 group-hover:scale-105 transition-transform">
+            <ShoppingBag className="text-white" size={20} strokeWidth={2.5} />
           </div>
+          <div className="flex flex-col justify-center pt-0.5">
+             <span className="text-sm md:text-lg font-black text-slate-800 tracking-tight uppercase leading-none shrink-0">Rede Brasil</span>
+             <span className="text-[9px] md:text-[10px] font-bold text-slate-400 tracking-[0.2em] md:tracking-[0.45em] uppercase mt-1 leading-none ml-0.5 shrink-0">Ofertas</span>
+          </div>
+        </Link>
+
+        {/* Desktop Search */}
+        <div className="hidden md:flex flex-1 max-w-md">
+          <form onSubmit={handleSearchSubmit} className="relative w-full group">
+            <input
+              type="text"
+              placeholder="O que você está procurando hoje?"
+              value={searchValue}
+              onChange={(e) => setSearchValue(e.target.value)}
+              className="w-full h-11 pl-12 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-yellow-400/50 focus:border-yellow-400 transition-all group-hover:bg-white"
+            />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-amber-500 transition-colors" size={18} />
+          </form>
         </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2 md:gap-3 shrink-0">
+           {/* Mobile Magnifying Glass */}
+           <button 
+              onClick={() => setIsSearchOpen(!isSearchOpen)}
+              className="md:hidden w-10 h-10 flex items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors"
+           >
+              <Search size={20} />
+           </button>
+
+           <button className="relative w-10 h-10 flex items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors">
+              <Bell size={20} />
+              <span className="absolute top-2 right-2 w-2 h-2 bg-[#FFCC00] rounded-full border-2 border-white" />
+           </button>
+
+           <button 
+             onClick={() => setIsMenuOpen(true)}
+             className="flex items-center gap-2 p-1 pl-3 rounded-full border border-gray-100 hover:border-yellow-400 transition-all bg-white shadow-sm"
+           >
+              <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center overflow-hidden border border-gray-100">
+                 {user?.user_metadata?.avatar_url ? (
+                   <img src={user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                 ) : (
+                   <User size={18} className="text-white" />
+                 )}
+              </div>
+              <Menu size={20} className="mr-2 text-slate-600" />
+           </button>
+        </div>
+      </div>
+
+      {/* Mobile Search Overlay */}
+      <AnimatePresence>
+        {isSearchOpen && (
+          <motion.div 
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="md:hidden border-t border-gray-100 overflow-hidden bg-white shadow-inner"
+          >
+            <form onSubmit={handleSearchSubmit} className="p-4">
+              <div className="relative">
+                <input
+                  autoFocus
+                  type="text"
+                  placeholder="Buscar ofertas..."
+                  value={searchValue}
+                  onChange={(e) => setSearchValue(e.target.value)}
+                  className="w-full h-12 pl-12 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              </div>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {isMenuOpen && (
@@ -130,17 +191,18 @@ export function Navbar({ onSearch, onPlatformSelect, selectedPlatform }: NavbarP
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
               className="fixed right-0 top-0 h-screen w-full max-w-[340px] bg-white z-[70] shadow-2xl flex flex-col"
             >
-              <div className="p-6 border-b border-gray-50 flex items-center justify-between">
-                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">Menu de Navegação</span>
-                 <button onClick={() => setIsMenuOpen(false)} className="p-2 hover:bg-gray-50 rounded-xl transition-colors">
-                    <X size={24} className="text-slate-400" />
-                 </button>
-              </div>
-
-              <div className="flex-grow overflow-y-auto no-scrollbar p-4 space-y-6">
+              <div className="flex-grow overflow-y-auto no-scrollbar p-4 space-y-6 pt-4">
                  
                  {/* User Section (SaaS Style) */}
-                 <div className="bg-slate-50 rounded-[28px] p-5 border border-slate-100">
+                 <div className="bg-slate-50 rounded-[28px] p-5 border border-slate-100 relative">
+                    {/* Botão Fechar Integrado */}
+                    <button 
+                      onClick={() => setIsMenuOpen(false)} 
+                      className="absolute top-4 right-4 p-1.5 hover:bg-white rounded-xl transition-colors shadow-sm md:hidden"
+                    >
+                       <X size={18} className="text-slate-400" />
+                    </button>
+
                     <div className="flex items-center gap-4 mb-4">
                        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shadow-sm">
                           {user?.user_metadata?.avatar_url ? (
