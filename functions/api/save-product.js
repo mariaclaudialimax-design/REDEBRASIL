@@ -40,15 +40,15 @@ export async function onRequestPost(context) {
       }
     }
 
-    // 1. Save to Supabase
-    let result;
-    if (id) {
-      result = await supabase.from('products').update(productData).eq('id', id).select().single();
-    } else {
-      result = await supabase.from('products').insert([productData]).select().single();
-    }
+    // 1. Save to Supabase (Upsert sempre é mais seguro para automação)
+    const { data: savedData, error: saveError } = await supabase
+      .from('products')
+      .upsert([productData], { onConflict: 'id' })
+      .select()
+      .single();
 
-    if (result.error) throw result.error;
+    if (saveError) throw saveError;
+    const product = savedData;
 
     // 2. REGENERATE CACHE (Edge KV)
     const { data: allProducts } = await supabase
