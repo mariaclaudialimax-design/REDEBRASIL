@@ -17981,7 +17981,7 @@ async function onRequestPost4(context) {
           Tarefa 2: Crie uma legenda curta para WhatsApp (m\xE1ximo 250 caracteres) com tom engra\xE7ado, informal e VIP, use emojis. 
           Regra: Responda APENAS em JSON no formato {"title": "T\xEDtulo Limpo", "caption": "Legenda WhatsApp"}. 
           Produto: ${rawTitle} - R$ ${rawPrice}`;
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -18124,7 +18124,9 @@ ${productLink}`;
       success: true,
       product,
       whatsapp: waResult,
-      telegram: tgResult
+      telegram: tgResult,
+      ai_enhanced: !!aiCaption
+      // Informa se a IA funcionou ou não
     }), {
       status: 200,
       headers: { "Content-Type": "application/json" }
@@ -19515,7 +19517,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// ../.wrangler/tmp/bundle-b3D6V6/middleware-insertion-facade.js
+// ../.wrangler/tmp/bundle-aAce76/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -19547,7 +19549,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// ../.wrangler/tmp/bundle-b3D6V6/middleware-loader.entry.ts
+// ../.wrangler/tmp/bundle-aAce76/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

@@ -50,7 +50,7 @@ export async function onRequestPost(context) {
           Regra: Responda APENAS em JSON no formato {"title": "Título Limpo", "caption": "Legenda WhatsApp"}. 
           Produto: ${rawTitle} - R$ ${rawPrice}`;
 
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -222,7 +222,8 @@ export async function onRequestPost(context) {
       success: true,
       product,
       whatsapp: waResult,
-      telegram: tgResult
+      telegram: tgResult,
+      ai_enhanced: !!aiCaption // Informa se a IA funcionou ou não
     }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
