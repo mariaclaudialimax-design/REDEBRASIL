@@ -84,14 +84,15 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: 'Shopee retornou vazio. Reiniciando contador de páginas.' });
     }
 
-    // 4. Filtrar Melhor Produto (Deduplicação)
+    // 4. Filtrar Melhor Produto (Deduplicação com Fallback)
     let selectedProduct = null;
+    let fallbackProduct = null;
+
     for (const p of rawProducts) {
       const commRate = parseFloat(p.commissionRate || '0');
       const commission = commRate < 1 ? commRate * 100 : commRate;
 
-      if (commission < config.min_commission) continue;
-
+      // 🛑 DEDUPLICAÇÃO BÁSICA (Evita posts repetidos de qualquer jeito)
       const { data: existsLink } = await supabase
         .from('products')
         .select('id')
@@ -99,34 +100,25 @@ export async function onRequestPost(context) {
         .maybeSingle();
       if (existsLink) continue;
 
-      const firstWord = p.productName.split(' ')[0].replace(/[^a-zA-Z]/g, '');
-      if (firstWord.length > 3) {
-        const twelveHoursAgo = new Date(now.getTime() - (12 * 60 * 60 * 1000)).toISOString();
-        const { count: nicheCount } = await supabase
-          .from('products')
-          .select('*', { count: 'exact', head: true })
-          .ilike('name', `${firstWord}%`)
-          .gt('created_at', twelveHoursAgo);
+      // Se passou na deduplicação, ele é um candidato
+      const candidate = { ...p, commission };
 
-        if (nicheCount && nicheCount >= 3) continue;
+      // ✅ PRIORIDADE 1: Bateu a comissão mínima? Ele é o escolhido!
+      if (commission >= config.min_commission) {
+        selectedProduct = candidate;
+        break;
       }
 
-      const searchTerms = p.productName.split(' ').slice(0, 3).join(' ');
-      const { data: similarName } = await supabase
-        .from('products')
-        .select('id, created_at')
-        .ilike('name', `%${searchTerms}%`)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (similarName) {
-        const lastIdentical = new Date(similarName.created_at);
-        if ((now - lastIdentical) / (1000 * 60 * 60) < 24) continue;
+      // ✅ PRIORIDADE 2: Fallback (Se não acharmos nenhum com comissão alta, pegamos o melhor desta página)
+      if (!fallbackProduct || commission > fallbackProduct.commission) {
+        fallbackProduct = candidate;
       }
+    }
 
-      selectedProduct = { ...p, commission };
-      break;
+    // Se não achou nenhum com comissão alta, usa o melhor disponível na página
+    if (!selectedProduct && fallbackProduct) {
+      console.log(`[AutoBot] Usando Fallback: ${fallbackProduct.productName} (${fallbackProduct.commission.toFixed(1)}%)`);
+      selectedProduct = fallbackProduct;
     }
 
     const nextPage = page >= 100 ? 1 : page + 1;
@@ -135,7 +127,7 @@ export async function onRequestPost(context) {
       await supabase.from('automation_settings')
         .update({ current_page: nextPage, last_run: now.toISOString() })
         .eq('id', 'shopee_bot');
-      return jsonResponse({ message: 'Todos produtos da página já foram postados. Pulando.' });
+      return jsonResponse({ message: 'Shopee não retornou nada novo nem para fallback.' });
     }
 
     // 5. Montar produto e salvar via API interna

@@ -18211,10 +18211,13 @@ async function onRequestPost4(context) {
       let aiCaption2 = null;
       if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY") {
         try {
-          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce. 
+          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce super descontra\xEDdo. 
           Tarefa 1: Limpe o t\xEDtulo do produto abaixo para ficar atraente, profissional e curto (m\xE1ximo 60 caracteres). 
-          Tarefa 2: Crie uma legenda curta para WhatsApp (m\xE1ximo 250 caracteres) com tom engra\xE7ado, informal e VIP, use emojis. 
-          Regra: Responda APENAS em JSON no formato {"title": "T\xEDtulo Limpo", "caption": "Legenda WhatsApp"}. 
+          Tarefa 2: Crie uma legenda curta para WhatsApp (m\xE1ximo 250 caracteres) com tom engra\xE7ado, informal e de "amigo dando a dica", use emojis. 
+          Regras Importantes: 
+          - NUNCA use as palavras "VIP", "VIPs" ou "Membros". 
+          - Foque no benef\xEDcio/utilidade do produto com humor.
+          - Responda APENAS em JSON no formato {"title": "T\xEDtulo Limpo", "caption": "Legenda WhatsApp"}. 
           Produto: ${rawTitle} - R$ ${rawPrice}`;
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
             method: "POST",
@@ -18603,31 +18606,29 @@ async function onRequestPost6(context) {
       return jsonResponse({ message: "Shopee retornou vazio. Reiniciando contador de p\xE1ginas." });
     }
     let selectedProduct = null;
+    let fallbackProduct = null;
     for (const p of rawProducts) {
       const commRate = parseFloat(p.commissionRate || "0");
       const commission = commRate < 1 ? commRate * 100 : commRate;
-      if (commission < config.min_commission) continue;
       const { data: existsLink } = await supabase.from("products").select("id").eq("product_link", p.productLink).maybeSingle();
       if (existsLink) continue;
-      const firstWord = p.productName.split(" ")[0].replace(/[^a-zA-Z]/g, "");
-      if (firstWord.length > 3) {
-        const twelveHoursAgo = new Date(now.getTime() - 12 * 60 * 60 * 1e3).toISOString();
-        const { count: nicheCount } = await supabase.from("products").select("*", { count: "exact", head: true }).ilike("name", `${firstWord}%`).gt("created_at", twelveHoursAgo);
-        if (nicheCount && nicheCount >= 3) continue;
+      const candidate = { ...p, commission };
+      if (commission >= config.min_commission) {
+        selectedProduct = candidate;
+        break;
       }
-      const searchTerms = p.productName.split(" ").slice(0, 3).join(" ");
-      const { data: similarName } = await supabase.from("products").select("id, created_at").ilike("name", `%${searchTerms}%`).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (similarName) {
-        const lastIdentical = new Date(similarName.created_at);
-        if ((now - lastIdentical) / (1e3 * 60 * 60) < 24) continue;
+      if (!fallbackProduct || commission > fallbackProduct.commission) {
+        fallbackProduct = candidate;
       }
-      selectedProduct = { ...p, commission };
-      break;
+    }
+    if (!selectedProduct && fallbackProduct) {
+      console.log(`[AutoBot] Usando Fallback: ${fallbackProduct.productName} (${fallbackProduct.commission.toFixed(1)}%)`);
+      selectedProduct = fallbackProduct;
     }
     const nextPage = page >= 100 ? 1 : page + 1;
     if (!selectedProduct) {
       await supabase.from("automation_settings").update({ current_page: nextPage, last_run: now.toISOString() }).eq("id", "shopee_bot");
-      return jsonResponse({ message: "Todos produtos da p\xE1gina j\xE1 foram postados. Pulando." });
+      return jsonResponse({ message: "Shopee n\xE3o retornou nada novo nem para fallback." });
     }
     const slug = generateSlug(selectedProduct.productName);
     const currentPrice = parseFloat(selectedProduct.priceMin);

@@ -44,10 +44,13 @@ export async function onRequestPost(context) {
 
       if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY') {
         try {
-          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce. 
+          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce super descontraído. 
           Tarefa 1: Limpe o título do produto abaixo para ficar atraente, profissional e curto (máximo 60 caracteres). 
-          Tarefa 2: Crie uma legenda curta para WhatsApp (máximo 250 caracteres) com tom engraçado, informal e VIP, use emojis. 
-          Regra: Responda APENAS em JSON no formato {"title": "Título Limpo", "caption": "Legenda WhatsApp"}. 
+          Tarefa 2: Crie uma legenda curta para WhatsApp (máximo 250 caracteres) com tom engraçado, informal e de "amigo dando a dica", use emojis. 
+          Regras Importantes: 
+          - NUNCA use as palavras "VIP", "VIPs" ou "Membros". 
+          - Foque no benefício/utilidade do produto com humor.
+          - Responda APENAS em JSON no formato {"title": "Título Limpo", "caption": "Legenda WhatsApp"}. 
           Produto: ${rawTitle} - R$ ${rawPrice}`;
 
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${env.GEMINI_API_KEY}`, {
