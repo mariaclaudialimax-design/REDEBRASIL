@@ -31,6 +31,57 @@ export async function onRequestPost(context) {
       }
     }
 
+    // --- HELPER: CLEAN TITLE & AI GENERATION ---
+    async function getAIEnhancements(rawTitle, rawPrice) {
+      let cleanTitle = rawTitle
+        .split(' ')
+        .filter((word, index, self) => self.indexOf(word) === index) // Remove duplicatas
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      let aiCaption = null;
+
+      if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY') {
+        try {
+          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce. 
+          Tarefa 1: Limpe o título do produto abaixo para ficar atraente, profissional e curto (máximo 60 caracteres). 
+          Tarefa 2: Crie uma legenda curta para WhatsApp (máximo 250 caracteres) com tom engraçado, informal e VIP, use emojis. 
+          Regra: Responda APENAS em JSON no formato {"title": "Título Limpo", "caption": "Legenda WhatsApp"}. 
+          Produto: ${rawTitle} - R$ ${rawPrice}`;
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          
+          if (res.ok) {
+            const aiData = await res.json();
+            const textResponse = aiData.candidates[0].content.parts[0].text;
+            const parsed = JSON.parse(textResponse);
+            if (parsed.title) cleanTitle = parsed.title;
+            if (parsed.caption) aiCaption = parsed.caption;
+          }
+        } catch (aiErr) {
+          console.error('AI Enhancement failed:', aiErr);
+        }
+      } else {
+        // Fallback manual: corta títulos gigantescos de Shopee
+        if (cleanTitle.length > 80) {
+          cleanTitle = cleanTitle.substring(0, 77) + '...';
+        }
+      }
+
+      return { cleanTitle, aiCaption };
+    }
+
+    const { cleanTitle, aiCaption } = await getAIEnhancements(productData.name, productData.price);
+    productData.name = cleanTitle;
+
     // 1. SAVE TO SUPABASE (upsert sempre — funciona para criar e editar)
     const productToSave = id ? { ...productData, id } : productData;
 
@@ -101,11 +152,13 @@ export async function onRequestPost(context) {
         ? await generateShopeeLink(product.affiliate_url, 'whatsapp')
         : product.affiliate_url;
 
-      const message = `🔥 *${product.name.toUpperCase()}*\n\n` +
-        `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
-        (product.old_price > product.price ? `❌ De: ~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~\n` : '') +
-        (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
-        `🛒 *Link de compra:*\n${productLink}`;
+      const message = aiCaption 
+        ? `${aiCaption}\n\n🛒 *Link de compra:*\n${productLink}`
+        : `🔥 *${product.name.toUpperCase()}*\n\n` +
+          `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
+          (product.old_price > product.price ? `❌ De: ~R$ ${product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~\n` : '') +
+          (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
+          `🛒 *Link de compra:*\n${productLink}`;
 
       try {
         const evolutionUrl = (env.EVOLUTION_API_URL || '').replace(/\/$/, '');

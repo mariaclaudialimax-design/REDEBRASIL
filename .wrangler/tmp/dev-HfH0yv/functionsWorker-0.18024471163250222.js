@@ -18206,6 +18206,45 @@ async function onRequestPost4(context) {
         console.error("Failed to capture remote image:", imgErr);
       }
     }
+    async function getAIEnhancements(rawTitle, rawPrice) {
+      let cleanTitle2 = rawTitle.split(" ").filter((word, index, self2) => self2.indexOf(word) === index).join(" ").replace(/\s+/g, " ").trim();
+      let aiCaption2 = null;
+      if (env.GEMINI_API_KEY && env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY") {
+        try {
+          const prompt = `Aja como um especialista em ofertas e Redator de E-commerce. 
+          Tarefa 1: Limpe o t\xEDtulo do produto abaixo para ficar atraente, profissional e curto (m\xE1ximo 60 caracteres). 
+          Tarefa 2: Crie uma legenda curta para WhatsApp (m\xE1ximo 250 caracteres) com tom engra\xE7ado, informal e VIP, use emojis. 
+          Regra: Responda APENAS em JSON no formato {"title": "T\xEDtulo Limpo", "caption": "Legenda WhatsApp"}. 
+          Produto: ${rawTitle} - R$ ${rawPrice}`;
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${env.GEMINI_API_KEY}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          if (res.ok) {
+            const aiData = await res.json();
+            const textResponse = aiData.candidates[0].content.parts[0].text;
+            const parsed = JSON.parse(textResponse);
+            if (parsed.title) cleanTitle2 = parsed.title;
+            if (parsed.caption) aiCaption2 = parsed.caption;
+          }
+        } catch (aiErr) {
+          console.error("AI Enhancement failed:", aiErr);
+        }
+      } else {
+        if (cleanTitle2.length > 80) {
+          cleanTitle2 = cleanTitle2.substring(0, 77) + "...";
+        }
+      }
+      return { cleanTitle: cleanTitle2, aiCaption: aiCaption2 };
+    }
+    __name(getAIEnhancements, "getAIEnhancements");
+    __name2(getAIEnhancements, "getAIEnhancements");
+    const { cleanTitle, aiCaption } = await getAIEnhancements(productData.name, productData.price);
+    productData.name = cleanTitle;
     const productToSave = id ? { ...productData, id } : productData;
     const { data: product, error: saveError } = await supabase.from("products").upsert([productToSave], { onConflict: "id" }).select().single();
     if (saveError) throw saveError;
@@ -18257,7 +18296,10 @@ async function onRequestPost4(context) {
     if (whatsapp_notify && env.EVOLUTION_API_URL && product) {
       const baseUrl = (env.APP_URL || "https://redebrasilofertas.com.br").replace(/\/$/, "");
       const productLink = product.platform?.toLowerCase() === "shopee" ? await generateShopeeLink(product.affiliate_url, "whatsapp") : product.affiliate_url;
-      const message = `\u{1F525} *${product.name.toUpperCase()}*
+      const message = aiCaption ? `${aiCaption}
+
+\u{1F6D2} *Link de compra:*
+${productLink}` : `\u{1F525} *${product.name.toUpperCase()}*
 
 \u{1F4B0} *Por apenas: R$ ${product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*
 ` + (product.old_price > product.price ? `\u274C De: ~R$ ${product.old_price.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}~
