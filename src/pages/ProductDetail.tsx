@@ -249,7 +249,7 @@ export function ProductDetail() {
                        onClick={handleBuyClick}
                        className="w-full h-14 bg-[#FF6B00] hover:bg-black text-white rounded-2xl font-black text-base flex items-center justify-center gap-2 transform active:scale-[0.98] transition-all"
                     >
-                       Ir para {product.platform} <ChevronRight size={20} />
+                       Comprar Agora <ChevronRight size={20} />
                     </button>
                     
                     {product.coupon_code && (

@@ -78,11 +78,17 @@ export async function trackEvent(data: {
 
     if (data.event_type === 'view') {
       // @ts-ignore
-      (window as any).fbq('track', 'PageView', {
+      (window as any).fbq('track', 'ViewContent', {
         content_ids: [product?.id],
         content_name: product?.name,
         content_category: product?.platform,
         content_type: 'product',
+        contents: [
+          {
+            id: product?.id,
+            quantity: 1
+          }
+        ],
         value: product?.price || 1.0,
         currency: 'BRL'
       }, { eventID: event_id });
@@ -95,6 +101,12 @@ export async function trackEvent(data: {
         content_name: product?.name,
         content_category: product?.platform,
         content_type: 'product',
+        contents: [
+          {
+            id: product?.id,
+            quantity: 1
+          }
+        ],
         value: product?.price || 1.0,
         currency: 'BRL'
       }, { eventID: event_id });
