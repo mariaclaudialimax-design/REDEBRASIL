@@ -11,6 +11,7 @@ import { AutomationTab } from './admin/AutomationTab';
 import { ShopeeDiscovery } from './admin/ShopeeDiscovery';
 import { PerformanceTab } from './admin/PerformanceTab';
 import { BannersTab } from './admin/BannersTab';
+import { AIKeysTab } from './admin/AIKeysTab';
 
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('performance');
@@ -76,6 +77,7 @@ export function AdminDashboard() {
       {activeTab === 'banners' && <BannersTab />}
       {activeTab === 'coupons' && <CouponsTab />}
       {activeTab === 'automation' && <AutomationTab />}
+      {activeTab === 'ai_keys' && <AIKeysTab />}
       {activeTab === 'users' && <UsersTab currentUser={user} />}
       {activeTab === 'profile' && <UsersTab currentUser={user} selfOnly={true} />}
       {activeTab === 'settings' && <SettingsTab />}
