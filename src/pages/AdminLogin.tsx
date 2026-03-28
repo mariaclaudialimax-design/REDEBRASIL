@@ -107,7 +107,7 @@ export function AdminLogin() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-primary text-gray-900 py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-primary-dark transition-all disabled:opacity-50 shadow-lg shadow-yellow-100"
+            className="w-full bg-primary text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-primary-dark transition-all disabled:opacity-50 shadow-lg shadow-yellow-100"
           >
             {loading ? <Loader2 className="animate-spin" /> : 'Entrar no Painel'}
           </button>

@@ -41,11 +41,8 @@ export async function onRequestGet(context) {
 
     const responseJSON = JSON.stringify(banners || []);
 
-    // Atualiza o KV Cache em segundo plano
-    if (env.PRODUCT_CACHE) {
-      const cacheKey = position && position !== 'null' ? `banners_${position}` : 'all_banners';
-      await env.PRODUCT_CACHE.put(cacheKey, responseJSON, { expirationTtl: 3600 }); // Cache de 1 hora
-    }
+    // UPDATE: KV PUT removido para economizar cota (1k/dia). 
+    // O cache agora é gerido via Cache-Control headers abaixo.
 
     return new Response(responseJSON, {
       status: 200,

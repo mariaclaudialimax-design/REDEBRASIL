@@ -81,7 +81,7 @@ export function Coupons() {
           <button
             onClick={() => setSelectedStore(null)}
             className={`px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
-              !selectedStore ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'
+              !selectedStore ? 'bg-primary border-primary text-white shadow-xl shadow-primary/20' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'
             }`}
           >
             Todas as Lojas
@@ -91,7 +91,7 @@ export function Coupons() {
               key={store}
               onClick={() => setSelectedStore(store)}
               className={`px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest whitespace-nowrap transition-all border-2 ${
-                selectedStore === store ? 'bg-primary border-primary text-gray-900 shadow-xl shadow-yellow-100' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'
+                selectedStore === store ? 'bg-primary border-primary text-white shadow-xl shadow-primary/20' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'
               }`}
             >
               {store}

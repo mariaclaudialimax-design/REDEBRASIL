@@ -195,7 +195,7 @@ export function ShopeeDiscovery({ onImport }: ShopeeDiscoveryProps) {
                 onClick={() => handleTabClick(tab)}
                 className={`px-4 py-2 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all border-2 ${
                   activeTab === tab.id
-                    ? 'bg-primary border-primary text-gray-900 shadow-lg shadow-primary/20'
+                    ? 'bg-primary border-primary text-white shadow-lg shadow-primary/20'
                     : 'bg-white/5 border-white/5 text-gray-400 hover:border-white/20'
                 }`}
               >
@@ -216,7 +216,7 @@ export function ShopeeDiscovery({ onImport }: ShopeeDiscoveryProps) {
                 onChange={e => setSearchTerm(e.target.value)}
                 className="w-full pl-10 pr-28 py-2.5 bg-white/5 border-2 border-white/10 rounded-md text-white text-sm outline-none focus:border-primary/50 transition-all"
               />
-              <button type="submit" className="absolute right-2 top-1.5 bottom-1.5 bg-primary text-gray-900 px-4 rounded font-bold text-[9px] uppercase hover:bg-white transition-all disabled:opacity-50">
+              <button type="submit" className="absolute right-2 top-1.5 bottom-1.5 bg-primary text-white px-4 rounded font-bold text-[9px] uppercase hover:bg-white transition-all disabled:opacity-50">
                 Buscar
               </button>
             </form>
@@ -272,61 +272,71 @@ export function ShopeeDiscovery({ onImport }: ShopeeDiscoveryProps) {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
               transition={{ delay: Math.min(idx * 0.01, 0.3) }}
-              className="bg-white rounded-md border border-gray-100 overflow-hidden hover:border-primary/50 hover:shadow-lg transition-all group flex flex-col"
+              className="bg-white rounded-[24px] border border-gray-100 overflow-hidden hover:border-primary/50 hover:shadow-2xl transition-all group flex flex-col"
             >
               <div className="relative aspect-square bg-gray-50 overflow-hidden">
                 <img src={product.imageUrl} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                 
-                {/* Badge Comissão */}
-                <div className="absolute top-2 left-2 px-1.5 py-1 bg-slate-900/90 backdrop-blur-md rounded border border-white/10 text-[8px] font-black text-primary flex items-center gap-1">
-                  <TrendingUp size={8} /> {product.commissionDisplay}
+                {/* Badge Comissão Elite */}
+                <div className="absolute top-3 left-3 px-2 py-1 bg-gray-900/90 backdrop-blur-md rounded-lg border border-white/10 text-[9px] font-black text-primary flex items-center gap-1.5 shadow-xl">
+                  <TrendingUp size={10} /> {product.commissionDisplay}
                 </div>
 
-                {/* Badge Desconto */}
+                {/* Badge Desconto Blue Royal Standard */}
                 {product.discount > 0 && (
-                  <div className="absolute top-2 right-2 bg-red-500 text-white px-1.5 py-0.5 rounded text-[8px] font-bold">-{product.discount}%</div>
+                  <div className="absolute top-3 right-3 bg-emerald-500/10 backdrop-blur-md text-emerald-600 border border-emerald-500/20 px-2 py-1 rounded-lg text-[9px] font-black shadow-sm">
+                    {product.discount}% OFF
+                  </div>
                 )}
 
-                {/* Badges Info */}
-                <div className="absolute bottom-2 left-2 flex flex-col gap-1">
+                {/* Badges Info Shop */}
+                <div className="absolute bottom-3 left-3 flex flex-col gap-1">
                   {badge && (
-                    <div className={`${badge.color} text-white px-1.5 py-0.5 rounded text-[7px] font-bold uppercase flex items-center gap-0.5 shadow-sm`}>
-                      <Award size={7} /> {badge.label}
+                    <div className={`${badge.color} text-white px-2 py-1 rounded-lg text-[8px] font-black uppercase flex items-center gap-1 shadow-md border border-white/10`}>
+                      <Award size={9} /> {badge.label}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="p-3 flex flex-col flex-grow">
-                <h3 className="text-[10px] font-bold text-slate-800 line-clamp-2 h-7 mb-1 leading-tight">{product.offerName}</h3>
+              <div className="p-4 flex flex-col flex-grow">
+                <h3 className="text-[12px] font-bold text-slate-800 line-clamp-2 h-9 mb-2 leading-tight capitalize">
+                  {(product.offerName || '').toLowerCase()}
+                </h3>
                 
-                <div className="flex items-center gap-2 mb-2 text-[8px] text-gray-400 font-bold uppercase">
-                  {product.shopName && <span className="flex items-center gap-0.5 truncate max-w-[70px]"><Store size={7}/>{product.shopName}</span>}
+                <div className="flex items-center gap-2 mb-4 text-[9px] text-gray-400 font-bold uppercase tracking-widest whitespace-nowrap overflow-hidden">
+                  {product.shopName && <span className="flex items-center gap-1 truncate"><Store size={9}/>{product.shopName}</span>}
                   {product.ratingStar && parseFloat(product.ratingStar) > 0 && (
-                    <span className="flex items-center gap-0.5 text-yellow-500"><Star size={7} className="fill-current"/>{parseFloat(product.ratingStar).toFixed(1)}</span>
+                    <span className="flex items-center gap-1 text-yellow-500"><Star size={9} className="fill-current"/>{parseFloat(product.ratingStar).toFixed(1)}</span>
                   )}
-                  {product.sales > 0 && <span>{product.sales >= 1000 ? (product.sales/1000).toFixed(1)+'k' : product.sales} vendidos</span>}
                 </div>
 
-                <div className="mt-auto space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[8px] text-gray-300 font-black uppercase">Preço</span>
-                    <span className="text-[sm] font-black text-slate-900 group-hover:text-primary transition-colors">
+                <div className="mt-auto space-y-4">
+                  <div className="flex items-center justify-between pt-2 border-t border-gray-50">
+                    <span className="text-[9px] text-slate-400 font-black uppercase tracking-tighter">Oferta</span>
+                    <span className="text-[14px] font-black text-slate-900 group-hover:text-primary transition-colors tracking-tighter">
                       {parseFloat(product.old_price) > parseFloat(product.price) && (
-                        <span className="text-[8px] text-gray-400 line-through mr-1 font-bold">R$ {parseFloat(product.old_price).toFixed(0)}</span>
+                        <span className="text-[10px] text-gray-300 line-through mr-1.5 font-bold">R$ {parseFloat(product.old_price).toFixed(0)}</span>
                       )}
                       R$ {parseFloat(product.price).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
 
-                  <div className="flex gap-1 pt-2 border-t border-gray-50">
+                  <div className="flex gap-2">
                     <button
                       onClick={() => handleImport(product)}
-                      className="flex-grow bg-slate-900 text-white py-2 rounded-md font-bold text-[9px] uppercase hover:bg-primary hover:text-gray-900 transition-all active:scale-95"
+                      className="flex-1 bg-slate-900 text-white py-3 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-primary hover:text-white transition-all active:scale-95 shadow-lg shadow-slate-900/10"
                     >
                       Importar
                     </button>
-                    <a href={product.offerLink} target="_blank" className="p-2 bg-gray-50 text-gray-400 rounded-md hover:bg-gray-100 hover:text-slate-900 border border-gray-100"><ExternalLink size={12}/></a>
+                    <a 
+                      href={product.offerLink} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="p-3 bg-gray-50 text-gray-400 rounded-xl hover:bg-blue-50 hover:text-blue-600 border border-gray-100 transition-colors"
+                    >
+                      <ExternalLink size={14}/>
+                    </a>
                   </div>
                 </div>
               </div>
@@ -340,7 +350,7 @@ export function ShopeeDiscovery({ onImport }: ShopeeDiscoveryProps) {
         <div className="flex justify-center pt-4">
           <button
             onClick={handleLoadMore}
-            className="flex items-center gap-2 px-10 py-3 bg-slate-900 text-white rounded-md font-bold text-[10px] uppercase hover:bg-primary hover:text-gray-900 transition-all border border-white/5"
+            className="flex items-center gap-3 px-10 py-4 bg-slate-900 text-white rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-primary hover:text-white transition-all border border-white/5 shadow-xl shadow-slate-900/20 active:scale-95"
           >
             Carregar Página {page + 1}
           </button>

@@ -184,26 +184,40 @@ export function BannersTab() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-md border border-gray-100 shadow-sm">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 uppercase ">Gestão de Banners</h2>
-          <p className="text-sm text-gray-500 font-medium">Controle as áreas VIPs, carrosséis e banners in-feed do site.</p>
+      {/* Header Dark Premium Style */}
+      <div className="bg-gray-900 p-8 rounded-3xl border border-white/5 relative overflow-hidden shadow-2xl">
+        <div className="absolute right-0 top-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+        
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <div className="p-2 bg-primary/20 rounded-lg text-primary">
+                <ImageIcon size={20} />
+              </div>
+              <h2 className="text-2xl font-black text-white uppercase tracking-tight">Gestão de Banners</h2>
+            </div>
+            <p className="text-gray-400 text-sm max-w-lg">
+              Controle as áreas VIPs, carrosséis e banners in-feed do site. 
+              Personalize a jornada do seu usuário com ofertas de alto impacto.
+            </p>
+          </div>
+
+          <button 
+            onClick={() => {
+              setEditingBanner({ 
+                 position: 'home_top', 
+                 active: true, 
+                 order_index: 0 
+              });
+              setImageSourceMode('upload');
+              setIsModalOpen(true);
+            }}
+            className="flex items-center gap-2 px-8 py-4 bg-primary text-white font-black uppercase text-xs tracking-widest rounded-2xl hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20"
+          >
+            <Plus size={20} />
+            Novo Banner
+          </button>
         </div>
-        <button 
-          onClick={() => {
-            setEditingBanner({ 
-               position: 'home_top', 
-               active: true, 
-               order_index: 0 
-            });
-            setImageSourceMode('upload');
-            setIsModalOpen(true);
-          }}
-          className="flex items-center gap-2 px-6 py-3 bg-primary text-gray-900 font-bold rounded-md hover:scale-105 active:scale-95 transition-all shadow-sm border-blue-500 shadow-blue-100 border border-blue-500 shadow-blue-100"
-        >
-          <Plus size={20} />
-          Novo Banner
-        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -218,7 +232,7 @@ export function BannersTab() {
           </div>
         ) : (
           banners.map((banner) => (
-            <div key={banner.id} className="bg-white rounded-md border border-gray-100 overflow-hidden shadow-sm group hover:shadow-sm transition-all flex flex-col">
+            <div key={banner.id} className="bg-white rounded-[24px] border border-gray-100 overflow-hidden shadow-sm group hover:shadow-2xl transition-all flex flex-col">
                <div className="relative aspect-video bg-gray-100 overflow-hidden">
                   <img src={banner.image_url} alt={banner.title} className={`w-full h-full object-contain object-center p-2 transition-transform group-hover:scale-105 ${!banner.active ? 'grayscale opacity-50' : ''}`} />
                   <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white px-3 py-1 rounded-full text-[10px] font-bold  uppercase flex items-center gap-1 border border-white/20">
@@ -303,8 +317,8 @@ export function BannersTab() {
 
                 <div className="p-4 bg-gray-50 border border-gray-100 rounded-md space-y-4">
                    <div className="flex items-center gap-4 border-b border-gray-200 pb-4">
-                      <button type="button" onClick={() => setImageSourceMode('upload')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'upload' ? 'bg-primary text-gray-900' : 'text-gray-400 hover:bg-gray-200'}`}>Upload e Compressão</button>
-                      <button type="button" onClick={() => setImageSourceMode('url')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'url' ? 'bg-primary text-gray-900' : 'text-gray-400 hover:bg-gray-200'}`}>Inserir Link Base</button>
+                      <button type="button" onClick={() => setImageSourceMode('upload')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'upload' ? 'bg-primary text-white' : 'text-gray-400 hover:bg-gray-200'}`}>Upload e Compressão</button>
+                      <button type="button" onClick={() => setImageSourceMode('url')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'url' ? 'bg-primary text-white' : 'text-gray-400 hover:bg-gray-200'}`}>Inserir Link Base</button>
                    </div>
 
                    {imageSourceMode === 'url' ? (

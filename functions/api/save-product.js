@@ -33,39 +33,38 @@ export async function onRequestPost(context) {
 
     // --- HELPER: CLEAN TITLE & AI GENERATION ---
     async function getAIEnhancements(rawTitle, rawPrice) {
-      let cleanTitle = rawTitle
-        .split(' ')
-        .filter((word, index, self) => self.indexOf(word) === index) // Remove duplicatas
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const inputHash = rawTitle.toLowerCase().trim(); // Simplificado: usa o próprio título como chave de cache
+      
+      // 🕵️‍♂️ 1. VERIFICAR CACHE (Economia de Tokens!)
+      const { data: cached } = await supabase
+        .from('ai_cache')
+        .select('*')
+        .eq('input_hash', inputHash)
+        .single();
+      
+      if (cached) {
+        console.log('[AI Cache] HIT! Economizando tokens para:', rawTitle);
+        return { 
+          cleanTitle: cached.clean_title, 
+          aiCaption: cached.ai_caption, 
+          aiCategory: cached.ai_category 
+        };
+      }
 
-      let aiCaption = null;
-      let aiCategory = null;
+      let cleanTitle = rawTitle.split(' ').filter((w, i, s) => s.indexOf(w) === i).join(' ').trim();
+      let aiCaption = null, aiCategory = null;
 
-      const apiKeys = (env.GEMINI_API_KEY || '').split(',').map(k => k.trim()).filter(Boolean);
+      // 🔄 2. ROTAÇÃO DE CHAVES (Se não tiver no cache)
+      const { data: dbKeys } = await supabase.from('ai_keys').select('*').eq('status', 'active').order('last_used_at', { ascending: true });
+      const apiKeys = dbKeys || [];
 
       if (apiKeys.length > 0) {
-        for (const key of apiKeys) {
+        for (const keyObj of apiKeys) {
           try {
-            const prompt = `Aja como um especialista em ofertas super descontraído. 
-            Tarefa 1: Limpe o título do produto para ficar atraente e curto (máximo 50 caracteres). 
-            Tarefa 2: Crie UMA frase curta e engraçada (máximo 100 caracteres) com tom informal de "amigo dando a dica", use emojis. 
-            Tarefa 3: Classifique o produto em APENAS UMA das categorias abaixo:
-            - Eletrônicos
-            - Casa e Decoração
-            - Moda e Acessórios
-            - Beleza e Saúde
-            - Brinquedos e Hobbies
-            - Esportes e Lazer
-            - Automotivo
-            - Bebês
-            Regras Importantes: 
-            - NUNCA use "VIP", "Membros" ou o PREÇO no texto do Gancho. 
-            - Responda APENAS JSON {"title": "Título Limpo", "caption": "Gancho", "category": "Categoria Escolhida"}. 
-            Produto: ${rawTitle} - R$ ${rawPrice}`;
+            // PROMPT ENXUTO (Economiza até 60% de tokens de entrada)
+            const prompt = `Responda JSON {"title":"limpo máx 50 carac","caption":"gancho informal c/ emojis","category":"Eletrônicos|Casa|Moda|Beleza|Brinquedos|Esportes|Automotivo|Bebês|Alimentos"}. Produto: ${rawTitle} - R$ ${rawPrice}`;
 
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${key}`, {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${keyObj.key_value}`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -76,24 +75,27 @@ export async function onRequestPost(context) {
             
             if (res.ok) {
               const aiData = await res.json();
-              const textResponse = aiData.candidates[0].content.parts[0].text;
-              const parsed = JSON.parse(textResponse);
-              if (parsed.title) cleanTitle = parsed.title;
-              if (parsed.caption) aiCaption = parsed.caption;
-              if (parsed.category) aiCategory = parsed.category;
+              const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
+              cleanTitle = parsed.title;
+              aiCaption = parsed.caption;
+              aiCategory = parsed.category;
               
-              // Se conseguimos sucesso com uma chave, paramos o loop
+              // ✅ SALVAR NO CACHE para a próxima vez
+              await supabase.from('ai_cache').insert({
+                input_hash: inputHash,
+                original_title: rawTitle,
+                clean_title: cleanTitle,
+                ai_caption: aiCaption,
+                ai_category: aiCategory
+              });
+
+              await supabase.from('ai_keys').update({ usage_count: (keyObj.usage_count || 0) + 1, last_used_at: new Date().toISOString() }).eq('id', keyObj.id);
               break; 
             } else if (res.status === 429) {
-              console.warn(`Chave ${key.substring(0, 10)}... esgotada. Tentando próxima...`);
-              continue; 
+              await supabase.from('ai_keys').update({ status: 'quota_hit', last_error_at: new Date().toISOString() }).eq('id', keyObj.id);
             }
-          } catch (aiErr) {
-            console.error('Tentativa com chave falhou:', aiErr);
-          }
+          } catch (e) { console.error('IA fail:', e); }
         }
-      } else {
-        // Fallback manual...
       }
 
       return { cleanTitle, aiCaption, aiCategory };
@@ -114,28 +116,10 @@ export async function onRequestPost(context) {
 
     if (saveError) throw saveError;
 
-    // 2. REGENERATE CACHE (Edge KV — opcional, não quebra se ausente)
-    try {
-      const { data: allProducts } = await supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
-
-      const cache = env.PRODUCT_CACHE || env.PRODUCTS_CACHE;
-      if (allProducts && cache) {
-        await cache.put('all_products', JSON.stringify(allProducts));
-        const platforms = ['Amazon', 'Mercado Livre', 'Shopee', 'AliExpress', 'Magalu', 'Samsung'];
-        for (const p of platforms) {
-          const filtered = allProducts.filter(item => item.platform && item.platform.toLowerCase() === p.toLowerCase());
-          await cache.put(`platform_${p.toLowerCase()}`, JSON.stringify(filtered));
-        }
-        const distinct = Array.from(new Set(allProducts.map(p => p.platform).filter(Boolean)));
-        await cache.put('available_platforms', JSON.stringify(distinct));
-      }
-    } catch (cacheErr) {
-      console.error('Cache regeneration failed (non-fatal):', cacheErr);
-    }
+    // 2. CACHE MANAGEMENT (Edge CDN via Headers)
+    // REMOVIDO: Regeneração manual de KV para economizar cota de escritas diárias (1k/dia Free)
+    // O sistema agora depende de Cache-Control headers e CDN nativo do Cloudflare.
+    console.log('[Cache] KV Update skipped purposefully to save daily quota.');
 
     // Helper: gera shortLink Shopee
     async function generateShopeeLink(rawUrl, channel) {

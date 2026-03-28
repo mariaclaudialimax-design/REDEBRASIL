@@ -185,7 +185,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         <button
           onClick={() => onPlatformSelect?.(null)}
           className={`h-9 inline-flex items-center justify-center px-5 rounded-full font-bold text-[10px] uppercase whitespace-nowrap transition-all border ${
-            !selectedPlatform ? 'bg-primary border-primary text-gray-900 shadow-sm' : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
+            !selectedPlatform ? 'bg-primary border-primary text-white shadow-sm' : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
           }`}
         >
           Todas as Lojas
@@ -195,7 +195,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
             key={platform.name}
             onClick={() => onPlatformSelect?.(platform.name)}
             className={`h-9 inline-flex items-center justify-center gap-2 px-4 rounded-full font-bold text-[10px] uppercase whitespace-nowrap transition-all border ${
-              selectedPlatform === platform.name ? 'bg-primary border-primary text-gray-900 shadow-sm' : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
+              selectedPlatform === platform.name ? 'bg-primary border-primary text-white shadow-sm' : 'bg-white border-gray-100 text-gray-500 hover:border-gray-200'
             }`}
           >
             <img src={platform.icon} className="w-3.5 h-3.5 object-contain pointer-events-none" alt={platform.name} />
@@ -231,8 +231,8 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
                     <span className="text-[10px] font-black uppercase tracking-widest text-primary-dark block mb-1">
                       {coupon.store || coupon.platform}
                     </span>
-                    <p className="text-sm font-bold text-gray-900 line-clamp-1 mb-2 group-hover/coupon:text-primary-dark transition-colors">
-                      {coupon.description}
+                    <p className="text-sm font-bold text-gray-900 line-clamp-1 mb-2 group-hover/coupon:text-primary-dark transition-colors capitalize">
+                      {(coupon.description || '').toLowerCase()}
                     </p>
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-mono font-bold bg-white px-2 py-1 rounded border border-gray-100">

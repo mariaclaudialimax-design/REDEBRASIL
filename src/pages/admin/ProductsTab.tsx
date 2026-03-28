@@ -450,6 +450,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                       <option value="Esportes e Lazer">Esportes e Lazer</option>
                       <option value="Automotivo">Automotivo</option>
                       <option value="Bebês">Bebês</option>
+                      <option value="Alimentos e Bebidas">Alimentos e Bebidas</option>
                     </select>
                   </div>
 

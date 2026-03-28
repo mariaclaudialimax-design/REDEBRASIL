@@ -1,0 +1,347 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/src/lib/supabase';
+import { 
+  Plus, Key, Brain, RefreshCcw, Trash2, ShieldCheck, 
+  ShieldAlert, AlertTriangle, Search, Info, Cpu, CheckCircle2,
+  AlertCircle
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+
+interface AIKey {
+  id: string;
+  provider: string;
+  key_value: string;
+  status: string;
+  usage_count: number;
+  quota_limit: number;
+  last_used_at: string;
+  last_error_msg?: string;
+  created_at: string;
+}
+
+export function AIKeysTab() {
+  const [keys, setKeys] = useState<AIKey[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [search, setSearch] = useState('');
+  
+  // States for new key form
+  const [newKey, setNewKey] = useState({
+    provider: 'gemini',
+    key_value: '',
+    quota_limit: 1500
+  });
+
+  useEffect(() => {
+    fetchKeys();
+  }, []);
+
+  async function fetchKeys() {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('ai_keys')
+      .select('*')
+      .order('created_at', { ascending: false });
+    
+    if (!error && data) setKeys(data);
+    setLoading(false);
+  }
+
+  async function handleAddKey(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newKey.key_value) return;
+
+    const { error } = await supabase
+      .from('ai_keys')
+      .insert([newKey]);
+
+    if (!error) {
+      setShowAddModal(false);
+      setNewKey({ provider: 'gemini', key_value: '', quota_limit: 1500 });
+      fetchKeys();
+    } else {
+      alert('Erro ao adicionar chave: ' + error.message);
+    }
+  }
+
+  async function toggleStatus(id: string, currentStatus: string) {
+    const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
+    await supabase.from('ai_keys').update({ status: newStatus }).eq('id', id);
+    fetchKeys();
+  }
+
+  async function deleteKey(id: string) {
+    if (!window.confirm('Certeza que deseja remover esta chave?')) return;
+    await supabase.from('ai_keys').delete().eq('id', id);
+    fetchKeys();
+  }
+
+  const filteredKeys = keys.filter(k => 
+    k.key_value.toLowerCase().includes(search.toLowerCase()) || 
+    k.provider.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const stats = {
+    total: keys.length,
+    active: keys.filter(k => k.status === 'active').length,
+    quota_hit: keys.filter(k => k.status === 'quota_hit').length
+  };
+
+  if (loading && keys.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      {/* 📊 Header com Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
+               <Cpu size={24} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Total de Chaves</p>
+              <h3 className="text-2xl font-black text-slate-800">{stats.total}</h3>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+               <ShieldCheck size={24} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Ativas / Prontas</p>
+              <h3 className="text-2xl font-black text-slate-800">{stats.active}</h3>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-red-50 text-red-600 rounded-xl">
+               <AlertTriangle size={24} />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Cota Estourada</p>
+              <h3 className="text-2xl font-black text-slate-800">{stats.quota_hit}</h3>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 🔍 Ações e Busca */}
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="relative w-full md:w-96">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+          <input 
+            type="text" 
+            placeholder="Buscar por valor ou provedor..." 
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-100 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 transition-all shadow-sm"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <button 
+          onClick={() => setShowAddModal(true)}
+          className="w-full md:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-gray-900 border border-white/10 text-white rounded-xl font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"
+        >
+          <Plus size={18} /> Adicionar Nova Chave
+        </button>
+      </div>
+
+      {/* 📝 Lista de Chaves */}
+      <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-gray-50/50 border-b border-gray-50">
+                <th className="px-6 py-4 text-[11px] font-black text-gray-400 uppercase tracking-widest">Provedor</th>
+                <th className="px-6 py-4 text-[11px] font-black text-gray-400 uppercase tracking-widest">Valor da Chave</th>
+                <th className="px-6 py-4 text-[11px] font-black text-gray-400 uppercase tracking-widest text-center">Uso / Cota</th>
+                <th className="px-6 py-4 text-[11px] font-black text-gray-400 uppercase tracking-widest">Status</th>
+                <th className="px-6 py-4 text-[11px] font-black text-gray-400 uppercase tracking-widest text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {filteredKeys.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400 italic">Nenhuma chave encontrada...</td>
+                </tr>
+              ) : (
+                filteredKeys.map((k) => (
+                  <tr key={k.id} className="hover:bg-gray-50/30 transition-colors group">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+                         <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                            <Brain size={16} />
+                         </div>
+                         <span className="font-bold text-slate-800 capitalize text-sm">{k.provider}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+                        <code className="bg-gray-50 px-2 py-1 rounded text-xs text-gray-500 font-mono tracking-tighter">
+                          {k.key_value.substring(0, 10)}...{k.key_value.substring(k.key_value.length - 4)}
+                        </code>
+                        <button 
+                          onClick={() => {
+                            navigator.clipboard.writeText(k.key_value);
+                          }}
+                          className="opacity-0 group-hover:opacity-100 p-1.5 bg-white border border-gray-100 rounded-lg shadow-sm text-gray-400 hover:text-gray-900 transition-all"
+                        >
+                          <Info size={14} />
+                        </button>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-col items-center gap-1.5">
+                         <div className="w-24 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                            <div 
+                              className={`h-full rounded-full transition-all duration-1000 ${
+                                (k.usage_count / k.quota_limit) > 0.8 ? 'bg-red-500' : 'bg-emerald-500'
+                              }`}
+                              style={{ width: `${Math.min(100, (k.usage_count / k.quota_limit) * 100)}%` }}
+                            />
+                         </div>
+                         <span className="text-[10px] font-black text-gray-400 uppercase">
+                            {k.usage_count} / {k.quota_limit}
+                         </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                       {k.status === 'active' ? (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-black uppercase tracking-widest border border-emerald-100">
+                             <CheckCircle2 size={10} /> Ativa
+                          </div>
+                       ) : k.status === 'quota_hit' ? (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-red-50 text-red-600 rounded-full text-[10px] font-black uppercase tracking-widest border border-red-100">
+                             <AlertCircle size={10} /> Cota Hit
+                          </div>
+                       ) : (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-50 text-gray-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-gray-100">
+                             <ShieldAlert size={10} /> Inativa
+                          </div>
+                       )}
+                       {k.last_error_msg && (
+                         <div className="text-[9px] text-red-400 mt-1 max-w-[120px] truncate" title={k.last_error_msg}>
+                            Err: {k.last_error_msg}
+                         </div>
+                       )}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                       <div className="flex items-center justify-end gap-2">
+                          <button 
+                            onClick={() => toggleStatus(k.id, k.status)}
+                            className="p-2 bg-white border border-gray-100 rounded-xl shadow-sm text-gray-400 hover:text-indigo-600 transition-all"
+                            title={k.status === 'active' ? 'Pausar' : 'Ativar'}
+                          >
+                             <RefreshCcw size={16} />
+                          </button>
+                          <button 
+                            onClick={() => deleteKey(k.id)}
+                            className="p-2 bg-white border border-gray-100 rounded-xl shadow-sm text-gray-400 hover:text-red-600 transition-all"
+                            title="Remover"
+                          >
+                             <Trash2 size={16} />
+                          </button>
+                       </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 🪟 Modal Adicionar */}
+      <AnimatePresence>
+        {showAddModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+             <motion.div 
+               initial={{ opacity: 0 }}
+               animate={{ opacity: 1 }}
+               exit={{ opacity: 0 }}
+               className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" 
+               onClick={() => setShowAddModal(false)} 
+             />
+             <motion.div 
+               initial={{ opacity: 0, scale: 0.95, y: 20 }}
+               animate={{ opacity: 1, scale: 1, y: 0 }}
+               exit={{ opacity: 0, scale: 0.95, y: 20 }}
+               className="relative w-full max-w-lg bg-white rounded-[40px] p-8 shadow-2xl border border-white/10"
+             >
+                <div className="flex items-center gap-4 mb-8">
+                   <div className="w-12 h-12 bg-gray-900 text-white rounded-2xl flex items-center justify-center shadow-lg">
+                      <Key size={24} />
+                   </div>
+                   <div>
+                      <h2 className="text-2xl font-black text-slate-800 tracking-tight">Nova Chave de API</h2>
+                      <p className="text-sm text-slate-500 font-medium tracking-tight">Integre um novo provedor de inteligência artificial</p>
+                   </div>
+                </div>
+
+                <form onSubmit={handleAddKey} className="space-y-6">
+                   <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                         <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Provedor</label>
+                         <select 
+                           value={newKey.provider}
+                           onChange={(e) => setNewKey({...newKey, provider: e.target.value})}
+                           className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold focus:ring-4 focus:ring-primary/10 transition-all"
+                         >
+                            <option value="gemini">Google Gemini</option>
+                            <option value="openai">OpenAI (GPT)</option>
+                            <option value="claude">Claude (Anthropic)</option>
+                         </select>
+                      </div>
+                      <div className="space-y-2">
+                         <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Limite Diário</label>
+                         <input 
+                           type="number" 
+                           value={newKey.quota_limit}
+                           onChange={(e) => setNewKey({...newKey, quota_limit: parseInt(e.target.value)})}
+                           className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold focus:ring-4 focus:ring-primary/10 transition-all"
+                         />
+                      </div>
+                   </div>
+
+                   <div className="space-y-2">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Valor da Chave</label>
+                      <textarea 
+                        required
+                        placeholder="Ex: AIzaSyD..."
+                        value={newKey.key_value}
+                        onChange={(e) => setNewKey({...newKey, key_value: e.target.value})}
+                        className="w-full px-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-mono focus:ring-4 focus:ring-primary/10 transition-all min-h-[100px] resize-none"
+                      />
+                   </div>
+
+                   <div className="flex items-center gap-3 pt-4">
+                      <button 
+                        type="button"
+                        onClick={() => setShowAddModal(false)}
+                        className="flex-1 py-4 bg-slate-50 text-slate-500 font-black text-sm rounded-2xl hover:bg-slate-100 transition-all active:scale-95"
+                      >
+                         Cancelar
+                      </button>
+                      <button 
+                        type="submit"
+                        className="flex-[2] py-4 bg-gray-900 border border-white/10 text-white font-black text-sm rounded-2xl hover:bg-slate-800 transition-all shadow-xl active:scale-95"
+                      >
+                         Salvar Configuração
+                      </button>
+                   </div>
+                </form>
+             </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

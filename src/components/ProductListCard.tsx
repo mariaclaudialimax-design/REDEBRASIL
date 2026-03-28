@@ -84,127 +84,122 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group relative bg-white rounded-2xl md:rounded-[28px] p-4 md:p-5 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 flex items-start gap-4 md:gap-8 min-h-[140px] w-full overflow-hidden"
+      className="group relative bg-white rounded-2xl md:rounded-[32px] p-3 md:p-4 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 flex items-center gap-3 md:gap-5 min-h-[140px] w-full overflow-hidden"
     >
-      {/* 🖼️ Imagem Miniatura */}
-      <div className="relative w-28 h-28 md:w-36 md:h-36 shrink-0 bg-white rounded-2xl p-2 flex items-center justify-center overflow-hidden border border-gray-50/50">
+      {/* 🖼️ Imagem Miniatura - Reduzida para dar espaço ao texto */}
+      <div className="relative w-24 h-24 md:w-28 md:h-28 shrink-0 bg-white rounded-2xl p-2 flex items-center justify-center overflow-hidden border border-gray-50/50">
         <img
-          src={product.image_url}
+          src={product.image_url || 'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=32&auto=format&fit=crop&blur=50'}
           alt={product.name}
           className="w-full h-full object-contain mix-blend-multiply group-hover:scale-110 transition-transform duration-500"
           loading="lazy"
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=500&auto=format&fit=crop';
+          }}
         />
       </div>
 
       {/* 📝 Informações - Lado Direito */}
-      <div className="flex-grow flex flex-col justify-between self-stretch min-w-0">
+      <div className="flex-grow flex flex-col justify-center min-w-0 py-1">
         {/* Header Social */}
-        <div className="flex items-center justify-between mb-1">
-           <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+        <div className="flex items-center justify-between mb-0.5">
+           <span className="text-[10px] font-black text-blue-500/60 uppercase tracking-widest leading-none">
               {product.platform}
            </span>
         </div>
 
         {/* Título & Preço */}
-        <div className="space-y-1.5 mb-2">
-          <Link to={`/${product.slug}`} className="block group-hover:text-primary-dark transition-colors">
-            <h3 className="text-[14px] md:text-[16px] font-bold text-slate-800 line-clamp-2 leading-tight tracking-tight">
-              {product.name}
+        <div className="space-y-1 mb-2.5">
+          <Link to={`/${product.slug}`} className="block transition-colors">
+            <h3 className="text-[14px] md:text-[15px] font-bold text-slate-800 line-clamp-2 leading-tight tracking-tight group-hover:text-blue-600 capitalize">
+              {(product.name || '').toLowerCase()}
             </h3>
           </Link>
           
           <div className="flex items-center gap-2">
-             <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-                <span className="text-xl md:text-2xl font-black text-slate-900 tracking-tighter">
-                   <span className="text-[12px] md:text-sm mr-0.5">R$</span>
+             <div className="flex items-baseline gap-1 whitespace-nowrap">
+                <span className="text-lg md:text-xl font-black text-slate-900 tracking-tighter">
+                   <span className="text-[11px] md:text-xs mr-0.5">R$</span>
                    {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
-                {product.old_price > product.price && (
-                   <span className="text-[11px] font-medium text-gray-300 line-through">
-                      R$ {product.old_price.toLocaleString('pt-BR')}
-                   </span>
-                )}
              </div>
-             {/* Selinho de Desconto Minimalista ao lado do preço */}
+             {/* Selinho de Desconto Premium Unificado */}
              {discount > 0 && (
-                <div className="flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 rounded-md text-[10px] font-black text-emerald-600 border border-emerald-100/50">
-                   <Zap size={10} className="fill-emerald-500 text-emerald-500" />
-                   -{discount}%
+                <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-500/10 rounded-full text-[10px] font-black text-emerald-600 border border-emerald-500/10 shadow-sm animate-pulse-slow">
+                   <Zap size={10} className="fill-current" />
+                   {discount}% OFF
                 </div>
              )}
           </div>
         </div>
 
-        {/* 🔘 Ações - Rodapé (Estilo Pelando com nosso Share) */}
-        <div className="flex items-center justify-between gap-4 mt-auto border-t border-gray-50 pt-3">
-          <div className="flex items-center gap-3">
-             {/* Nosso WhatsApp Share Button & Menu */}
-             <div className="relative">
-                <button 
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setShowShareMenu(!showShareMenu);
-                  }}
-                  className="flex items-center justify-center w-8 h-8 bg-white border border-gray-100 rounded-full text-[#25D366] hover:bg-gray-50 transition-colors shadow-sm"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                </button>
+        {/* 🔘 Ações - Rodapé (CTR OTIMIZADO) */}
+        <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-gray-50/80">
+          {/* Share Button (WhatsApp Real) */}
+          <div className="relative shrink-0">
+             <button 
+               onClick={(e) => {
+                 e.preventDefault();
+                 e.stopPropagation();
+                 setShowShareMenu(!showShareMenu);
+               }}
+               className="flex items-center justify-center w-8 h-8 bg-emerald-50 text-[#25D366] rounded-full hover:bg-[#25D366] hover:text-white transition-all shadow-sm active:scale-90"
+             >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+             </button>
 
-                <AnimatePresence>
-                  {showShareMenu && (
-                    <>
-                      <div className="fixed inset-0 z-[60]" onClick={() => setShowShareMenu(false)} />
-                      <motion.div 
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute bottom-full left-0 mb-2 w-40 bg-white rounded-xl shadow-xl border border-gray-100 py-1.5 z-[70] overflow-hidden"
+             <AnimatePresence>
+               {showShareMenu && (
+                 <>
+                   <div className="fixed inset-0 z-[60]" onClick={() => setShowShareMenu(false)} />
+                   <motion.div 
+                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                     animate={{ opacity: 1, y: 0, scale: 1 }}
+                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                     className="absolute bottom-full left-0 mb-3 w-40 bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 z-[70] overflow-hidden"
+                   >
+                      <button 
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const text = `🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui: \n${window.location.origin}/r/${product.id.substring(0, 8)}`;
+                          window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
+                          setShowShareMenu(false);
+                        }}
+                        className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors"
                       >
-                         <button 
-                           onClick={(e) => {
-                             e.preventDefault();
-                             e.stopPropagation();
-                             const text = `🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui: \n${window.location.origin}/r/${product.id.substring(0, 8)}`;
-                             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
-                             setShowShareMenu(false);
-                           }}
-                           className="w-full px-3 py-2 flex items-center gap-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors"
-                         >
-                            <div className="w-6 h-6 flex items-center justify-center text-[#25D366]">
-                               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                            </div>
-                            Whatsapp
-                         </button>
-                         <button 
-                           onClick={(e) => {
-                             e.preventDefault();
-                             e.stopPropagation();
-                             const url = `${window.location.origin}/r/${product.id.substring(0, 8)}`;
-                             navigator.clipboard.writeText(url);
-                             alert('Link encurtado copiado!');
-                             setShowShareMenu(false);
-                           }}
-                           className="w-full px-3 py-2 flex items-center gap-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-50"
-                         >
-                            <div className="w-6 h-6 flex items-center justify-center text-[#2563EB]">
-                               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            </div>
-                            Copiar link
-                         </button>
-                      </motion.div>
-                    </>
-                  )}
-                </AnimatePresence>
-             </div>
+                         <div className="w-5 h-5 flex items-center justify-center text-[#25D366]">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                         </div>
+                         Whatsapp
+                      </button>
+                      <button 
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const url = `${window.location.origin}/r/${product.id.substring(0, 8)}`;
+                          navigator.clipboard.writeText(url);
+                          setShowShareMenu(false);
+                        }}
+                        className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-50"
+                      >
+                         <div className="w-5 h-5 flex items-center justify-center text-[#2563EB]">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                         </div>
+                         Copiar link
+                      </button>
+                   </motion.div>
+                 </>
+               )}
+             </AnimatePresence>
           </div>
 
-          {/* CTA Principal com Margem à Direita */}
+          {/* CTA Principal - SÓLIDO E DESTAQUE */}
           <Link
             to={`/${product.slug}`}
-            className="px-4 md:px-6 py-2 bg-white border border-gray-200 hover:border-[#2563EB] text-slate-700 font-bold text-[11px] md:text-xs rounded-full flex items-center gap-2 transition-all group/btn shadow-sm hover:translate-x-0.5 mr-2 md:mr-4"
+            className="flex-1 px-4 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-black text-[12px] rounded-xl flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] shadow-lg shadow-blue-500/15 whitespace-nowrap"
           >
-            Ver oferta <ChevronRight size={14} className="text-[#2563EB]" />
+            Ver oferta <ChevronRight size={14} strokeWidth={3} />
           </Link>
         </div>
       </div>

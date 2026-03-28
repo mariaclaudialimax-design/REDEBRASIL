@@ -143,7 +143,7 @@ export function AutomationTab() {
                     onClick={() => setSettings({ ...settings, min_commission: val })}
                     className={`px-6 py-3 rounded-xl font-bold text-xs transition-all ${
                       settings.min_commission === val 
-                      ? 'bg-primary text-gray-900 shadow-md shadow-primary/20 scale-105' 
+                      ? 'bg-primary text-white shadow-md shadow-primary/20 scale-105' 
                       : 'bg-gray-50 text-gray-400 hover:bg-gray-100'
                     }`}
                   >
@@ -231,7 +231,7 @@ export function AutomationTab() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="w-full md:w-auto flex items-center justify-center gap-3 bg-primary text-gray-900 px-12 py-5 rounded-2xl font-black uppercase text-xs tracking-[0.2em] hover:bg-white transition-all shadow-lg active:scale-95 disabled:opacity-50"
+          className="w-full md:w-auto flex items-center justify-center gap-3 bg-primary text-white px-12 py-5 rounded-2xl font-black uppercase text-xs tracking-[0.2em] hover:bg-white transition-all shadow-lg active:scale-95 disabled:opacity-50"
         >
           {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
           Salvar Configurações
