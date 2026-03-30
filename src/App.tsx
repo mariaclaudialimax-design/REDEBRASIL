@@ -1,15 +1,10 @@
 import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { Home } from './pages/Home';
+import { CategoryPage } from './pages/CategoryPage';
 import { ProductDetail } from './pages/ProductDetail';
 import { Redirect } from './pages/Redirect';
-import { Coupons } from './pages/Coupons';
-import Profile from './pages/Profile';
-import { AdminLogin } from './pages/AdminLogin';
-import { AdminDashboard } from './pages/AdminDashboard';
-import { TermsOfUse } from './pages/legal/TermsOfUse';
-import { PrivacyPolicy } from './pages/legal/PrivacyPolicy';
-import { Disclaimer } from './pages/legal/Disclaimer';
 import { useTrackingParams } from './hooks/useTrackingParams';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -18,7 +13,16 @@ import { BannerRenderer } from './components/BannerRenderer';
 import { HeroSlider } from './components/HeroSlider';
 import { LogOut, LayoutDashboard, ShoppingBag, MessageCircle } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { getSettings } from './lib/tracking';
+import { getSettings, initAdvancedTracking, trackPageView } from './lib/tracking';
+
+const Coupons = lazy(() => import('./pages/Coupons').then((module) => ({ default: module.Coupons })));
+const Profile = lazy(() => import('./pages/Profile'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin').then((module) => ({ default: module.AdminLogin })));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
+const TermsOfUse = lazy(() => import('./pages/legal/TermsOfUse').then((module) => ({ default: module.TermsOfUse })));
+const PrivacyPolicy = lazy(() => import('./pages/legal/PrivacyPolicy').then((module) => ({ default: module.PrivacyPolicy })));
+const Disclaimer = lazy(() => import('./pages/legal/Disclaimer').then((module) => ({ default: module.Disclaimer })));
+const Contact = lazy(() => import('./pages/Contact').then((module) => ({ default: module.Contact })));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -43,10 +47,7 @@ function AppContent() {
         const gaId = settings?.ga_id || import.meta.env.VITE_GA4_MEASUREMENT_ID;
 
         if (window.fbq && pixelId) {
-          // Initialize tracking properly via lib function
-          import('./lib/tracking').then(({ initAdvancedTracking }) => {
-            initAdvancedTracking(pixelId);
-          });
+          initAdvancedTracking(pixelId);
           console.log('Pixel Initialized:', pixelId);
         }
         
@@ -64,9 +65,7 @@ function AppContent() {
   // Track PageView on route change via centralized tracking
   useEffect(() => {
     if (!isDashboardRoute) {
-      import('./lib/tracking').then(({ trackPageView }) => {
-        trackPageView(location.pathname);
-      });
+      trackPageView(location.pathname);
     }
   }, [location.pathname, isDashboardRoute]);
 
@@ -96,28 +95,32 @@ function AppContent() {
       )}
 
       <main className="flex-grow bg-[#F5F5F5]">
-        <Routes>
-          <Route path="/" element={
-            <MainLayout topContent={
-              <HeroSlider />
-            }>
-              <Home 
-                searchQuery={searchQuery} 
-                selectedPlatform={selectedPlatform}
-                onPlatformSelect={setSelectedPlatform}
-              />
-            </MainLayout>
-          } />
-          <Route path="/cupons" element={<MainLayout><Coupons /></MainLayout>} />
-          <Route path="/perfil" element={<Profile />} />
-          <Route path="/admin" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          <Route path="/termos-de-uso" element={<TermsOfUse />} />
-          <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
-          <Route path="/aviso-legal" element={<Disclaimer />} />
-          <Route path="/r/:id" element={<Redirect />} />
-          <Route path="/:slug" element={<ProductDetail />} />
-        </Routes>
+        <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center text-slate-400 font-bold">Carregando...</div>}>
+          <Routes>
+            <Route path="/" element={
+              <MainLayout topContent={
+                <HeroSlider />
+              }>
+                <Home 
+                  searchQuery={searchQuery} 
+                  selectedPlatform={selectedPlatform}
+                  onPlatformSelect={setSelectedPlatform}
+                />
+              </MainLayout>
+            } />
+            <Route path="/cupons" element={<MainLayout><Coupons /></MainLayout>} />
+            <Route path="/perfil" element={<Profile />} />
+            <Route path="/admin" element={<AdminLogin />} />
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/termos-de-uso" element={<TermsOfUse />} />
+            <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
+            <Route path="/aviso-legal" element={<Disclaimer />} />
+            <Route path="/contato" element={<MainLayout><Contact /></MainLayout>} />
+            <Route path="/r/:id" element={<Redirect />} />
+            <Route path="/categoria/:categorySlug" element={<MainLayout><CategoryPage /></MainLayout>} />
+            <Route path="/:slug" element={<ProductDetail />} />
+          </Routes>
+        </Suspense>
       </main>
 
       {!isDashboardRoute && (

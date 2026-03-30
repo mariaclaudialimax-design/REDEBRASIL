@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { CATEGORY_OPTIONS } from './api/category-utils.js';
 
 // Gerador Dinâmico de Sitemap para SEO Explosivo 🚀🇧🇷🎯
 export async function onRequestGet(context) {
@@ -26,6 +27,25 @@ export async function onRequestGet(context) {
         <changefreq>daily</changefreq>
         <priority>0.8</priority>
     </url>`;
+
+    CATEGORY_OPTIONS.forEach((category) => {
+      const slug = category
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/&/g, ' e ')
+        .replace(/[^\w\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-');
+
+      xml += `
+    <url>
+        <loc>${siteUrl}/categoria/${slug}</loc>
+        <changefreq>daily</changefreq>
+        <priority>0.8</priority>
+    </url>`;
+    });
 
     // Inserir cada produto no sitemap
     if (products) {

@@ -24,7 +24,7 @@ export async function onRequestGet(context) {
     const { data: platforms, error: pError } = await supabase
       .from('products')
       .select('platform')
-      .neq('platform', null);
+      .not('platform', 'is', null);
 
     if (pError) throw pError;
 

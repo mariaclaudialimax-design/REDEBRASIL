@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'motion/react';
+import { SITE_INFO } from '@/src/lib/site';
 
 export function Disclaimer() {
   return (
@@ -48,6 +49,16 @@ export function Disclaimer() {
             <p>
               Todas as marcas registradas, logotipos e nomes de produtos mencionados neste site são de propriedade de seus respectivos donos. O uso desses nomes, marcas e logotipos não implica endosso.
             </p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">5. Informações da Empresa</h2>
+            <ul className="space-y-2">
+              {SITE_INFO.supportEmail ? <li>Email: {SITE_INFO.supportEmail}</li> : null}
+              {SITE_INFO.supportPhone ? <li>Telefone/WhatsApp: {SITE_INFO.supportPhone}</li> : null}
+              {SITE_INFO.addressCityState ? <li>Localização: {SITE_INFO.addressCityState}</li> : null}
+              {SITE_INFO.cnpj ? <li>CNPJ: {SITE_INFO.cnpj}</li> : null}
+            </ul>
           </section>
         </div>
       </motion.div>

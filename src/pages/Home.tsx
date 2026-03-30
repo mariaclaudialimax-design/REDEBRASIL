@@ -29,21 +29,21 @@ const fetcher = async (url: string) => {
       const limit = parseInt(urlObj.searchParams.get('limit') || '20');
       const offset = (page - 1) * limit;
       
-      let query = supabase.from('products').select('*', { count: 'exact' });
+      let query = supabase.from('products').select('id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,created_at');
       if (platform && platform !== 'null') {
         query = query.ilike('platform', platform);
       }
       
-      const { data, error, count } = await query
+      const { data, error } = await query
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
         
       if (error) throw error;
-      return { data: data || [], count };
+      return { data: data || [], count: data?.length || 0 };
     }
     
     if (path === '/api/platforms') {
-      const { data, error } = await supabase.from('products').select('platform');
+      const { data, error } = await supabase.from('products').select('platform').not('platform', 'is', null);
       if (error) throw error;
       const validPlatforms = data?.map(p => p.platform).filter(Boolean) || [];
       return [...new Set(validPlatforms)];

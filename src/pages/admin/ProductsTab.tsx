@@ -192,9 +192,8 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     try {
       const { error } = await supabase.from('products').delete().eq('id', id);
       if (error) throw error;
-      
-      // Forces a cache refresh after deletion by calling our sync logic or clearing it
-      // For now, next save will refresh all, or we could add a dedicated delete-product function
+
+      await fetch('/api/invalidate-products-cache', { method: 'POST' }).catch(() => {});
       await fetchProducts();
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message);

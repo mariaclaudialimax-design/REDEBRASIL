@@ -6,6 +6,7 @@ import {
   resolveCategory,
   needsCategoryBackfill,
 } from './category-utils.js';
+import { bumpProductsCacheVersion } from './cache-utils.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -70,6 +71,7 @@ export async function onRequestPost(context) {
           .eq('id', product.id);
 
         if (updateError) throw updateError;
+        await bumpProductsCacheVersion(env);
 
         const inputHash = String(product.name || '').toLowerCase().trim();
         if (inputHash) {

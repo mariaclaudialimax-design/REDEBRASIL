@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'motion/react';
+import { SITE_INFO } from '@/src/lib/site';
 
 export function PrivacyPolicy() {
   return (
@@ -49,6 +50,12 @@ export function PrivacyPolicy() {
             <p>
               Se você tiver dúvidas sobre nossa política de privacidade, entre em contato conosco através de nossos canais oficiais.
             </p>
+            <ul className="mt-4 space-y-2">
+              {SITE_INFO.supportEmail ? <li>Email: {SITE_INFO.supportEmail}</li> : null}
+              {SITE_INFO.supportPhone ? <li>Telefone/WhatsApp: {SITE_INFO.supportPhone}</li> : null}
+              {SITE_INFO.addressCityState ? <li>Localização: {SITE_INFO.addressCityState}</li> : null}
+              {SITE_INFO.cnpj ? <li>CNPJ: {SITE_INFO.cnpj}</li> : null}
+            </ul>
           </section>
         </div>
       </motion.div>

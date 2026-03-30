@@ -18,7 +18,7 @@ export function Redirect() {
       
       const { data, error } = await supabase
         .from('products')
-        .select('*')
+        .select('id,affiliate_url,product_link,name,price,coupon_code,platform')
         .or(`id.eq.${id},id.ilike.${id}%`)
         .single();
         

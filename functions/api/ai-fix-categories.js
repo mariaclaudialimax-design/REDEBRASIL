@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
+import { bumpProductsCacheVersion } from './cache-utils.js';
 
 // Endpoint otimizado: corrige APENAS a categoria de um produto.
 // Prompt mínimo = menor custo de tokens.
@@ -49,6 +50,7 @@ export async function onRequestPost(context) {
 
           // Atualizar produto
           await supabase.from('products').update({ category: newCategory }).eq('id', productId);
+          await bumpProductsCacheVersion(env);
 
           // Atualizar também o cache se existir
           const inputHash = product.name.toLowerCase().trim();

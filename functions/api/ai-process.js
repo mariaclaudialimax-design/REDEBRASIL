@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
+import { bumpProductsCacheVersion } from './cache-utils.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -22,10 +23,11 @@ export async function onRequestPost(context) {
       if (cached) {
         const cachedCategory = normalizeCategory(cached.ai_category) || resolveCategory(product);
         // Aplica o cache ao produto se necessário
-        await supabase.from('products').update({ 
-          name: cached.clean_title, 
-          category: cachedCategory
-        }).eq('id', productId);
+          await supabase.from('products').update({ 
+            name: cached.clean_title, 
+            category: cachedCategory
+          }).eq('id', productId);
+          await bumpProductsCacheVersion(env);
         
         return new Response(JSON.stringify({ success: true, from_cache: true, product: { name: cached.clean_title, category: cachedCategory } }), {
           headers: { 'Content-Type': 'application/json' }
@@ -69,6 +71,7 @@ export async function onRequestPost(context) {
 
           // Atualizar produto
           await supabase.from('products').update({ name: cleanTitle, category: aiCategory || resolveCategory(product) }).eq('id', productId);
+          await bumpProductsCacheVersion(env);
 
           // Salvar cache
           await supabase.from('ai_cache').upsert({

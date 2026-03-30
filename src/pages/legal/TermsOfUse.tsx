@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'motion/react';
+import { SITE_INFO } from '@/src/lib/site';
 
 export function TermsOfUse() {
   return (
@@ -58,6 +59,19 @@ export function TermsOfUse() {
             <p>
               Reservamo-nos o direito de modificar estes termos a qualquer momento, sem aviso prévio. Recomendamos a consulta periódica desta página.
             </p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">6. Contato Institucional</h2>
+            <p>
+              Para dúvidas institucionais, atendimento ou assuntos comerciais, utilize os canais oficiais abaixo:
+            </p>
+            <ul className="mt-4 space-y-2">
+              {SITE_INFO.supportEmail ? <li>Email: {SITE_INFO.supportEmail}</li> : null}
+              {SITE_INFO.supportPhone ? <li>Telefone/WhatsApp: {SITE_INFO.supportPhone}</li> : null}
+              {SITE_INFO.addressCityState ? <li>Localização: {SITE_INFO.addressCityState}</li> : null}
+              {SITE_INFO.cnpj ? <li>CNPJ: {SITE_INFO.cnpj}</li> : null}
+            </ul>
           </section>
         </div>
       </motion.div>
