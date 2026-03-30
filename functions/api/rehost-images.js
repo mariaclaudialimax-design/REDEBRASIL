@@ -3,21 +3,25 @@ import { createClient } from '@supabase/supabase-js';
 export async function onRequestGet(context) {
   const { env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  
+  // Tente obter a URL pública do R2 de uma variável de ambiente, ou use um fallback
+  // O ideal é você colocar R2_PUBLIC_DOMAIN no seu painel da Cloudflare
+  const r2PublicUrl = env.R2_PUBLIC_DOMAIN || 'https://pub-your-id.r2.dev'; 
 
   try {
-    // 1. Find products with external images
-    // We look for anything that doesn't contain our supabase URL in the image_url
+    // 1. Busca produtos que ainda usam imagens externas ou do Supabase antigo
+    // Queremos migrar tudo para o R2 (identificado pelo domínio no r2PublicUrl)
     const { data: products, error: fetchError } = await supabase
       .from('products')
       .select('id, image_url, name')
-      .not('image_url', 'ilike', `%${env.SUPABASE_URL.split('//')[1]}%`)
-      .limit(20); // Process in small batches to avoid timeout
+      .not('image_url', 'ilike', `%${r2PublicUrl.split('//')[1]}%`)
+      .limit(15); 
 
     if (fetchError) throw fetchError;
 
     if (!products || products.length === 0) {
       return new Response(JSON.stringify({ 
-        message: 'Todos os produtos já estão com imagens internas! ✅',
+        message: 'Todas as imagens já estão no Cloudflare R2! 🚀✨',
         remaining: 0 
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
@@ -26,54 +30,48 @@ export async function onRequestGet(context) {
     
     for (const product of products) {
       try {
+        console.log(`Processando: ${product.name}`);
+        
         const imageRes = await fetch(product.image_url, {
            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' }
         });
         
         if (!imageRes.ok) throw new Error(`Status ${imageRes.status}`);
 
-        const blob = await imageRes.blob();
+        const arrayBuffer = await imageRes.arrayBuffer();
         const contentType = imageRes.headers.get('content-type') || 'image/jpeg';
         const ext = contentType.split('/')[1] || 'jpg';
-        const fileName = `remotemigration/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
+        
+        // Nome único para o arquivo no bucket
+        const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
 
-        const { error: uploadError } = await supabase.storage
-          .from('images')
-          .upload(fileName, blob, { contentType, upsert: true });
+        // 🚀 UPLOAD PARA O CLOUDFLARE R2
+        await env.IMAGES_BUCKET.put(fileName, arrayBuffer, {
+          httpMetadata: { contentType: contentType }
+        });
 
-        if (uploadError) throw uploadError;
+        // Monta a URL final baseada no seu domínio público do R2
+        const newImageUrl = `${r2PublicUrl}/${fileName}`;
 
-        const { data: { publicUrl } } = supabase.storage.from('images').getPublicUrl(fileName);
-
+        // Atualiza no banco de dados
         const { error: updateError } = await supabase
           .from('products')
-          .update({ image_url: publicUrl })
+          .update({ image_url: newImageUrl })
           .eq('id', product.id);
 
         if (updateError) throw updateError;
 
-        results.push({ name: product.name, status: 'Migrado ✅' });
+        results.push({ name: product.name, status: 'Migrado para R2 ✅' });
 
       } catch (err) {
         results.push({ name: product.name, status: `Erro: ${err.message} ❌` });
       }
     }
 
-    // Refresh KV Cache after batch
-    const { data: freshList } = await supabase
-      .from('products')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(100);
-      
-    if (freshList && env.PRODUCT_CACHE) {
-      await env.PRODUCT_CACHE.put('all_products', JSON.stringify(freshList));
-    }
-
     return new Response(JSON.stringify({
-      message: `${results.length} imagens processadas nesta rodada.`,
+      message: `${results.length} imagens movidas para o Cloudflare R2.`,
       results,
-      hint: 'Se ainda houver produtos externos, atualize esta página para processar o próximo lote.'
+      hint: 'O R2 agora é o seu armazenamento principal de alta performance.'
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
   } catch (err) {

@@ -8,22 +8,38 @@ export async function onRequestPost(context) {
     const { productData, id, whatsapp_notify, telegram_notify } = await request.json();
 
     // --- CAPTURE REMOTE IMAGE ---
-    if (productData.image_url && !productData.image_url.includes(env.SUPABASE_URL)) {
+    if (productData.image_url && !productData.image_url.includes(env.SUPABASE_URL) && !productData.image_url.includes('pub-')) {
       try {
         const imageRes = await fetch(productData.image_url, {
           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
         });
+        
         if (imageRes.ok) {
-          const blob = await imageRes.blob();
           const contentType = imageRes.headers.get('content-type') || 'image/jpeg';
           const ext = contentType.split('/')[1] || 'jpg';
+          const arrayBuffer = await imageRes.arrayBuffer();
           const fileName = `remote/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-          const { error: uploadError } = await supabase.storage
-            .from('images')
-            .upload(fileName, blob, { contentType, cacheControl: '3600', upsert: true });
-          if (!uploadError) {
-            const { data: { publicUrl } } = supabase.storage.from('images').getPublicUrl(fileName);
-            productData.image_url = publicUrl;
+
+          // 🚀 1. Tentar Cloudflare R2 primeiro (Custo Zero!)
+          if (env.IMAGES_BUCKET && env.R2_PUBLIC_DOMAIN) {
+             await env.IMAGES_BUCKET.put(fileName, arrayBuffer, {
+                httpMetadata: { contentType: contentType }
+             });
+             productData.image_url = `${env.R2_PUBLIC_DOMAIN.replace(/\/$/, '')}/${fileName}`;
+             console.log('[R2] Imagem capturada com sucesso no Cloudflare!');
+          } 
+          // 🛡️ 2. Fallback para Supabase se o R2 não estiver configurado
+          else {
+             const blob = new Blob([arrayBuffer], { type: contentType });
+             const { error: uploadError } = await supabase.storage
+               .from('images')
+               .upload(fileName, blob, { contentType, cacheControl: '3600', upsert: true });
+             
+             if (!uploadError) {
+               const { data: { publicUrl } } = supabase.storage.from('images').getPublicUrl(fileName);
+               productData.image_url = publicUrl;
+               console.log('[Supabase] Imagem capturada (Fallback ativo).');
+             }
           }
         }
       } catch (imgErr) {
@@ -33,36 +49,38 @@ export async function onRequestPost(context) {
 
     // --- HELPER: CLEAN TITLE & AI GENERATION ---
     async function getAIEnhancements(rawTitle, rawPrice) {
-      const inputHash = rawTitle.toLowerCase().trim(); // Simplificado: usa o próprio título como chave de cache
+      const inputHash = rawTitle.toLowerCase().trim();
       
-      // 🕵️‍♂️ 1. VERIFICAR CACHE (Economia de Tokens!)
-      const { data: cached } = await supabase
-        .from('ai_cache')
-        .select('*')
-        .eq('input_hash', inputHash)
-        .single();
-      
-      if (cached) {
-        console.log('[AI Cache] HIT! Economizando tokens para:', rawTitle);
-        return { 
-          cleanTitle: cached.clean_title, 
-          aiCaption: cached.ai_caption, 
-          aiCategory: cached.ai_category 
-        };
-      }
+      // 🕵️‍♂️ 1. VERIFICAR CACHE
+      const { data: cached } = await supabase.from('ai_cache').select('*').eq('input_hash', inputHash).single();
+      if (cached) return { cleanTitle: cached.clean_title, aiCaption: cached.ai_caption, aiCategory: cached.ai_category };
 
-      let cleanTitle = rawTitle.split(' ').filter((w, i, s) => s.indexOf(w) === i).join(' ').trim();
+      // ⚙️ BUSCAR CONFIGS DE IA (Switches do Painel)
+      const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
+      
+      let cleanTitle = rawTitle;
       let aiCaption = null, aiCategory = null;
 
-      // 🔄 2. ROTAÇÃO DE CHAVES (Se não tiver no cache)
       const { data: dbKeys } = await supabase.from('ai_keys').select('*').eq('status', 'active').order('last_used_at', { ascending: true });
       const apiKeys = dbKeys || [];
 
       if (apiKeys.length > 0) {
         for (const keyObj of apiKeys) {
           try {
-            // PROMPT ENXUTO (Economiza até 60% de tokens de entrada)
-            const prompt = `Responda JSON {"title":"limpo máx 50 carac","caption":"gancho informal c/ emojis","category":"Eletrônicos|Casa|Moda|Beleza|Brinquedos|Esportes|Automotivo|Bebês|Alimentos"}. Produto: ${rawTitle} - R$ ${rawPrice}`;
+            // 🧠 CONSTRUÇÃO DO PROMPT DINÂMICO
+            let instructions = [];
+            if (settings?.ai_correct_titles) instructions.push("Limpe o nome do produto (máx 50 carac)");
+            if (settings?.ai_auto_category) instructions.push("Categorize em: Eletrônicos|Casa|Moda|Beleza|Brinquedos|Esportes|Automotivo|Bebês|Alimentos");
+            
+            if (settings?.ai_caption_jokes) {
+              instructions.push("Crie uma legenda com gancho informal, emojis e bom humor para WhatsApp.");
+            } else {
+              instructions.push("Crie uma legenda séria, curta e direta ao ponto, sem piadas ou floreios.");
+            }
+
+            if (settings?.ai_eco_mode) instructions.push("Seja extremamente breve para economizar tokens.");
+
+            const prompt = `Responda JSON {"title":"...", "caption":"...", "category":"..."}. Instruções: ${instructions.join(". ")}. Produto: ${rawTitle} - R$ ${rawPrice}`;
 
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${keyObj.key_value}`, {
               method: 'POST',

@@ -25,16 +25,60 @@ export function AIKeysTab() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [search, setSearch] = useState('');
   
-  // States for new key form
   const [newKey, setNewKey] = useState({
     provider: 'gemini',
     key_value: '',
     quota_limit: 1500
   });
 
+  // ⚙️ AI Settings State
+  const [aiSettings, setAiSettings] = useState<any>({
+    ai_correct_titles: true,
+    ai_auto_category: true,
+    ai_caption_jokes: false,
+    ai_eco_mode: true
+  });
+
   useEffect(() => {
     fetchKeys();
+    fetchAISettings();
   }, []);
+
+  async function fetchAISettings() {
+    const { data } = await supabase.from('settings').select('*').eq('id', 'global').single();
+    if (data) {
+      setAiSettings({
+        ai_correct_titles: data.ai_correct_titles ?? true,
+        ai_auto_category: data.ai_auto_category ?? true,
+        ai_caption_jokes: data.ai_caption_jokes ?? false,
+        ai_eco_mode: data.ai_eco_mode ?? true
+      });
+    }
+  }
+
+  async function updateAISetting(field: string, value: boolean) {
+    setAiSettings((prev: any) => ({ ...prev, [field]: value }));
+    await supabase.from('settings').update({ [field]: value }).eq('id', 'global');
+  }
+
+  // 🧩 Switch Component
+  function AIControlSwitch({ label, description, field }: { label: string, description: string, field: string }) {
+    const enabled = aiSettings[field];
+    return (
+      <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-2xl hover:bg-white transition-all group">
+         <div>
+            <p className="text-sm font-black text-slate-800 tracking-tight">{label}</p>
+            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{description}</p>
+         </div>
+         <button 
+           onClick={() => updateAISetting(field, !enabled)}
+           className={`w-12 h-6 rounded-full transition-all relative ${enabled ? 'bg-indigo-600' : 'bg-slate-200'}`}
+         >
+            <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all shadow-sm ${enabled ? 'left-7' : 'left-1'}`} />
+         </button>
+      </div>
+    );
+  }
 
   async function fetchKeys() {
     setLoading(true);
@@ -152,6 +196,42 @@ export function AIKeysTab() {
         >
           <Plus size={18} /> Adicionar Nova Chave
         </button>
+      </div>
+
+      {/* 🧠 AI Optimization Settings */}
+      <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm p-8">
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center">
+            <Brain size={20} />
+          </div>
+          <div>
+            <h3 className="font-black text-slate-800 tracking-tight">Configurações de Automação</h3>
+            <p className="text-xs text-slate-500 font-medium tracking-tight">Defina como a inteligência artificial deve agir nos novos produtos</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+           <AIControlSwitch 
+             label="Corrigir Títulos" 
+             description="Limpa nomes de produtos"
+             field="ai_correct_titles"
+           />
+           <AIControlSwitch 
+             label="Ajustar Categorias" 
+             description="Organização automática"
+             field="ai_auto_category"
+           />
+           <AIControlSwitch 
+             label="Copy Criativa" 
+             description="Piadinhas nos posts"
+             field="ai_caption_jokes"
+           />
+           <AIControlSwitch 
+             label="Modo Econômico" 
+             description="Consumo mínimo de IA"
+             field="ai_eco_mode"
+           />
+        </div>
       </div>
 
       {/* 📝 Lista de Chaves */}
