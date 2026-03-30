@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useInView } from 'react-intersection-observer';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { BannerRenderer } from '@/src/components/BannerRenderer';
+import { HomeEditorial } from '@/src/components/home/HomeEditorial';
 import useSWR from 'swr';
 
 const fetcher = async (url: string) => {
@@ -116,6 +117,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   const products = allProducts;
   const loading = productsLoading && page === 1;
   const loadingMore = productsLoading && page > 1;
+  const USE_HOME_REBRAND = import.meta.env.VITE_HOME_REBRAND !== 'false';
 
   useEffect(() => {
     if (location.state?.platform !== undefined && onPlatformSelect) {
@@ -160,6 +162,24 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       "query-input": "required name=search_term_string"
     }
   };
+
+  if (USE_HOME_REBRAND) {
+    return (
+      <div className="w-full">
+        <HomeEditorial
+          products={products}
+          loading={loading}
+          loadingMore={loadingMore}
+          searchQuery={searchQuery}
+          featuredCoupons={featuredCoupons}
+          availablePlatforms={availablePlatforms}
+          selectedPlatform={selectedPlatform}
+          onPlatformSelect={onPlatformSelect}
+          loadMoreRef={loadMoreRef}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 w-full">
