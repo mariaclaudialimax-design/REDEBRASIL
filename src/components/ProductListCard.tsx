@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Product } from '@/src/types';
 import { supabase } from '@/src/lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
-import { MessageSquare, ExternalLink, TrendingUp, Clock, Bookmark, BookmarkCheck, Heart, ChevronRight, Zap } from 'lucide-react';
+import { MessageSquare, ExternalLink, TrendingUp, Clock, Bookmark, BookmarkCheck, Heart, ChevronRight, Zap, CheckCircle2 } from 'lucide-react';
 
 interface ProductListCardProps {
   product: Product;
@@ -84,7 +84,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group relative bg-white rounded-2xl md:rounded-[32px] p-3 md:p-4 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 flex items-center gap-3 md:gap-5 min-h-[140px] w-full overflow-hidden"
+      className="group relative bg-white rounded-2xl md:rounded-[32px] p-3 md:p-4 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 flex items-center gap-3 md:gap-5 min-h-[140px] w-full"
     >
       {/* 🖼️ Imagem Miniatura - Reduzida para dar espaço ao texto */}
       <div className="relative w-24 h-24 md:w-28 md:h-28 shrink-0 bg-white rounded-2xl p-2 flex items-center justify-center overflow-hidden border border-gray-50/50">
@@ -101,35 +101,33 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
 
       {/* 📝 Informações - Lado Direito */}
       <div className="flex-grow flex flex-col justify-center min-w-0 py-1">
-        {/* Header Social */}
-        <div className="flex items-center justify-between mb-0.5">
-           <span className="text-[10px] font-black text-blue-500/60 uppercase tracking-widest leading-none">
-              {product.platform}
-           </span>
-        </div>
+        {/* Título */}
+        <Link to={`/${product.slug}`} className="block transition-colors mb-1.5">
+          <h3 className="text-[14px] md:text-[15px] font-extrabold text-slate-800 line-clamp-2 leading-tight tracking-tight group-hover:text-blue-600 capitalize">
+            {(product.name || '').toLowerCase()}
+          </h3>
+        </Link>
 
-        {/* Título & Preço */}
-        <div className="space-y-1 mb-2.5">
-          <Link to={`/${product.slug}`} className="block transition-colors">
-            <h3 className="text-[14px] md:text-[15px] font-bold text-slate-800 line-clamp-2 leading-tight tracking-tight group-hover:text-blue-600 capitalize">
-              {(product.name || '').toLowerCase()}
-            </h3>
-          </Link>
-          
-          <div className="flex items-center gap-2">
-             <div className="flex items-baseline gap-1 whitespace-nowrap">
-                <span className="text-lg md:text-xl font-black text-slate-900 tracking-tighter">
-                   <span className="text-[11px] md:text-xs mr-0.5">R$</span>
-                   {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </span>
-             </div>
-             {/* Selinho de Desconto Premium Unificado */}
-             {discount > 0 && (
-                <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-500/10 rounded-full text-[10px] font-black text-emerald-600 border border-emerald-500/10 shadow-sm animate-pulse-slow">
-                   <Zap size={10} className="fill-current" />
-                   {discount}% OFF
-                </div>
-             )}
+        {/* Preço & Loja (Refinado) */}
+        <div className="flex items-center gap-2.5 mb-2.5 flex-wrap">
+          <div className="flex items-baseline gap-0.5">
+            <span className="text-blue-600 font-bold text-[11px] md:text-xs">R$</span>
+            <span className="text-blue-600 font-black text-xl md:text-2xl leading-none">
+              {Math.floor(product.price).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+              {(product.price % 1 !== 0) && (
+                <span className="text-sm font-bold opacity-80">,{Math.round((product.price % 1) * 100).toString().padStart(2, '0')}</span>
+              )}
+            </span>
+          </div>
+
+          <span className="text-gray-300 font-light text-sm">|</span>
+
+          <div className="flex items-center gap-1 text-[11px] md:text-xs">
+            <span className="text-gray-400 font-medium">Vendido por</span>
+            <span className="text-slate-800 font-extrabold flex items-center gap-1 capitalize">
+              {product.platform.toLowerCase()}
+              <CheckCircle2 size={13} className="text-blue-500" />
+            </span>
           </div>
         </div>
 
@@ -194,12 +192,12 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
              </AnimatePresence>
           </div>
 
-          {/* CTA Principal - SÓLIDO E DESTAQUE */}
+          {/* CTA Principal - PEQUENO, DIREITA, BRANCO COM TEXTO AZUL */}
           <Link
             to={`/${product.slug}`}
-            className="flex-1 px-4 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-black text-[12px] rounded-xl flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] shadow-lg shadow-blue-500/15 whitespace-nowrap"
+            className="px-4 py-2 bg-white border border-blue-100/50 hover:bg-blue-50 text-blue-600 font-bold text-[11px] rounded-full flex items-center justify-center gap-1 transition-all active:scale-[0.98] shadow-sm whitespace-nowrap"
           >
-            Ver oferta <ChevronRight size={14} strokeWidth={3} />
+            Ver oferta <ChevronRight size={12} strokeWidth={3} />
           </Link>
         </div>
       </div>

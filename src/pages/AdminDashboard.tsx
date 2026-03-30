@@ -21,31 +21,38 @@ export function AdminDashboard() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    checkUser();
-  }, []);
-
-  async function checkUser() {
-    try {
-      const { data: { session }, error } = await supabase.auth.getSession();
-      if (error || !session) {
+    // Inicializa com a sessão já existente (sem flash de loading)
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) {
         navigate('/admin');
         return;
       }
-      
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', session.user.id)
-        .single();
-      
-      setUser({ ...session.user, user_metadata: { ...session.user.user_metadata, ...profile } });
-    } catch (err) {
-      console.error('Session check error:', err);
-      navigate('/admin');
-    } finally {
+      await loadProfile(session);
       setLoading(false);
-    }
+    });
+
+    // Ouve qualquer mudança de sessão (logout, refresh, expiração)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT' || !session) {
+        navigate('/admin');
+      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        await loadProfile(session);
+        setLoading(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  async function loadProfile(session: any) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', session.user.id)
+      .single();
+    setUser({ ...session.user, user_metadata: { ...session.user.user_metadata, ...profile } });
   }
+
 
   const handleShopeeImport = (product: any) => {
     setImportProduct(product);

@@ -47,40 +47,69 @@ export async function onRequestPost(context) {
       }
     }
 
-    // --- HELPER: CLEAN TITLE & AI GENERATION ---
+    // --- HELPER: GERAR CAPTION EM TEMPO REAL (sempre respeita settings atuais) ---
+    async function generateCaption(title, price, settings, apiKeys) {
+      if (!apiKeys || apiKeys.length === 0) return null;
+      
+      for (const keyObj of apiKeys) {
+        try {
+          let captionInstruction;
+          if (settings?.ai_caption_jokes === true) {
+            captionInstruction = "Crie uma legenda com gancho informal, emojis e bom humor para WhatsApp.";
+          } else {
+            captionInstruction = "Crie apenas uma frase séria, curta e direta. SEM piadas, SEM emojis excessivos, SEM ganchos.";
+          }
+          if (settings?.ai_eco_mode) captionInstruction += " Seja extremamente breve.";
+
+          const prompt = `Responda JSON {"caption":"..."}. ${captionInstruction}. Produto: ${title} - R$ ${price}`;
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${keyObj.key_value}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { response_mime_type: "application/json" }
+            })
+          });
+          if (res.ok) {
+            const aiData = await res.json();
+            const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
+            await supabase.from('ai_keys').update({ usage_count: (keyObj.usage_count || 0) + 1, last_used_at: new Date().toISOString() }).eq('id', keyObj.id);
+            return parsed.caption || null;
+          } else if (res.status === 429) {
+            await supabase.from('ai_keys').update({ status: 'quota_hit', last_error_at: new Date().toISOString() }).eq('id', keyObj.id);
+          }
+        } catch (e) { console.error('Caption Gen fail:', e); }
+      }
+      return null;
+    }
+
+    // --- HELPER: LIMPAR TÍTULO & CATEGORIA (usa cache) ---
     async function getAIEnhancements(rawTitle, rawPrice) {
       const inputHash = rawTitle.toLowerCase().trim();
       
-      // 🕵️‍♂️ 1. VERIFICAR CACHE
+      // 1. Verificar cache para título e categoria
       const { data: cached } = await supabase.from('ai_cache').select('*').eq('input_hash', inputHash).single();
-      if (cached) return { cleanTitle: cached.clean_title, aiCaption: cached.ai_caption, aiCategory: cached.ai_category };
+      if (cached) return { cleanTitle: cached.clean_title, aiCategory: cached.ai_category };
 
-      // ⚙️ BUSCAR CONFIGS DE IA (Switches do Painel)
+      // 2. Buscar configs e chaves
       const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
-      
-      let cleanTitle = rawTitle;
-      let aiCaption = null, aiCategory = null;
-
       const { data: dbKeys } = await supabase.from('ai_keys').select('*').eq('status', 'active').order('last_used_at', { ascending: true });
       const apiKeys = dbKeys || [];
+
+      let cleanTitle = rawTitle;
+      let aiCategory = null;
 
       if (apiKeys.length > 0) {
         for (const keyObj of apiKeys) {
           try {
-            // 🧠 CONSTRUÇÃO DO PROMPT DINÂMICO
             let instructions = [];
             if (settings?.ai_correct_titles) instructions.push("Limpe o nome do produto (máx 50 carac)");
             if (settings?.ai_auto_category) instructions.push("Categorize em: Eletrônicos|Casa|Moda|Beleza|Brinquedos|Esportes|Automotivo|Bebês|Alimentos");
-            
-            if (settings?.ai_caption_jokes) {
-              instructions.push("Crie uma legenda com gancho informal, emojis e bom humor para WhatsApp.");
-            } else {
-              instructions.push("Crie uma legenda séria, curta e direta ao ponto, sem piadas ou floreios.");
-            }
 
-            if (settings?.ai_eco_mode) instructions.push("Seja extremamente breve para economizar tokens.");
+            if (instructions.length === 0) break;
 
-            const prompt = `Responda JSON {"title":"...", "caption":"...", "category":"..."}. Instruções: ${instructions.join(". ")}. Produto: ${rawTitle} - R$ ${rawPrice}`;
+            const prompt = `Responda JSON {"title":"...", "category":"..."}. Instruções: ${instructions.join(". ")}. Produto: ${rawTitle} - R$ ${rawPrice}`;
 
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${keyObj.key_value}`, {
               method: 'POST',
@@ -94,16 +123,14 @@ export async function onRequestPost(context) {
             if (res.ok) {
               const aiData = await res.json();
               const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
-              cleanTitle = parsed.title;
-              aiCaption = parsed.caption;
-              aiCategory = parsed.category;
+              cleanTitle = parsed.title || rawTitle;
+              aiCategory = parsed.category || null;
               
-              // ✅ SALVAR NO CACHE para a próxima vez
+              // Salvar no cache (sem caption!)
               await supabase.from('ai_cache').insert({
                 input_hash: inputHash,
                 original_title: rawTitle,
                 clean_title: cleanTitle,
-                ai_caption: aiCaption,
                 ai_category: aiCategory
               });
 
@@ -116,12 +143,17 @@ export async function onRequestPost(context) {
         }
       }
 
-      return { cleanTitle, aiCaption, aiCategory };
+      return { cleanTitle, aiCategory };
     }
 
-    const { cleanTitle, aiCaption, aiCategory } = await getAIEnhancements(productData.name, productData.price);
+    const { cleanTitle, aiCategory } = await getAIEnhancements(productData.name, productData.price);
     productData.name = cleanTitle;
     if (aiCategory) productData.category = aiCategory;
+
+    // Gerar caption em tempo real (sempre respeita configurações atuais)
+    const { data: currentSettings } = await supabase.from('settings').select('*').eq('id', 'global').single();
+    const { data: activeKeys } = await supabase.from('ai_keys').select('*').eq('status', 'active').order('last_used_at', { ascending: true });
+    const aiCaption = await generateCaption(cleanTitle, productData.price, currentSettings, activeKeys || []);
 
     // 1. SAVE TO SUPABASE (upsert sempre — funciona para criar e editar)
     const productToSave = id ? { ...productData, id } : productData;

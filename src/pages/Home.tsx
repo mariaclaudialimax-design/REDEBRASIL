@@ -295,7 +295,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
                     <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
                     <RefreshCw className="absolute inset-0 m-auto text-primary animate-pulse" size={16} />
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Minerando mais ofertas...</span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Carregando mais promoções...</span>
                 </div>
               ) : products.length > 0 && (
                 <div className="py-10 text-center opacity-40">

@@ -122,10 +122,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
 
         <div className="p-4 border-t border-white/5 space-y-2 shrink-0">
           <button
-            onClick={() => {
-              const isConfirmed = window.confirm("Certeza que deseja visualizar o site?");
-              if (isConfirmed) window.open('/', '_blank');
-            }}
+            onClick={() => window.open('/', '_blank')}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-md text-gray-300 hover:bg-white/5 hover:text-white transition-all group"
           >
             <ExternalLink size={20} className="shrink-0" />

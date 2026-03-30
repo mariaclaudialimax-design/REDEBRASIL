@@ -97,7 +97,10 @@ export function ShopeeDiscovery({ onImport }: ShopeeDiscoveryProps) {
         const rawRate = parseFloat(p.commissionRate || '0');
         const commissionPercent = rawRate < 1 ? rawRate * 100 : rawRate;
         const discountPercent = p.priceDiscountRate || 0;
-        const currentPrice = parseFloat(p.priceMin);
+        const rawPriceStr = String(p.priceMin || '0').replace(/[^0-9.,]/g, '');
+        const currentPrice = rawPriceStr.includes(',')
+          ? parseFloat(rawPriceStr.replace(/\./g, '').replace(',', '.'))
+          : parseFloat(rawPriceStr);
         
         // Calcula preço original (se tiver desconto)
         const oldPrice = discountPercent > 0 

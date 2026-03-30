@@ -133,7 +133,7 @@ export async function onRequestPost(context) {
 
     // 5. Montar produto e salvar via API interna
     const slug = generateSlug(selectedProduct.productName);
-    const currentPrice = parseFloat(selectedProduct.priceMin);
+    const currentPrice = parseShopeePrice(selectedProduct.priceMin);
     const disc = selectedProduct.priceDiscountRate || 0;
     const oldPrice = disc > 0 ? (currentPrice / (1 - (disc / 100))) : 0;
 
@@ -182,6 +182,19 @@ export async function onRequestPost(context) {
     console.error('[AutoBot Error]', err);
     return jsonResponse({ error: err.message }, 500);
   }
+}
+
+function parseShopeePrice(raw) {
+  if (!raw) return 0;
+  // Remove qualquer formatação de moeda
+  const str = String(raw).replace(/[^0-9.,]/g, '');
+  // Se vier com vírgula como separador decimal (ex: "2.449,00" → BR format)
+  if (str.includes(',')) {
+    return parseFloat(str.replace(/\./g, '').replace(',', '.'));
+  }
+  // Se vier como float puro (ex: "2449.00" ou "2.449")
+  const val = parseFloat(str);
+  return val;
 }
 
 function generateSlug(text) {

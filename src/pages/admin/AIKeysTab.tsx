@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase';
 import { 
   Plus, Key, Brain, RefreshCcw, Trash2, ShieldCheck, 
   ShieldAlert, AlertTriangle, Search, Info, Cpu, CheckCircle2,
-  AlertCircle
+  AlertCircle, Loader2, Zap
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -234,6 +234,9 @@ export function AIKeysTab() {
         </div>
       </div>
 
+      {/* 🚀 AI Batch Reconcile Section */}
+      <AIReconcilePanel />
+
       {/* 📝 Lista de Chaves */}
       <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -425,3 +428,162 @@ export function AIKeysTab() {
     </div>
   );
 }
+
+// 🚀 Componente de Processamento em Massa
+function AIReconcilePanel() {
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [processedCount, setProcessedCount] = useState(0);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [skippedCount, setSkippedCount] = useState(0);
+  const [mode, setMode] = useState<'full' | 'categories' | null>(null);
+  const [changedCount, setChangedCount] = useState(0);
+
+  async function runBatch(selectedMode: 'full' | 'categories') {
+    const label = selectedMode === 'categories' ? 'corrigir APENAS as categorias' : 'auditar títulos e categorias';
+    if (!window.confirm(`Deseja ${label} de todos os produtos? A IA processará todos em sequência.`)) return;
+
+    setMode(selectedMode);
+    setIsProcessing(true);
+    setProcessedCount(0);
+    setSkippedCount(0);
+    setChangedCount(0);
+    setStatus('Buscando produtos...');
+
+    try {
+      const { data: products } = await supabase.from('products').select('id, name');
+      if (!products) throw new Error('Erro ao buscar produtos');
+      
+      setTotalProducts(products.length);
+      setStatus(`Preparando ${products.length} produtos...`);
+
+      for (const p of products) {
+        try {
+          const endpoint = selectedMode === 'categories' ? '/api/ai-fix-categories' : '/api/ai-process';
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ productId: p.id })
+          });
+          const result = await res.json();
+          
+          if (selectedMode === 'categories') {
+            if (result.changed) setChangedCount(prev => prev + 1);
+            else setSkippedCount(prev => prev + 1);
+          } else {
+            if (result.from_cache) setSkippedCount(prev => prev + 1);
+            else setProcessedCount(prev => prev + 1);
+          }
+          setStatus(`${selectedMode === 'categories' ? '🏷️' : '🧠'} ${p.name.substring(0, 35)}...`);
+        } catch (e) {
+          console.error('Batch Item Fail:', e);
+        }
+      }
+      setStatus('✅ Concluído com sucesso!');
+    } catch (err: any) {
+      alert('Erro: ' + err.message);
+      setStatus('Erro no processamento.');
+    } finally {
+      setIsProcessing(false);
+    }
+  }
+
+  const done = mode === 'categories' ? (changedCount + skippedCount) : (processedCount + skippedCount);
+  const pct = totalProducts > 0 ? Math.round((done / totalProducts) * 100) : 0;
+
+  return (
+    <div className="bg-slate-900 rounded-[32px] border border-white/10 shadow-2xl p-8 text-white relative overflow-hidden group">
+       <div className="absolute -right-8 -top-8 text-white/5 group-hover:scale-110 transition-transform duration-700">
+          <RefreshCcw size={160} />
+       </div>
+
+       <div className="relative z-10">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+             <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-indigo-500 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                   <RefreshCcw size={24} className={isProcessing ? 'animate-spin' : ''} />
+                </div>
+                <div>
+                   <h3 className="text-xl font-black tracking-tight">Auditoria Retroativa de IA</h3>
+                   <p className="text-xs text-slate-400 font-medium tracking-tight">Processe produtos já postados em massa</p>
+                </div>
+             </div>
+
+             <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+               {/* Botão: Apenas Categorias (econômico) */}
+               <button 
+                 onClick={() => runBatch('categories')}
+                 disabled={isProcessing}
+                 className="px-6 py-4 bg-emerald-500 text-white rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-emerald-400 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+               >
+                 {isProcessing && mode === 'categories' ? <Loader2 className="animate-spin" size={14} /> : <Zap size={14} className="fill-white" />}
+                 Só Categorias
+               </button>
+
+               {/* Botão: Auditoria Completa */}
+               <button 
+                 onClick={() => runBatch('full')}
+                 disabled={isProcessing}
+                 className="px-6 py-4 bg-white text-slate-900 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-slate-100 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+               >
+                 {isProcessing && mode === 'full' ? <Loader2 className="animate-spin" size={14} /> : <Brain size={14} />}
+                 Auditoria Completa
+               </button>
+             </div>
+          </div>
+
+          {/* Legenda dos modos */}
+          {!isProcessing && !status && (
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
+                <p className="text-emerald-400 font-black text-[10px] uppercase tracking-widest mb-1">⚡ Só Categorias</p>
+                <p className="text-slate-400 text-[11px]">Prompt mínimo — gasta menos tokens. Ideal para corrigir categorias erradas sem reprocessar títulos.</p>
+              </div>
+              <div className="bg-white/5 rounded-2xl p-4 border border-white/5">
+                <p className="text-indigo-400 font-black text-[10px] uppercase tracking-widest mb-1">🧠 Auditoria Completa</p>
+                <p className="text-slate-400 text-[11px]">Corrige títulos + categorias. Usa cache para não reprocessar o que já foi otimizado antes.</p>
+              </div>
+            </div>
+          )}
+
+          {isProcessing && (
+             <motion.div 
+               initial={{ opacity: 0, y: 10 }}
+               animate={{ opacity: 1, y: 0 }}
+               className="mt-8 space-y-3"
+             >
+                <div className="flex items-baseline justify-between mb-1">
+                   <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest truncate max-w-[70%]">{status}</span>
+                   <span className="text-xs font-black text-white">{pct}%</span>
+                </div>
+                <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                   <div 
+                     className={`h-full transition-all duration-300 shadow-sm ${mode === 'categories' ? 'bg-emerald-500 shadow-emerald-500/50' : 'bg-indigo-500 shadow-indigo-500/50'}`}
+                     style={{ width: `${pct}%` }}
+                   />
+                </div>
+                <div className="flex gap-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                   <span>Faltam: {totalProducts - done}</span>
+                   {mode === 'categories' ? (
+                     <>
+                       <span className="text-emerald-400">Alterados: {changedCount}</span>
+                       <span className="text-slate-500">Sem mudança: {skippedCount}</span>
+                     </>
+                   ) : (
+                     <>
+                       <span className="text-emerald-400">Processados: {processedCount}</span>
+                       <span className="text-sky-400">Pelo Cache: {skippedCount}</span>
+                     </>
+                   )}
+                </div>
+             </motion.div>
+          )}
+
+          {!isProcessing && status && (
+            <p className="mt-4 text-xs text-emerald-400 font-bold">{status}</p>
+          )}
+       </div>
+    </div>
+  );
+}
+
