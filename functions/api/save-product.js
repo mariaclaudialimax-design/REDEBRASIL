@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -90,7 +91,12 @@ export async function onRequestPost(context) {
       
       // 1. Verificar cache para título e categoria
       const { data: cached } = await supabase.from('ai_cache').select('*').eq('input_hash', inputHash).single();
-      if (cached) return { cleanTitle: cached.clean_title, aiCategory: cached.ai_category };
+      if (cached) {
+        return {
+          cleanTitle: cached.clean_title,
+          aiCategory: normalizeCategory(cached.ai_category) || null
+        };
+      }
 
       // 2. Buscar configs e chaves
       const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
@@ -105,7 +111,7 @@ export async function onRequestPost(context) {
           try {
             let instructions = [];
             if (settings?.ai_correct_titles) instructions.push("Limpe o nome do produto (máx 50 carac)");
-            if (settings?.ai_auto_category) instructions.push("Categorize em: Eletrônicos|Casa|Moda|Beleza|Brinquedos|Esportes|Automotivo|Bebês|Alimentos");
+            if (settings?.ai_auto_category) instructions.push(`Categorize em: ${CATEGORY_PROMPT}`);
 
             if (instructions.length === 0) break;
 
@@ -124,7 +130,7 @@ export async function onRequestPost(context) {
               const aiData = await res.json();
               const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
               cleanTitle = parsed.title || rawTitle;
-              aiCategory = parsed.category || null;
+              aiCategory = normalizeCategory(parsed.category) || null;
               
               // Salvar no cache (sem caption!)
               await supabase.from('ai_cache').insert({
@@ -148,7 +154,7 @@ export async function onRequestPost(context) {
 
     const { cleanTitle, aiCategory } = await getAIEnhancements(productData.name, productData.price);
     productData.name = cleanTitle;
-    if (aiCategory) productData.category = aiCategory;
+    productData.category = aiCategory || resolveCategory(productData);
 
     // Gerar caption em tempo real (sempre respeita configurações atuais)
     const { data: currentSettings } = await supabase.from('settings').select('*').eq('id', 'global').single();

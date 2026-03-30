@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { resolveCategory } from './category-utils.js';
 
 export async function onRequestGet(context) {
   const { env } = context;
@@ -26,12 +27,13 @@ export async function onRequestGet(context) {
     'Brinquedos e Hobbies': 'Toys & Games',
     'Esportes e Lazer': 'Sporting Goods',
     'Automotivo': 'Vehicles & Parts',
-    'Bebês': 'Baby & Toddler'
+    'Bebês': 'Baby & Toddler',
+    'Alimentos e Bebidas': 'Food, Beverages & Tobacco',
   };
 
   const items = products.map(p => {
     const title = p.name.replace(/[&<>"']/g, ""); // Escapa caracteres básicos
-    const category = categoryMap[p.category] || 'Media > Software > Digital Goods';
+    const category = categoryMap[resolveCategory(p)] || 'Other';
     const link = `${baseUrl}/${p.slug}`;
     const price = `${p.price.toFixed(2)} BRL`;
 

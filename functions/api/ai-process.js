@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -19,13 +20,14 @@ export async function onRequestPost(context) {
     if (!force) {
       const { data: cached } = await supabase.from('ai_cache').select('*').eq('input_hash', inputHash).single();
       if (cached) {
+        const cachedCategory = normalizeCategory(cached.ai_category) || resolveCategory(product);
         // Aplica o cache ao produto se necessário
         await supabase.from('products').update({ 
           name: cached.clean_title, 
-          category: cached.ai_category 
+          category: cachedCategory
         }).eq('id', productId);
         
-        return new Response(JSON.stringify({ success: true, from_cache: true, product: { name: cached.clean_title, category: cached.ai_category } }), {
+        return new Response(JSON.stringify({ success: true, from_cache: true, product: { name: cached.clean_title, category: cachedCategory } }), {
           headers: { 'Content-Type': 'application/json' }
         });
       }
@@ -45,7 +47,7 @@ export async function onRequestPost(context) {
 
     for (const keyObj of dbKeys) {
       try {
-        let instructions = ["Limpe o nome do produto (máx 50 carac)", "Categorize em uma destas: Eletrônicos|Casa e Decoração|Moda e Acessórios|Beleza e Saúde|Brinquedos e Hobbies|Esportes e Lazer|Automotivo|Bebês|Alimentos e Bebidas"];
+        let instructions = ["Limpe o nome do produto (máx 50 carac)", `Categorize em uma destas: ${CATEGORY_PROMPT}`];
         if (settings?.ai_eco_mode) instructions.push("Seja breve.");
 
         const prompt = `Responda APENAS JSON {"title":"...", "category":"..."}. Instruções: ${instructions.join(". ")}. Produto: ${product.name} - R$ ${product.price}`;
@@ -63,10 +65,10 @@ export async function onRequestPost(context) {
           const aiData = await res.json();
           const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
           cleanTitle = parsed.title || cleanTitle;
-          aiCategory = parsed.category || aiCategory;
+          aiCategory = normalizeCategory(parsed.category) || aiCategory;
 
           // Atualizar produto
-          await supabase.from('products').update({ name: cleanTitle, category: aiCategory }).eq('id', productId);
+          await supabase.from('products').update({ name: cleanTitle, category: aiCategory || resolveCategory(product) }).eq('id', productId);
 
           // Salvar cache
           await supabase.from('ai_cache').upsert({
@@ -96,7 +98,7 @@ export async function onRequestPost(context) {
       return new Response(JSON.stringify({ error: 'IA falhou em processar' }), { status: 500 });
     }
 
-    return new Response(JSON.stringify({ success: true, product: { name: cleanTitle, category: aiCategory } }), {
+    return new Response(JSON.stringify({ success: true, product: { name: cleanTitle, category: aiCategory || resolveCategory(product) } }), {
       headers: { 'Content-Type': 'application/json' }
     });
 

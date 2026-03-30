@@ -43,6 +43,7 @@ export async function onRequestGet(context) {
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <title>Redirecionando - Rede Brasil Ofertas</title>
+          <meta name="robots" content="noindex, nofollow">
           <script src="https://cdn.tailwindcss.com"></script>
           <style>
               @keyframes progress { 0% { width: 0%; } 100% { width: 100%; } }
@@ -88,7 +89,10 @@ export async function onRequestGet(context) {
     `;
 
     return new Response(html, {
-      headers: { 'Content-Type': 'text/html; charset=UTF-8' }
+      headers: {
+        'Content-Type': 'text/html; charset=UTF-8',
+        'X-Robots-Tag': 'noindex, nofollow'
+      }
     });
 
   } catch (err) {

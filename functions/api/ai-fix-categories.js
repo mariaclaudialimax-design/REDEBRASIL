@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
 
 // Endpoint otimizado: corrige APENAS a categoria de um produto.
 // Prompt mínimo = menor custo de tokens.
@@ -24,9 +25,8 @@ export async function onRequestPost(context) {
       return json({ error: 'Nenhuma chave de IA ativa' }, 400);
     }
 
-    const CATEGORIES = 'Eletrônicos|Casa e Decoração|Moda e Acessórios|Beleza e Saúde|Brinquedos e Hobbies|Esportes e Lazer|Automotivo|Bebês|Alimentos e Bebidas';
     // Prompt ultra-enxuto para economizar tokens
-    const prompt = `JSON {"category":"..."} apenas. Categorias válidas: ${CATEGORIES}. Produto: ${product.name}`;
+    const prompt = `JSON {"category":"..."} apenas. Categorias válidas: ${CATEGORY_PROMPT}. Produto: ${product.name}`;
 
     for (const keyObj of dbKeys) {
       try {
@@ -45,7 +45,7 @@ export async function onRequestPost(context) {
         if (res.ok) {
           const aiData = await res.json();
           const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
-          const newCategory = parsed.category || product.category;
+          const newCategory = normalizeCategory(parsed.category) || resolveCategory(product);
 
           // Atualizar produto
           await supabase.from('products').update({ category: newCategory }).eq('id', productId);

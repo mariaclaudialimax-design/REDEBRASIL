@@ -451,35 +451,47 @@ function AIReconcilePanel() {
     setStatus('Buscando produtos...');
 
     try {
-      const { data: products } = await supabase.from('products').select('id, name');
-      if (!products) throw new Error('Erro ao buscar produtos');
-      
-      setTotalProducts(products.length);
-      setStatus(`Preparando ${products.length} produtos...`);
+      if (selectedMode === 'categories') {
+        setStatus('Buscando produtos sem categoria...');
+        const res = await fetch('/api/ai-backfill-categories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ force: false, limit: 500 })
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || 'Falha no backfill de categorias');
 
-      for (const p of products) {
-        try {
-          const endpoint = selectedMode === 'categories' ? '/api/ai-fix-categories' : '/api/ai-process';
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ productId: p.id })
-          });
-          const result = await res.json();
-          
-          if (selectedMode === 'categories') {
-            if (result.changed) setChangedCount(prev => prev + 1);
-            else setSkippedCount(prev => prev + 1);
-          } else {
+        setTotalProducts(result.total || 0);
+        setChangedCount(result.updated || 0);
+        setSkippedCount(result.skipped || 0);
+        setProcessedCount(0);
+        setStatus(`✅ ${result.message || 'Categorias ajustadas com sucesso!'}`);
+      } else {
+        const { data: products } = await supabase.from('products').select('id, name');
+        if (!products) throw new Error('Erro ao buscar produtos');
+        
+        setTotalProducts(products.length);
+        setStatus(`Preparando ${products.length} produtos...`);
+
+        for (const p of products) {
+          try {
+            const endpoint = '/api/ai-process';
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ productId: p.id })
+            });
+            const result = await res.json();
+            
             if (result.from_cache) setSkippedCount(prev => prev + 1);
             else setProcessedCount(prev => prev + 1);
+            setStatus(`🧠 ${p.name.substring(0, 35)}...`);
+          } catch (e) {
+            console.error('Batch Item Fail:', e);
           }
-          setStatus(`${selectedMode === 'categories' ? '🏷️' : '🧠'} ${p.name.substring(0, 35)}...`);
-        } catch (e) {
-          console.error('Batch Item Fail:', e);
         }
+        setStatus('✅ Concluído com sucesso!');
       }
-      setStatus('✅ Concluído com sucesso!');
     } catch (err: any) {
       alert('Erro: ' + err.message);
       setStatus('Erro no processamento.');
@@ -586,4 +598,3 @@ function AIReconcilePanel() {
     </div>
   );
 }
-

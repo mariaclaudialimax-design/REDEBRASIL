@@ -10,6 +10,7 @@ export interface Product {
   bullet_points: string[];
   affiliate_url: string;
   platform: string;
+  category?: string;
   whatsapp_notify?: boolean; // Flag to trigger WA broadcast
   coupon_code?: string; // Optional coupon code for the product
   created_at: string;
