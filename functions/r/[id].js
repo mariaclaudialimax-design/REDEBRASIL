@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 export async function onRequestGet(context) {
-  const { env, params } = context;
+  const { env, params, request } = context;
   const rawId = String(params.id || '').trim();
   const productId = rawId.toLowerCase();
 
@@ -20,7 +20,10 @@ export async function onRequestGet(context) {
       console.error('[r/:id] exact lookup error:', exactError);
     }
 
-    if (product?.id) return Response.redirect(`/api/redirect?id=${product.id}`, 302);
+    if (product?.id) {
+      const destination = new URL(`/api/redirect?id=${encodeURIComponent(product.id)}`, request.url).toString();
+      return Response.redirect(destination, 302);
+    }
 
     // Fallback para links legados com ID curto (8 chars):
     // busca um lote recente e resolve por prefixo em memória.
@@ -44,7 +47,10 @@ export async function onRequestGet(context) {
       }
     }
 
-    if (shortMatch?.id) return Response.redirect(`/api/redirect?id=${shortMatch.id}`, 302);
+    if (shortMatch?.id) {
+      const destination = new URL(`/api/redirect?id=${encodeURIComponent(shortMatch.id)}`, request.url).toString();
+      return Response.redirect(destination, 302);
+    }
 
     return new Response('Produto nao encontrado.', { status: 404 });
   } catch (err) {
