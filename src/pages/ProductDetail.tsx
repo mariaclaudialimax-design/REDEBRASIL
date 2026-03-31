@@ -5,7 +5,7 @@ import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import { trackEvent } from '@/src/lib/tracking';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle, ChevronRight, ExternalLink, Share2 } from 'lucide-react';
+import { CheckCircle, ChevronRight, Share2 } from 'lucide-react';
 import { ProductListCard } from '@/src/components/ProductListCard';
 
 export function ProductDetail() {
@@ -17,8 +17,6 @@ export function ProductDetail() {
   const [loading, setLoading] = useState(true);
   const [copiedCoupon, setCopiedCoupon] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
-  const mainCtaRef = useRef<HTMLDivElement>(null);
-  const [isMainCtaVisible, setIsMainCtaVisible] = useState(true);
 
   const highlightItems = useMemo(() => {
     if (!product) return [];
@@ -98,12 +96,6 @@ export function ProductDetail() {
 
     fetchProduct();
   }, [slug, navigate]);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setIsMainCtaVisible(entry.isIntersecting), { threshold: 0.1 });
-    if (mainCtaRef.current) observer.observe(mainCtaRef.current);
-    return () => observer.disconnect();
-  }, [loading]);
 
   const seoData = useMemo(() => {
     if (!product) return null;
@@ -214,10 +206,13 @@ export function ProductDetail() {
                 Vendido por <span className="font-semibold text-slate-800 capitalize">{product.platform}</span>
               </div>
 
-              <div className="mt-4" ref={mainCtaRef}>
-                <button onClick={handleBuyClick} className="ui-btn-primary w-full px-5 py-3 text-base hover:bg-slate-800">
-                  Ir para {product.platform}
-                  <ChevronRight size={20} />
+              <div className="mt-4">
+                <button
+                  onClick={handleBuyClick}
+                  className="ui-btn-primary w-full flex-nowrap px-5 py-3 text-base"
+                >
+                  <span className="leading-none">Comprar agora</span>
+                  <ChevronRight size={20} className="block shrink-0" />
                 </button>
               </div>
 
@@ -293,32 +288,17 @@ export function ProductDetail() {
         {relatedProducts.length > 0 && (
           <section className="mt-8">
             <h2 className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-900 mb-4">
-              Quem viu este produto, também viu
+              Produtos relacionados
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {relatedProducts.slice(0, 6).map((related) => (
-                <ProductListCard key={related.id} product={related} />
+                <ProductListCard key={related.id} product={related} ctaLabel="Ver oferta" />
               ))}
             </div>
           </section>
         )}
       </div>
 
-      <AnimatePresence>
-        {!isMainCtaVisible && (
-          <motion.div
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            className="fixed bottom-4 left-4 right-4 z-40 md:hidden"
-          >
-            <button onClick={handleBuyClick} className="ui-btn-primary w-full px-4 py-3 text-base">
-              Abrir oferta
-              <ExternalLink size={18} />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

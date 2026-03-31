@@ -64,8 +64,8 @@ export function HomeEditorial({
       <section className="ui-card">
         <div className="grid gap-4 px-3 py-4 md:px-5 md:py-5 xl:grid-cols-[1.08fr_0.92fr]">
           <div className="order-2 space-y-3 xl:order-1">
-            <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
-              <Sparkles size={14} />
+            <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
+              <Sparkles size={14} className="text-[var(--color-cta)]" />
               Radar de ofertas
             </div>
 
@@ -83,7 +83,7 @@ export function HomeEditorial({
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
               <a
                 href="#quentes-agora"
-                className="ui-btn-primary w-full sm:w-auto px-4 py-2.5 text-sm hover:bg-slate-800"
+                className="ui-btn-primary w-full sm:w-auto px-4 py-2.5 text-sm"
               >
                 Ver ofertas
                 <ArrowRight size={16} />
@@ -146,12 +146,12 @@ export function HomeEditorial({
           <div className="order-1 space-y-3 xl:order-2" id="quentes-agora">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-cta-dark)]">
                   Agora
                 </div>
                 <div className="text-xl font-semibold tracking-tight text-slate-950">Quentes agora</div>
               </div>
-              <div className="rounded-md border border-[#e1e7f5] bg-[#f3f7ff] p-2 text-blue-600">
+              <div className="ui-badge-accent rounded-md p-2 text-[var(--color-cta)]">
                 <Flame size={18} />
               </div>
             </div>
@@ -244,21 +244,21 @@ export function HomeEditorial({
             </div>
           </div>
           <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-500">
-            <Clock3 size={16} className="text-blue-500" />
+            <Clock3 size={16} className="text-[var(--color-cta)]" />
             Atualizado em tempo real
           </div>
         </div>
 
         {loading ? (
-          <div className="grid gap-4">
+          <div className="grid gap-4 xl:grid-cols-2">
             {[0, 1, 2].map((item) => (
               <div key={item} className="h-40 animate-pulse rounded-xl border border-[#ececec] bg-white" />
             ))}
           </div>
         ) : (
-          <div className="grid gap-4">
+          <div className="grid gap-4 xl:grid-cols-2">
             {feedProducts.map((product) => (
-              <ProductListCard key={product.id} product={product} />
+              <ProductListCard key={product.id} product={product} ctaLabel="Ver oferta" />
             ))}
           </div>
         )}
@@ -266,7 +266,7 @@ export function HomeEditorial({
         <div ref={loadMoreRef} className="py-4">
           {loadingMore && (
             <div className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-500">
-              <Flame size={16} className="text-blue-500" />
+              <Flame size={16} className="text-[var(--color-cta)]" />
               Carregando mais ofertas...
             </div>
           )}
@@ -292,21 +292,21 @@ function SpotlightDealCard({ product }: { product: Product }) {
           <img
             src={product.image_url}
             alt={product.name}
-            className="max-h-[180px] w-full object-contain md:max-h-[220px]"
+            className="h-full w-full object-cover object-top"
             loading="lazy"
           />
         </div>
 
         <div className="min-w-0 space-y-2.5">
-          <div className="inline-flex items-center gap-2 rounded-md border border-[#e3e7ef] bg-[#f4f7ff] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-700">
-            <Flame size={12} className="text-blue-600" />
+          <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]">
+            <Flame size={12} className="text-[var(--color-cta)]" />
             Oferta em destaque
           </div>
           <h3 className="line-clamp-3 text-[1.4rem] md:text-[1.95rem] leading-[1.02] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
-          <div className="flex items-center gap-3">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <div className="flex items-center gap-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
               Vendido por
             </div>
             <div className="text-sm font-semibold capitalize text-slate-900">{product.platform}</div>
@@ -317,9 +317,9 @@ function SpotlightDealCard({ product }: { product: Product }) {
               {formatPrice(product.price)}
             </span>
           </div>
-          <div className="ui-btn-primary px-4 py-2 text-xs uppercase tracking-[0.12em] w-fit">
-            Abrir oferta
-            <ArrowRight size={14} />
+          <div className="ui-btn-primary w-fit flex-nowrap px-4 py-2 text-xs uppercase tracking-[0.12em]">
+            <span className="leading-none">Ver oferta</span>
+            <ArrowRight size={14} className="block shrink-0" />
           </div>
         </div>
       </div>

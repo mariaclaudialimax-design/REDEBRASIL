@@ -1,23 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Profile } from '@/src/types';
 import { Edit2, Loader2, Mail, Plus, Search, Shield, User, Users, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 
-const REQUEST_TIMEOUT_MS = 20000;
+const REQUEST_TIMEOUT_MS = 15000;
 
-function isAuthRelatedError(error: any) {
-  const message = String(error?.message || '').toLowerCase();
-  return (
-    message.includes('jwt') ||
-    message.includes('auth') ||
-    message.includes('token') ||
-    message.includes('session')
-  );
-}
+async function queryWithTimeout<T>(promise: Promise<T>, ms: number, message: string) {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(message));
+    }, ms);
+  });
 
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 }
 
 export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnly?: boolean }) {
@@ -45,6 +46,7 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnl
     full_name: '',
     role: 'user',
   });
+  const requestRef = useRef<{ id: number }>({ id: 0 });
 
   useEffect(() => {
     if (selfOnly && currentUser) {
@@ -53,46 +55,44 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnl
     } else {
       fetchUsers();
     }
-  }, [selfOnly, currentUser]);
+  }, [selfOnly, currentUser?.id]);
 
   async function fetchUsers() {
+    const id = requestRef.current.id + 1;
+    requestRef.current = { id };
+
     setLoading(true);
     try {
-      const runQuery = async () =>
-        (await Promise.race([
-          supabase.from('profiles').select('*').order('updated_at', { ascending: false }),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('A consulta da equipe demorou demais.')), REQUEST_TIMEOUT_MS),
-          ),
-        ])) as any;
+      const queryPromise = supabase
+        .from('profiles')
+        .select('*')
+        .order('updated_at', { ascending: false });
+      const response: any = await queryWithTimeout(
+        queryPromise,
+        REQUEST_TIMEOUT_MS,
+        'A consulta da equipe demorou demais.',
+      );
 
-      let response: any;
-      let lastError: any = null;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          response = await runQuery();
-          lastError = null;
-          break;
-        } catch (error: any) {
-          lastError = error;
-          if (isAuthRelatedError(error)) {
-            await supabase.auth.refreshSession().catch(() => null);
-          }
-          await wait(250 * (attempt + 1));
-        }
-      }
-
-      if (lastError) throw lastError;
+      if (requestRef.current.id !== id) return;
       const { data, error } = response;
       if (error) throw error;
       setUsers(data || []);
       setError(null);
-    } catch (err) {
+    } catch (err: any) {
+      if (requestRef.current.id !== id) return;
+      const authError = String(err?.message || '').toLowerCase();
+      if (authError.includes('jwt') || authError.includes('token') || authError.includes('auth')) {
+        await supabase.auth.signOut().catch(() => null);
+        window.location.href = '/admin';
+        return;
+      }
       console.error('Error fetching users:', err);
-      setUsers([]);
       setError(err instanceof Error ? err.message : 'Erro ao carregar equipe.');
+      setUsers([]);
     } finally {
-      setLoading(false);
+      if (requestRef.current.id === id) {
+        setLoading(false);
+      }
     }
   }
 

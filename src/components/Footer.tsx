@@ -89,7 +89,7 @@ export function Footer() {
               <li><Link to="/cupons" className="hover:text-[#2563EB] transition-colors">Cupons de desconto</Link></li>
               <li>
                 <a
-                  href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq"
+                  href="https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t"
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => trackWhatsAppClick()}

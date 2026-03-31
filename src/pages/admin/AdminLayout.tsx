@@ -192,17 +192,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
         </header>
 
         <div className="flex-1 p-4 md:p-6 w-full max-w-[1920px] mx-auto">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          {children}
         </div>
 
         <footer className="border-t border-[#e7e7e7] bg-white/70 backdrop-blur px-4 md:px-6 py-3">

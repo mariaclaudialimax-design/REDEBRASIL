@@ -3,7 +3,7 @@ export const SITE_INFO = {
   legalName: import.meta.env.VITE_SITE_LEGAL_NAME || 'RedeBrasilOfertas',
   supportEmail: import.meta.env.VITE_SITE_SUPPORT_EMAIL || '',
   supportPhone: import.meta.env.VITE_SITE_SUPPORT_PHONE || '',
-  whatsappUrl: import.meta.env.VITE_SITE_WHATSAPP_URL || 'https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq',
+  whatsappUrl: import.meta.env.VITE_SITE_WHATSAPP_URL || 'https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t',
   addressLine1: import.meta.env.VITE_SITE_ADDRESS_LINE1 || '',
   addressLine2: import.meta.env.VITE_SITE_ADDRESS_LINE2 || '',
   addressCityState: import.meta.env.VITE_SITE_ADDRESS_CITY_STATE || '',

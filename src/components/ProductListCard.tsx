@@ -6,12 +6,13 @@ import { CheckCircle2, ChevronRight, Share2 } from 'lucide-react';
 
 interface ProductListCardProps {
   product: Product;
+  ctaLabel?: string;
 }
 
 const fallbackImage =
   'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=500&auto=format&fit=crop';
 
-export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => {
+export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLabel = 'Ver oferta' }) => {
   const [showShareMenu, setShowShareMenu] = useState(false);
   const productPath = `/${product.slug || product.id}`;
 
@@ -63,7 +64,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
             </div>
           </div>
 
-          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] md:text-xs">
+          <div className="mt-1.5 flex items-center gap-1 text-[11px] md:text-xs">
             <span className="text-slate-500">Vendido por</span>
             <span className="inline-flex items-center gap-1 font-semibold text-slate-800 capitalize">
               {product.platform}
@@ -136,10 +137,10 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
 
         <Link
           to={productPath}
-          className="ui-btn-secondary px-4 py-2 text-[12px] rounded-md hover:bg-[#f6f6f6]"
+          className="ui-btn-primary flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]"
         >
-          Ver oferta
-          <ChevronRight size={14} />
+          <span className="leading-none">{ctaLabel}</span>
+          <ChevronRight size={14} className="block shrink-0" />
         </Link>
       </div>
     </motion.div>

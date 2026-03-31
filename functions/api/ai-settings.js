@@ -1,4 +1,4 @@
-const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = 15000;
 
 function json(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -17,14 +17,17 @@ async function fetchWithTimeout(url, init, timeoutMs = REQUEST_TIMEOUT_MS) {
   }
 }
 
-function isMissingColumnMessage(message = '') {
-  return /Could not find the '([^']+)' column/.exec(String(message));
+function extractMissingColumns(raw = '') {
+  const message = String(raw || '');
+  const matches = Array.from(message.matchAll(/Could not find the '([^']+)' column/g));
+  return Array.from(new Set(matches.map((m) => m[1]).filter(Boolean)));
 }
 
 export async function onRequestPost(context) {
   try {
     const { env, request } = context;
     const body = await request.json();
+
     const fields = {
       ai_correct_titles: !!body?.ai_correct_titles,
       ai_auto_category: !!body?.ai_auto_category,
@@ -32,51 +35,47 @@ export async function onRequestPost(context) {
       ai_eco_mode: !!body?.ai_eco_mode,
     };
 
-    const baseUrl = `${env.SUPABASE_URL}/rest/v1/settings`;
+    const serviceKey =
+      env.SUPABASE_SERVICE_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY ||
+      env.SUPABASE_ANON_KEY;
+
+    if (!env.SUPABASE_URL || !serviceKey) {
+      return json({ error: 'SUPABASE_URL/SUPABASE_SERVICE_KEY não configurados.' }, 500);
+    }
+
+    const baseUrl = `${env.SUPABASE_URL}/rest/v1/settings?on_conflict=id`;
     const headers = {
-      apikey: env.SUPABASE_SERVICE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
       'Content-Type': 'application/json',
-      Prefer: 'return=representation',
+      Prefer: 'resolution=merge-duplicates,return=representation',
     };
 
-    // Garante linha base.
-    await fetchWithTimeout(baseUrl, {
+    // Salva tudo em uma única operação para evitar falhas intermitentes por campo.
+    const response = await fetchWithTimeout(baseUrl, {
       method: 'POST',
-      headers: {
-        ...headers,
-        Prefer: 'resolution=merge-duplicates,return=representation',
-      },
-      body: JSON.stringify({ id: 'global' }),
+      headers,
+      body: JSON.stringify({ id: 'global', ...fields }),
     });
 
-    const missingColumns = [];
-    const savedFields = {};
-
-    for (const [field, value] of Object.entries(fields)) {
-      const response = await fetchWithTimeout(`${baseUrl}?id=eq.global`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({ [field]: value }),
-      });
-
-      if (!response.ok) {
-        const errText = await response.text();
-        const missing = isMissingColumnMessage(errText);
-        if (missing?.[1]) {
-          missingColumns.push(missing[1]);
-          continue;
-        }
-        return json({ error: errText || `Falha ao salvar ${field}` }, 500);
+    if (!response.ok) {
+      const errText = await response.text();
+      const missingColumns = extractMissingColumns(errText);
+      if (missingColumns.length > 0) {
+        return json({
+          success: true,
+          saved: {},
+          missing_columns: missingColumns,
+        });
       }
-
-      savedFields[field] = value;
+      return json({ error: errText || 'Falha ao salvar automação IA.' }, 500);
     }
 
     return json({
       success: true,
-      saved: savedFields,
-      missing_columns: Array.from(new Set(missingColumns)),
+      saved: fields,
+      missing_columns: [],
     });
   } catch (error) {
     const message = String(error?.message || '');

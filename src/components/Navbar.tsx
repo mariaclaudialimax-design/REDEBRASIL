@@ -161,15 +161,15 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white backdrop-blur-xl border-b border-gray-200 shadow-[0_4px_15px_-3px_rgba(0,0,0,0.05)] font-sans">
-      <div className="max-w-[1400px] mx-auto px-4 md:px-8 h-18 flex items-center justify-between gap-4">
-        <Link to="/" onClick={() => handlePlatformClick(null)} className="flex items-center gap-3 group shrink-0">
+    <header className="sticky top-0 z-50 w-full overflow-x-clip bg-white backdrop-blur-xl border-b border-gray-200 shadow-[0_4px_15px_-3px_rgba(0,0,0,0.05)] font-sans">
+      <div className="max-w-[1400px] mx-auto w-full min-w-0 px-4 md:px-8 h-18 flex items-center justify-between gap-2 md:gap-4">
+        <Link to="/" onClick={() => handlePlatformClick(null)} className="flex min-w-0 items-center gap-2 md:gap-3 group shrink">
           <img src="/logo-mark.svg" alt="Rede Brasil Ofertas" className="w-10 h-10 rounded-xl shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform" />
-          <div className="flex flex-col justify-center">
-            <span className="brand-wordmark-title shrink-0">
+          <div className="min-w-0 flex flex-col justify-center">
+            <span className="brand-wordmark-title truncate">
               Rede<span className="brand-wordmark-emphasis">Brasil</span>
             </span>
-            <span className="brand-wordmark-subtitle shrink-0">Ofertas</span>
+            <span className="brand-wordmark-subtitle truncate">Ofertas</span>
           </div>
         </Link>
 
@@ -254,14 +254,14 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
 
           <Link
             to="/contato"
-            className="w-10 h-10 flex items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors"
+            className="hidden md:flex w-10 h-10 items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors"
             aria-label="Contato"
             title="Contato"
           >
             <MessageCircle size={19} />
           </Link>
 
-          <div className="relative">
+          <div className="relative hidden md:block">
             <button
               onClick={() => {
                 setIsNotificationsOpen((prev) => !prev);
@@ -313,7 +313,7 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                         onClick={() => {
                           setIsNotificationsOpen(false);
                           trackWhatsAppClick();
-                          window.open('https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq', '_blank');
+                          window.open('https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t', '_blank');
                         }}
                         className="w-full text-left rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
                       >
@@ -329,16 +329,16 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
           <button
             ref={menuTriggerRef}
             onClick={() => setIsMenuOpen(true)}
-            className="flex items-center gap-2 p-1 pl-3 rounded-full border border-gray-100 hover:border-blue-400 transition-all bg-white shadow-sm"
+            className="flex items-center gap-2 p-1 pl-3 rounded-full border border-gray-100 hover:border-[#FF6A00] transition-all bg-white shadow-sm"
           >
-            <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center overflow-hidden border border-gray-100">
+            <div className="w-8 h-8 rounded-full bg-[#0B1B4D] flex items-center justify-center overflow-hidden border border-gray-100">
               {user?.user_metadata?.avatar_url ? (
                 <img src={user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
               ) : (
                 <User size={18} className="text-white" />
               )}
             </div>
-            <Menu size={20} className="mr-2 text-slate-600" />
+            <Menu size={20} className="mr-2 text-[#475569]" />
           </button>
         </div>
       </div>
@@ -465,7 +465,7 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                     badge="VIP"
                     onClick={() => {
                       trackWhatsAppClick();
-                      window.open('https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq', '_blank');
+                      window.open('https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t', '_blank');
                     }}
                   />
                   <MenuLink icon={<ShieldCheck size={20} />} label="Segurança" onClick={() => navigate('/politica-de-privacidade')} />

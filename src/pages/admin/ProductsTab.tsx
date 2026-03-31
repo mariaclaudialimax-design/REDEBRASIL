@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import {
@@ -20,20 +20,21 @@ interface ProductsTabProps {
   onImportHandled?: () => void;
 }
 
-const REQUEST_TIMEOUT_MS = 20000;
+const REQUEST_TIMEOUT_MS = 15000;
 
-function isAuthRelatedError(error: any) {
-  const message = String(error?.message || '').toLowerCase();
-  return (
-    message.includes('jwt') ||
-    message.includes('auth') ||
-    message.includes('token') ||
-    message.includes('session')
-  );
-}
+async function queryWithTimeout<T>(promise: Promise<T>, ms: number, message: string) {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(message));
+    }, ms);
+  });
 
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 }
 
 export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
@@ -49,6 +50,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   const [dragActive, setDragActive] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const pageSize = 30;
+  const requestRef = useRef<{ id: number }>({ id: 0 });
 
   useEffect(() => {
     fetchProducts();
@@ -80,6 +82,9 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   }, [importData, onImportHandled]);
 
   async function fetchProducts() {
+    const id = requestRef.current.id + 1;
+    requestRef.current = { id };
+
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -87,53 +92,44 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       const to = from + pageSize - 1;
       const cleanSearch = debouncedSearchTerm;
 
-      const runQuery = async () => {
-        let query = supabase
-          .from('products')
-          .select('*', { count: 'exact' })
-          .order('created_at', { ascending: false })
-          .range(from, to);
+      let query = supabase
+        .from('products')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
 
-        if (cleanSearch) {
-          query = query.ilike('name', `%${cleanSearch}%`);
-        }
-
-        return Promise.race([
-          query,
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('A consulta de produtos demorou demais.')), REQUEST_TIMEOUT_MS),
-          ),
-        ]) as any;
-      };
-
-      let response: any;
-      let lastError: any = null;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          response = await runQuery();
-          lastError = null;
-          break;
-        } catch (error: any) {
-          lastError = error;
-          if (isAuthRelatedError(error)) {
-            await supabase.auth.refreshSession().catch(() => null);
-          }
-          await wait(250 * (attempt + 1));
-        }
+      if (cleanSearch) {
+        query = query.ilike('name', `%${cleanSearch}%`);
       }
 
-      if (lastError) throw lastError;
+      const queryPromise = query;
+      const response: any = await queryWithTimeout(
+        queryPromise,
+        REQUEST_TIMEOUT_MS,
+        'A consulta de produtos demorou demais.',
+      );
+
+      if (requestRef.current.id !== id) return;
       const { data, error, count } = response;
       if (error) throw error;
       if (data) setProducts(data);
       setTotalCount(count || 0);
     } catch (err: any) {
+      if (requestRef.current.id !== id) return;
+      const authError = String(err?.message || '').toLowerCase();
+      if (authError.includes('jwt') || authError.includes('token') || authError.includes('auth')) {
+        await supabase.auth.signOut().catch(() => null);
+        window.location.href = '/admin';
+        return;
+      }
       console.error(err);
+      setErrorMessage(err?.message || 'Erro ao carregar produtos.');
       setProducts([]);
       setTotalCount(0);
-      setErrorMessage(err?.message || 'Erro ao carregar produtos.');
     } finally {
-      setLoading(false);
+      if (requestRef.current.id === id) {
+        setLoading(false);
+      }
     }
   }
 

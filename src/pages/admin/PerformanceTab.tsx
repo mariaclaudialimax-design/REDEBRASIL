@@ -80,6 +80,24 @@ type HealthSnapshot = {
   }>;
 };
 
+type SummarySnapshot = {
+  pageViews: number;
+  viewContent: number;
+  ctaClicks: number;
+  leads: number;
+  uniqueUsers: number;
+  redirectClicks: number;
+  purchases: number;
+  revenue: number;
+  commission: number;
+  ctr: number;
+  clickToRedirectRate: number;
+  redirectToPurchaseRate: number;
+  avgTimeToPurchase: number;
+  p50TimeToPurchase: number;
+  p80TimeToPurchase: number;
+};
+
 function isConversionEligible(conversion: ConversionRow) {
   const status = `${String(conversion.checkout_status || '').toLowerCase()} ${String(conversion.order_status || '').toLowerCase()}`;
   const positiveWords = ['completed', 'delivered', 'paid', 'finished', 'confirmed', 'success'];
@@ -143,7 +161,11 @@ function detectSource(event: EventRow): SourceFilter {
 function toDayKey(dateInput: string | number | null | undefined) {
   if (!dateInput) return '';
   const date = typeof dateInput === 'number' ? new Date(dateInput * 1000) : new Date(dateInput);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function formatLocalDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function percentile(values: number[], p: number) {
@@ -194,10 +216,16 @@ function isMissingTableError(error: any, tableName: string) {
   );
 }
 
-async function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  timeoutMessage: string,
+  onTimeout?: () => void,
+): Promise<T> {
   let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutHandle = setTimeout(() => {
+      onTimeout?.();
       reject(new Error(timeoutMessage));
     }, ms);
   });
@@ -227,11 +255,31 @@ export function PerformanceTab() {
   const [productsById, setProductsById] = useState<Record<string, ProductLite>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
+  const [fallbackSummary, setFallbackSummary] = useState<SummarySnapshot | null>(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const activeControllersRef = useRef<AbortController[]>([]);
   const periodOptions: DatePreset[] = ['24h', '7d', '30d', '90d', 'custom'];
 
   const { start, end } = useMemo(() => getWindowFromPreset(preset, fromDate, toDate), [preset, fromDate, toDate]);
+
+  function formatDateInput(date: Date) {
+    return formatLocalDateKey(date);
+  }
+
+  function applyCustomRange(days: number) {
+    const endDate = new Date();
+    const startDate = new Date(endDate.getTime() - days * 86400000);
+    setPreset('custom');
+    setFromDate(formatDateInput(startDate));
+    setToDate(formatDateInput(endDate));
+  }
+
+  function applyTodayRange() {
+    const today = formatDateInput(new Date());
+    setPreset('custom');
+    setFromDate(today);
+    setToDate(today);
+  }
 
   useEffect(() => {
     fetchAnalytics();
@@ -272,11 +320,14 @@ export function PerformanceTab() {
     setLoading(true);
     setErrorMessage(null);
     setWarningMessage(null);
+    setFallbackSummary(null);
     setIsTruncated(false);
 
     try {
       const startIso = start.toISOString();
       const endIso = end.toISOString();
+      const startDay = formatLocalDateKey(start);
+      const endDay = formatLocalDateKey(end);
       const queryLimit = detailedMode ? getQueryLimitByPreset(preset) : 0;
       const warnings: string[] = [];
       const shouldLoadDetailed = detailedMode || sourceFilter !== 'all' || platformFilter !== 'all';
@@ -287,8 +338,8 @@ export function PerformanceTab() {
       const dailyQuery = supabase
         .from('analytics_daily')
         .select('day,page_views,view_content,cta_clicks,leads,redirect_clicks,purchases,revenue,commission')
-        .gte('day', startIso.slice(0, 10))
-        .lte('day', endIso.slice(0, 10))
+        .gte('day', startDay)
+        .lte('day', endDay)
         .order('day', { ascending: true })
         .limit(370)
         .abortSignal(dailyController.signal);
@@ -339,6 +390,9 @@ export function PerformanceTab() {
           Promise.all([eventsQuery, clicksQuery, conversionQuery, dailyQuery]),
           REQUEST_TIMEOUT_MS,
           'Monitoramento demorou demais para responder. Tente um período menor.',
+          () => {
+            activeControllersRef.current.forEach((controller) => controller.abort());
+          },
         );
         eventsData = result[0].data as EventRow[] | null;
         eventsErr = result[0].error;
@@ -353,6 +407,9 @@ export function PerformanceTab() {
           Promise.all([dailyQuery]),
           REQUEST_TIMEOUT_MS,
           'Monitoramento demorou demais para responder. Tente um período menor.',
+          () => {
+            activeControllersRef.current.forEach((controller) => controller.abort());
+          },
         );
         dailyData = result[0].data as DailyRow[] | null;
         dailyErr = result[0].error;
@@ -395,6 +452,128 @@ export function PerformanceTab() {
           warnings.push('Falha ao carregar agregado diário. Painel seguirá com cálculo em tempo real.');
         }
         dayRows = [];
+      }
+
+      const todayKey = formatLocalDateKey(new Date());
+      const includesToday = startDay <= todayKey && todayKey <= endDay;
+      const missingToday = includesToday && !dayRows.some((row) => row.day === todayKey);
+      const needRealtimeFallback = !shouldLoadDetailed && (dayRows.length === 0 || missingToday);
+
+      if (needRealtimeFallback) {
+        const fallbackController = new AbortController();
+        activeControllersRef.current.push(fallbackController);
+        warnings.push('Agregado diário parcial. Exibindo complemento em tempo real.');
+
+        const fallbackStartIso =
+          dayRows.length === 0
+            ? startIso
+            : new Date(`${todayKey}T00:00:00`).toISOString();
+
+        const [
+          pageViewsResp,
+          viewContentResp,
+          ctaResp,
+          leadResp,
+          redirectsResp,
+          purchaseResp,
+        ] = await withTimeout(
+          Promise.all([
+            supabase
+              .from('events')
+              .select('event_type', { count: 'exact', head: true })
+              .eq('event_type', 'page_view')
+              .gte('created_at', fallbackStartIso)
+              .lte('created_at', endIso)
+              .abortSignal(fallbackController.signal),
+            supabase
+              .from('events')
+              .select('event_type', { count: 'exact', head: true })
+              .eq('event_type', 'view')
+              .gte('created_at', fallbackStartIso)
+              .lte('created_at', endIso)
+              .abortSignal(fallbackController.signal),
+            supabase
+              .from('events')
+              .select('event_type', { count: 'exact', head: true })
+              .eq('event_type', 'click')
+              .gte('created_at', fallbackStartIso)
+              .lte('created_at', endIso)
+              .abortSignal(fallbackController.signal),
+            supabase
+              .from('events')
+              .select('event_type', { count: 'exact', head: true })
+              .eq('event_type', 'lead')
+              .gte('created_at', fallbackStartIso)
+              .lte('created_at', endIso)
+              .abortSignal(fallbackController.signal),
+            supabase
+              .from('clicks_tracking')
+              .select('product_id', { count: 'exact', head: true })
+              .gte('created_at', fallbackStartIso)
+              .lte('created_at', endIso)
+              .abortSignal(fallbackController.signal),
+            supabase
+              .from('shopee_conversions')
+              .select('actual_amount,commission_amount', { count: 'exact' })
+              .eq('purchase_sent', true)
+              .gte('created_at', fallbackStartIso)
+              .lte('created_at', endIso)
+              .limit(2000)
+              .abortSignal(fallbackController.signal),
+          ]),
+          REQUEST_TIMEOUT_MS,
+          'Resumo em tempo real demorou demais para responder.',
+          () => {
+            activeControllersRef.current.forEach((controller) => controller.abort());
+          },
+        );
+
+        const pageViews = Number(pageViewsResp.count || 0);
+        const viewContent = Number(viewContentResp.count || 0);
+        const ctaClicks = Number(ctaResp.count || 0);
+        const leads = Number(leadResp.count || 0);
+        const redirectClicks = Number(redirectsResp.count || 0);
+        const purchaseRows = (purchaseResp.data || []) as Array<{ actual_amount: number | null; commission_amount: number | null }>;
+        const purchases = Number(purchaseResp.count || purchaseRows.length || 0);
+        const revenue = purchaseRows.reduce((sum, row) => sum + Number(row.actual_amount || 0), 0);
+        const commission = purchaseRows.reduce((sum, row) => sum + Number(row.commission_amount || 0), 0);
+
+        const realtimeSnapshot = {
+          pageViews,
+          viewContent,
+          ctaClicks,
+          leads,
+          uniqueUsers: 0,
+          redirectClicks,
+          purchases,
+          revenue,
+          commission,
+          ctr: pageViews > 0 ? (ctaClicks / pageViews) * 100 : 0,
+          clickToRedirectRate: ctaClicks > 0 ? (redirectClicks / ctaClicks) * 100 : 0,
+          redirectToPurchaseRate: redirectClicks > 0 ? (purchases / redirectClicks) * 100 : 0,
+          avgTimeToPurchase: 0,
+          p50TimeToPurchase: 0,
+          p80TimeToPurchase: 0,
+        };
+
+        if (dayRows.length === 0) {
+          setFallbackSummary(realtimeSnapshot);
+        } else if (missingToday) {
+          dayRows = [
+            ...dayRows.filter((row) => row.day !== todayKey),
+            {
+              day: todayKey,
+              page_views: pageViews,
+              view_content: viewContent,
+              cta_clicks: ctaClicks,
+              leads,
+              redirect_clicks: redirectClicks,
+              purchases,
+              revenue,
+              commission,
+            },
+          ].sort((a, b) => a.day.localeCompare(b.day));
+        }
       }
 
       setEvents(eventRows);
@@ -464,6 +643,7 @@ export function PerformanceTab() {
         setErrorMessage(err?.message || 'Erro ao carregar dados de analytics.');
       }
     } finally {
+      activeControllersRef.current.forEach((controller) => controller.abort());
       activeControllersRef.current = [];
       setLoading(false);
     }
@@ -521,6 +701,10 @@ export function PerformanceTab() {
   }, [conversions, platformFilter]);
 
   const summary = useMemo(() => {
+    if (fallbackSummary) {
+      return fallbackSummary;
+    }
+
     const canUseDailyRollup = sourceFilter === 'all' && platformFilter === 'all' && dailyRows.length > 0;
     if (canUseDailyRollup) {
       const pageViews = dailyRows.reduce((sum, row) => sum + Number(row.page_views || 0), 0);
@@ -600,7 +784,7 @@ export function PerformanceTab() {
       p50TimeToPurchase: percentile(matchedTimes, 50),
       p80TimeToPurchase: percentile(matchedTimes, 80),
     };
-  }, [filteredEvents, filteredClicks, filteredConversions, conversionBySubId, sourceFilter, platformFilter, dailyRows]);
+  }, [filteredEvents, filteredClicks, filteredConversions, conversionBySubId, sourceFilter, platformFilter, dailyRows, fallbackSummary]);
 
   const sourceBreakdown = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -702,8 +886,8 @@ export function PerformanceTab() {
     const lines: string[] = [];
     const windowLabel = `${start.toLocaleDateString('pt-BR')} - ${end.toLocaleDateString('pt-BR')}`;
     const nowLabel = new Date().toLocaleString('pt-BR');
-    const fromLabel = start.toISOString().slice(0, 10);
-    const toLabel = end.toISOString().slice(0, 10);
+    const fromLabel = formatLocalDateKey(start);
+    const toLabel = formatLocalDateKey(end);
 
     lines.push(csvRow(['Relatório', 'Monitoramento Operacional']));
     lines.push(csvRow(['Gerado em', nowLabel]));
@@ -782,7 +966,7 @@ export function PerformanceTab() {
       <div className="ui-card p-4 flex flex-col gap-3">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
+            <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
               <BarChart3 size={12} />
               Analytics Operacional
             </div>
@@ -817,8 +1001,8 @@ export function PerformanceTab() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-          <div className="space-y-1 md:col-span-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <div className="space-y-1 md:col-span-3">
             <label className="text-[10px] uppercase tracking-[0.12em] text-slate-500 font-semibold">Período rápido</label>
             <div className="ui-card-muted p-1.5 flex flex-wrap gap-1.5">
               {periodOptions.map((option) => (
@@ -827,7 +1011,7 @@ export function PerformanceTab() {
                   onClick={() => setPreset(option)}
                   className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${
                     preset === option
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-[var(--color-cta)] text-white border border-[var(--color-cta)]'
                       : 'bg-white border border-[#e7e7e7] text-slate-600 hover:bg-[#f7f7f7]'
                   }`}
                 >
@@ -836,7 +1020,6 @@ export function PerformanceTab() {
               ))}
             </div>
           </div>
-          <FilterSelect label="Período" value={preset} onChange={(value) => setPreset(value as DatePreset)} options={['24h', '7d', '30d', '90d', 'custom']} />
           <FilterSelect
             label="Origem"
             value={sourceFilter}
@@ -860,7 +1043,7 @@ export function PerformanceTab() {
               {start.toLocaleDateString('pt-BR')} - {end.toLocaleDateString('pt-BR')}
             </div>
             {preset !== 'custom' && (
-              <div className="mt-1 text-[10px] text-blue-600 font-semibold uppercase tracking-[0.12em]">
+              <div className="mt-1 text-[10px] text-[var(--color-cta-dark)] font-semibold uppercase tracking-[0.12em]">
                 Clique para selecionar datas
               </div>
             )}
@@ -868,9 +1051,27 @@ export function PerformanceTab() {
         </div>
 
         {preset === 'custom' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <InputDate label="De" value={fromDate} onChange={setFromDate} />
+          <div className="ui-card-muted p-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-slate-500 font-semibold">
+                Intervalo personalizado
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={applyTodayRange} className="ui-btn-secondary px-2 py-1 text-[11px]">
+                  Hoje
+                </button>
+                <button type="button" onClick={() => applyCustomRange(7)} className="ui-btn-secondary px-2 py-1 text-[11px]">
+                  7 dias
+                </button>
+                <button type="button" onClick={() => applyCustomRange(30)} className="ui-btn-secondary px-2 py-1 text-[11px]">
+                  30 dias
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <InputDate label="De" value={fromDate} onChange={setFromDate} />
             <InputDate label="Até" value={toDate} onChange={setToDate} />
+          </div>
           </div>
         )}
       </div>
@@ -1060,7 +1261,7 @@ export function PerformanceTab() {
 
       {loading && (
         <div className="py-14 flex justify-center">
-          <Loader2 className="animate-spin text-blue-600" size={28} />
+          <Loader2 className="animate-spin text-[var(--color-cta)]" size={28} />
         </div>
       )}
     </div>
@@ -1105,38 +1306,15 @@ function InputDate({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const inputRef = React.useRef<HTMLInputElement | null>(null);
-
-  function openPicker() {
-    const input = inputRef.current as HTMLInputElement & { showPicker?: () => void };
-    if (!input) return;
-    if (typeof input.showPicker === 'function') {
-      input.showPicker();
-      return;
-    }
-    input.focus();
-  }
-
   return (
     <div className="space-y-1">
       <label className="text-[10px] uppercase tracking-[0.12em] text-slate-500 font-semibold">{label}</label>
-      <div className="relative">
-        <input
-          ref={inputRef}
-          type="date"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-full rounded-md border border-[#e1e1e1] bg-white px-3 pr-10 text-sm outline-none focus:border-[#d0d0d0]"
-        />
-        <button
-          type="button"
-          onClick={openPicker}
-          className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md border border-[#e7e7e7] bg-[#f7f7f7] text-slate-500 hover:bg-white"
-          title="Selecionar data"
-        >
-          <CalendarDays size={13} className="mx-auto" />
-        </button>
-      </div>
+      <input
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-white px-3 text-sm outline-none focus:border-[#d0d0d0]"
+      />
     </div>
   );
 }
@@ -1194,7 +1372,7 @@ function ProgressLine({ label, value, percent }: { label: string; value: number;
         <span className="font-semibold text-slate-900">{value.toLocaleString('pt-BR')}</span>
       </div>
       <div className="h-2 rounded-full bg-[#ececec] overflow-hidden">
-        <div className="h-full bg-blue-600" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+        <div className="h-full bg-[var(--color-cta)]" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
       </div>
     </div>
   );
@@ -1217,7 +1395,7 @@ function TimelineBars({
           <span className="text-[11px] text-slate-500">{item.day.slice(5)}</span>
           <div className="grid grid-cols-4 gap-1">
             <BarCell value={item.pageView} max={max} color="bg-slate-400" title={`PageView: ${item.pageView}`} />
-            <BarCell value={item.cta} max={max} color="bg-blue-600" title={`CTA: ${item.cta}`} />
+            <BarCell value={item.cta} max={max} color="bg-[var(--color-cta)]" title={`CTA: ${item.cta}`} />
             <BarCell value={item.redirects} max={max} color="bg-emerald-600" title={`Redirect: ${item.redirects}`} />
             <BarCell value={item.purchases} max={max} color="bg-indigo-600" title={`Compras: ${item.purchases}`} />
           </div>

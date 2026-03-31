@@ -16,7 +16,7 @@ export function Sidebar() {
         <h3 className="font-black text-xl mb-2 relative z-10">Ofertas no WhatsApp! 🔥</h3>
         <p className="text-sm text-emerald-50 mb-6 relative z-10 opacity-90">Receba as promos mais insanas direto no seu celular antes que acabem.</p>
         <a
-          href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq"
+          href="https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t"
           target="_blank"
           rel="noopener noreferrer"
           onClick={trackWhatsAppClick}

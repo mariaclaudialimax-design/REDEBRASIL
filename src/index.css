@@ -2,13 +2,23 @@
 
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-primary: #2563eb; /* blue-600 */
-  --color-primary-dark: #1e40af; /* blue-800 */
+  /* Color system (coherent):
+     1) Base Trust: Blue (primary brand)
+     2) Warm Accent: Amber (economia/ação)
+     3) Warm Neutrals: Soft backgrounds for acolhimento
+     Suggested ratio: 70% neutrals / 20% blue / 10% amber */
+  --color-primary: #2563eb;
+  --color-primary-dark: #1d4ed8;
+  --color-cta: #ff6a00;
+  --color-cta-dark: #e85e00;
+  --color-promo: #ffc400;
+  --color-promo-soft: #fff6cc;
+  --color-promo-border: #ffd766;
   --color-surface: #ffffff;
-  --color-surface-muted: #f3f3f3;
-  --color-surface-page: #f7f7f7;
-  --color-stroke: #e7e7e7;
-  --color-stroke-strong: #d9d9d9;
+  --color-surface-muted: #fbf8f1;
+  --color-surface-page: #f7f5ef;
+  --color-stroke: #e8e1d3;
+  --color-stroke-strong: #d9cfba;
   --color-text-primary: #0f172a;
   --color-text-secondary: #475569;
   
@@ -38,6 +48,14 @@ body {
   font-family: var(--font-sans);
 }
 
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 .brand-wordmark-title {
   font-size: 1.05rem;
   font-weight: 800;
@@ -64,6 +82,7 @@ body {
 @layer components {
   .ui-card {
     @apply bg-white border;
+    background-color: var(--color-surface);
     border-color: var(--color-stroke);
     border-radius: 12px;
   }
@@ -80,21 +99,33 @@ body {
     border-color: var(--color-stroke);
     border-radius: 10px;
     color: var(--color-text-secondary);
-    background-color: #fff;
+    background-color: var(--color-surface);
   }
 
   .ui-btn-primary {
     @apply inline-flex items-center justify-center gap-2 font-semibold text-white transition-colors;
-    background-color: #0f172a;
+    background-color: var(--color-cta);
     border-radius: 10px;
+    border: 1px solid var(--color-cta);
+  }
+
+  .ui-btn-primary:hover {
+    background-color: var(--color-cta-dark);
+    border-color: var(--color-cta-dark);
   }
 
   .ui-btn-secondary {
     @apply inline-flex items-center justify-center gap-2 border font-semibold transition-colors;
     border-color: var(--color-stroke);
-    background-color: #fff;
+    background-color: var(--color-surface);
     color: var(--color-text-secondary);
     border-radius: 10px;
+  }
+
+  .ui-badge-accent {
+    border: 1px solid var(--color-promo-border);
+    background-color: var(--color-promo-soft);
+    color: #8a5b00;
   }
 }
 

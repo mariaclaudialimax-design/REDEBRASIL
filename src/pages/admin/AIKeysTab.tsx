@@ -61,6 +61,21 @@ export function AIKeysTab() {
   const hasPendingAISettingsChanges =
     JSON.stringify(aiSettings) !== JSON.stringify(savedAiSettings);
 
+  function applySavedAISettings(next: {
+    ai_correct_titles: boolean;
+    ai_auto_category: boolean;
+    ai_caption_jokes: boolean;
+    ai_eco_mode: boolean;
+  }) {
+    setSavedAiSettings(next);
+    setAiSettings(next);
+  }
+
+  function extractMissingColumns(message: string) {
+    const matches = Array.from(message.matchAll(/Could not find the '([^']+)' column/g));
+    return Array.from(new Set(matches.map((m) => m[1]).filter(Boolean)));
+  }
+
   async function handleSaveAISettings() {
     setSavingAISettings(true);
     try {
@@ -74,6 +89,29 @@ export function AIKeysTab() {
         ai_eco_mode: !!aiSettings.ai_eco_mode,
       };
 
+      const { error: directError } = await supabase
+        .from('settings')
+        .upsert({ id: 'global', ...fieldsToSave }, { onConflict: 'id' });
+
+      if (directError) {
+        const missingColumns = extractMissingColumns(String(directError.message || ''));
+        if (missingColumns.length > 0) {
+          const sql = missingColumns
+            .map((col) => `alter table public.settings add column if not exists ${col} boolean default false;`)
+            .join('\n');
+          alert(
+            `Faltam colunas no Banco de Dados para salvar a automação IA:\n- ${missingColumns.join(
+              '\n- ',
+            )}\n\nRode este SQL no Supabase:\n${sql}`,
+          );
+          return;
+        }
+        throw new Error(directError.message || 'Falha ao salvar automação IA.');
+      }
+
+      applySavedAISettings(fieldsToSave);
+      return;
+
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
       const response = await fetch('/api/ai-settings', {
@@ -84,7 +122,7 @@ export function AIKeysTab() {
       });
       clearTimeout(timer);
 
-      const result = await response.json().catch(() => ({}));
+      const result = await response.json().catch(() => ({} as any));
       if (!response.ok) {
         throw new Error(result?.error || 'Falha ao salvar automação IA.');
       }

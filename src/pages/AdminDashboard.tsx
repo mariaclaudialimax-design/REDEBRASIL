@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/src/lib/supabase';
 import { Loader2 } from 'lucide-react';
@@ -15,55 +15,73 @@ import { AIKeysTab } from './admin/AIKeysTab';
 
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('performance');
+  const [tabRenderKey, setTabRenderKey] = useState(0);
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [importProduct, setImportProduct] = useState<any>(null);
   const navigate = useNavigate();
 
+  function handleSetActiveTab(tab: string) {
+    setActiveTab(tab);
+    setTabRenderKey((prev) => prev + 1);
+  }
+
   useEffect(() => {
-    // Inicializa com a sessão já existente (sem flash de loading)
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) {
+    let mounted = true;
+
+    const initialize = async () => {
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (!mounted) return;
+      if (error || !session) {
         navigate('/admin');
         return;
       }
       await loadProfile(session);
-      setLoading(false);
-    });
+      if (mounted) setLoading(false);
+    };
+    void initialize();
 
-    // Ouve qualquer mudança de sessão (logout, refresh, expiração)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    // Keep callback synchronous to avoid auth lockups after idle periods.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || !session) {
         navigate('/admin');
-      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-        await loadProfile(session);
-        setLoading(false);
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        void loadProfile(session).finally(() => {
+          if (mounted) setLoading(false);
+        });
       }
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    const interval = window.setInterval(async () => {
-      await supabase.auth.refreshSession().catch(() => null);
-    }, 4 * 60 * 1000);
-    return () => window.clearInterval(interval);
-  }, []);
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [navigate]);
 
   async function loadProfile(session: any) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', session.user.id)
-      .single();
-    setUser({ ...session.user, user_metadata: { ...session.user.user_metadata, ...profile } });
-  }
+    try {
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', session.user.id)
+        .single();
 
+      if (error) {
+        console.warn('Erro ao carregar perfil:', error);
+      }
+      setUser({ ...session.user, user_metadata: { ...session.user.user_metadata, ...profile } });
+    } catch (err) {
+      console.warn('Excecao ao carregar perfil:', err);
+      setUser(session.user);
+    }
+  }
 
   const handleShopeeImport = (product: any) => {
     setImportProduct(product);
-    setActiveTab('products');
+    handleSetActiveTab('products');
   };
 
   if (loading) {
@@ -76,25 +94,26 @@ export function AdminDashboard() {
   }
 
   return (
-    <AdminLayout activeTab={activeTab} setActiveTab={setActiveTab} user={user}>
-      {activeTab === 'performance' && <PerformanceTab />}
-      
+    <AdminLayout activeTab={activeTab} setActiveTab={handleSetActiveTab} user={user}>
+      {activeTab === 'performance' && <PerformanceTab key={`performance-${tabRenderKey}`} />}
+
       {activeTab === 'products' && (
-        <ProductsTab 
-          importData={importProduct} 
-          onImportHandled={() => setImportProduct(null)} 
+        <ProductsTab
+          key={`products-${tabRenderKey}`}
+          importData={importProduct}
+          onImportHandled={() => setImportProduct(null)}
         />
       )}
-      
-      {activeTab === 'shopee' && <ShopeeDiscovery onImport={handleShopeeImport} />}
-      
-      {activeTab === 'banners' && <BannersTab />}
-      {activeTab === 'coupons' && <CouponsTab />}
-      {activeTab === 'automation' && <AutomationTab />}
-      {activeTab === 'ai_keys' && <AIKeysTab />}
-      {activeTab === 'users' && <UsersTab currentUser={user} />}
-      {activeTab === 'profile' && <UsersTab currentUser={user} selfOnly={true} />}
-      {activeTab === 'settings' && <SettingsTab />}
+
+      {activeTab === 'shopee' && <ShopeeDiscovery key={`shopee-${tabRenderKey}`} onImport={handleShopeeImport} />}
+      {activeTab === 'banners' && <BannersTab key={`banners-${tabRenderKey}`} />}
+      {activeTab === 'coupons' && <CouponsTab key={`coupons-${tabRenderKey}`} />}
+      {activeTab === 'automation' && <AutomationTab key={`automation-${tabRenderKey}`} />}
+      {activeTab === 'ai_keys' && <AIKeysTab key={`ai_keys-${tabRenderKey}`} />}
+      {activeTab === 'users' && <UsersTab key={`users-${tabRenderKey}`} currentUser={user} />}
+      {activeTab === 'profile' && <UsersTab key={`profile-${tabRenderKey}`} currentUser={user} selfOnly={true} />}
+      {activeTab === 'settings' && <SettingsTab key={`settings-${tabRenderKey}`} />}
     </AdminLayout>
   );
 }
+

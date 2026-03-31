@@ -7,32 +7,6 @@ if (!supabaseUrl || !supabaseAnonKey) {
   console.warn('Supabase credentials missing. Check your .env file.');
 }
 
-const DEFAULT_TIMEOUT_MS = 12000;
-const STORAGE_TIMEOUT_MS = 60000;
-
-function timeoutAwareFetch(input: RequestInfo | URL, init?: RequestInit) {
-  const url = String(typeof input === 'string' ? input : (input as URL).toString?.() || '');
-  const timeoutMs = url.includes('/storage/v1/') ? STORAGE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
-
-  const controller = new AbortController();
-  const externalSignal = init?.signal;
-
-  if (externalSignal?.aborted) {
-    controller.abort();
-  } else if (externalSignal) {
-    externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
-  }
-
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-
-  return fetch(input, {
-    ...init,
-    signal: controller.signal,
-  }).finally(() => clearTimeout(timer));
-}
-
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder',
@@ -42,9 +16,6 @@ export const supabase = createClient(
       autoRefreshToken: true,
       detectSessionInUrl: false,
       storageKey: 'sb-redebrasil-auth',
-    },
-    global: {
-      fetch: timeoutAwareFetch,
     },
   }
 );
