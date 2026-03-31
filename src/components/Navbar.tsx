@@ -78,6 +78,8 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
   const [searchValue, setSearchValue] = useState('');
   const [user, setUser] = useState<any>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +105,10 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    setIsNotificationsOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -255,10 +261,70 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
             <MessageCircle size={19} />
           </Link>
 
-          <button className="relative w-10 h-10 flex items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors">
-            <Bell size={20} />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-[#2563EB] rounded-full border-2 border-white" />
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => {
+                setIsNotificationsOpen((prev) => !prev);
+                if (!isNotificationsOpen) setHasUnreadNotifications(false);
+              }}
+              className="relative w-10 h-10 flex items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors"
+              aria-label="Abrir notificações"
+              title="Notificações"
+            >
+              <Bell size={20} />
+              {hasUnreadNotifications && (
+                <span className="absolute top-2 right-2 w-2 h-2 bg-[#2563EB] rounded-full border-2 border-white" />
+              )}
+            </button>
+            <AnimatePresence>
+              {isNotificationsOpen && (
+                <>
+                  <div className="fixed inset-0 z-[55]" onClick={() => setIsNotificationsOpen(false)} />
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                    className="absolute right-0 top-full mt-3 z-[60] w-[320px] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white shadow-lg p-3"
+                  >
+                    <div className="px-2 pb-2 border-b border-slate-100">
+                      <div className="text-sm font-semibold text-slate-900">Atalhos rápidos</div>
+                      <div className="text-xs text-slate-500">Acesse ações importantes em 1 clique.</div>
+                    </div>
+                    <div className="pt-2 space-y-1">
+                      <button
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          navigate('/cupons');
+                        }}
+                        className="w-full text-left rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                      >
+                        Ver cupons em destaque
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          navigate('/contato');
+                        }}
+                        className="w-full text-left rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                      >
+                        Falar com o time
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsNotificationsOpen(false);
+                          trackWhatsAppClick();
+                          window.open('https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq', '_blank');
+                        }}
+                        className="w-full text-left rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+                      >
+                        Entrar no grupo WhatsApp
+                      </button>
+                    </div>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          </div>
 
           <button
             ref={menuTriggerRef}

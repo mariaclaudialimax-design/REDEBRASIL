@@ -3,6 +3,7 @@ import { supabase } from '@/src/lib/supabase';
 import {
   BarChart3,
   CalendarDays,
+  FileDown,
   Loader2,
   MousePointerClick,
   ShoppingBag,
@@ -47,6 +48,36 @@ type ConversionRow = {
   checkout_status: string | null;
   order_status: string | null;
   purchase_sent: boolean | null;
+};
+
+type DailyRow = {
+  day: string;
+  page_views: number;
+  view_content: number;
+  cta_clicks: number;
+  leads: number;
+  redirect_clicks: number;
+  purchases: number;
+  revenue: number;
+  commission: number;
+};
+
+type HealthSnapshot = {
+  supabase?: string;
+  open_alerts?: number | null;
+  rollup_last_run?: string | null;
+  alert_last_run?: string | null;
+  latest_rollup_day?: string | null;
+  generated_at?: string;
+  recent_alerts?: Array<{
+    id: string;
+    alert_day: string;
+    severity: string;
+    title: string;
+    description: string;
+    status: string;
+    created_at: string;
+  }>;
 };
 
 function isConversionEligible(conversion: ConversionRow) {
@@ -122,22 +153,34 @@ function percentile(values: number[], p: number) {
   return sorted[index];
 }
 
+function csvEscape(value: unknown) {
+  const text = String(value ?? '');
+  if (text.includes(';') || text.includes('"') || text.includes('\n')) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+function csvRow(values: unknown[]) {
+  return values.map(csvEscape).join(';');
+}
+
 const MAX_PRODUCT_LOOKUP_IDS = 1500;
 const REQUEST_TIMEOUT_MS = 12000;
 
 function getQueryLimitByPreset(preset: DatePreset) {
   switch (preset) {
     case '24h':
-      return 2000;
+      return 1500;
     case '7d':
-      return 4000;
+      return 2500;
     case '30d':
-      return 7000;
+      return 3500;
     case '90d':
-      return 10000;
+      return 4500;
     case 'custom':
     default:
-      return 5000;
+      return 3000;
   }
 }
 
@@ -177,10 +220,14 @@ export function PerformanceTab() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [clicks, setClicks] = useState<ClickRow[]>([]);
   const [conversions, setConversions] = useState<ConversionRow[]>([]);
+  const [dailyRows, setDailyRows] = useState<DailyRow[]>([]);
+  const [health, setHealth] = useState<HealthSnapshot | null>(null);
+  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
   const [productsById, setProductsById] = useState<Record<string, ProductLite>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const activeControllersRef = useRef<AbortController[]>([]);
+  const periodOptions: DatePreset[] = ['24h', '7d', '30d', '90d', 'custom'];
 
   const { start, end } = useMemo(() => getWindowFromPreset(preset, fromDate, toDate), [preset, fromDate, toDate]);
 
@@ -193,6 +240,21 @@ export function PerformanceTab() {
       activeControllersRef.current = [];
     };
   }, [preset, fromDate, toDate]);
+
+  useEffect(() => {
+    fetchHealth();
+  }, []);
+
+  async function fetchHealth() {
+    try {
+      const response = await fetch('/api/admin-health', { cache: 'no-store' });
+      if (!response.ok) return;
+      const payload = await response.json();
+      setHealth(payload);
+    } catch {
+      setHealth(null);
+    }
+  }
 
   async function fetchAnalytics() {
     // Cancela requisições anteriores quando o usuário muda filtro rápido.
@@ -212,7 +274,8 @@ export function PerformanceTab() {
       const eventsController = new AbortController();
       const clicksController = new AbortController();
       const conversionsController = new AbortController();
-      activeControllersRef.current.push(eventsController, clicksController, conversionsController);
+      const dailyController = new AbortController();
+      activeControllersRef.current.push(eventsController, clicksController, conversionsController, dailyController);
 
       const eventsQuery = supabase
         .from('events')
@@ -241,9 +304,23 @@ export function PerformanceTab() {
         .limit(queryLimit)
         .abortSignal(conversionsController.signal);
 
-      const [{ data: eventsData, error: eventsErr }, { data: clicksData, error: clicksErr }, { data: conversionsData, error: convErr }] =
+      const dailyQuery = supabase
+        .from('analytics_daily')
+        .select('day,page_views,view_content,cta_clicks,leads,redirect_clicks,purchases,revenue,commission')
+        .gte('day', startIso.slice(0, 10))
+        .lte('day', endIso.slice(0, 10))
+        .order('day', { ascending: true })
+        .limit(370)
+        .abortSignal(dailyController.signal);
+
+      const [
+        { data: eventsData, error: eventsErr },
+        { data: clicksData, error: clicksErr },
+        { data: conversionsData, error: convErr },
+        { data: dailyData, error: dailyErr },
+      ] =
         await withTimeout(
-          Promise.all([eventsQuery, clicksQuery, conversionQuery]),
+          Promise.all([eventsQuery, clicksQuery, conversionQuery, dailyQuery]),
           REQUEST_TIMEOUT_MS,
           'Monitoramento demorou demais para responder. Tente um período menor.',
         );
@@ -251,6 +328,7 @@ export function PerformanceTab() {
       let eventRows = ((eventsData as EventRow[]) || []) as EventRow[];
       let clickRows = (clicksData || []) as ClickRow[];
       let conversionRows = (conversionsData || []) as ConversionRow[];
+      let dayRows = (dailyData || []) as DailyRow[];
 
       if (eventsErr) {
         if (isMissingTableError(eventsErr, 'events')) {
@@ -279,9 +357,17 @@ export function PerformanceTab() {
         }
       }
 
+      if (dailyErr) {
+        if (!isMissingTableError(dailyErr, 'analytics_daily')) {
+          warnings.push('Falha ao carregar agregado diário. Painel seguirá com cálculo em tempo real.');
+        }
+        dayRows = [];
+      }
+
       setEvents(eventRows);
       setClicks(clickRows);
       setConversions(conversionRows);
+      setDailyRows(dayRows);
       const reachedLimit =
         eventRows.length >= queryLimit || clickRows.length >= queryLimit || conversionRows.length >= queryLimit;
       setIsTruncated(reachedLimit);
@@ -333,6 +419,7 @@ export function PerformanceTab() {
       if (warnings.length) {
         setErrorMessage(warnings.join(' '));
       }
+      fetchHealth();
     } catch (err: any) {
       console.error('[PerformanceTab] analytics error:', err);
       if (String(err?.name || '') === 'AbortError') {
@@ -343,6 +430,17 @@ export function PerformanceTab() {
     } finally {
       activeControllersRef.current = [];
       setLoading(false);
+    }
+  }
+
+  async function runMaintenance(endpoint: '/api/analytics-rollup' | '/api/analytics-alerts') {
+    try {
+      setMaintenanceLoading(true);
+      await fetch(endpoint, { method: 'POST' });
+      await fetchAnalytics();
+      await fetchHealth();
+    } finally {
+      setMaintenanceLoading(false);
     }
   }
 
@@ -387,6 +485,36 @@ export function PerformanceTab() {
   }, [conversions, platformFilter]);
 
   const summary = useMemo(() => {
+    const canUseDailyRollup = sourceFilter === 'all' && platformFilter === 'all' && dailyRows.length > 0;
+    if (canUseDailyRollup) {
+      const pageViews = dailyRows.reduce((sum, row) => sum + Number(row.page_views || 0), 0);
+      const viewContent = dailyRows.reduce((sum, row) => sum + Number(row.view_content || 0), 0);
+      const ctaClicks = dailyRows.reduce((sum, row) => sum + Number(row.cta_clicks || 0), 0);
+      const leads = dailyRows.reduce((sum, row) => sum + Number(row.leads || 0), 0);
+      const redirectClicks = dailyRows.reduce((sum, row) => sum + Number(row.redirect_clicks || 0), 0);
+      const purchases = dailyRows.reduce((sum, row) => sum + Number(row.purchases || 0), 0);
+      const revenue = dailyRows.reduce((sum, row) => sum + Number(row.revenue || 0), 0);
+      const commission = dailyRows.reduce((sum, row) => sum + Number(row.commission || 0), 0);
+
+      return {
+        pageViews,
+        viewContent,
+        ctaClicks,
+        leads,
+        uniqueUsers: 0,
+        redirectClicks,
+        purchases,
+        revenue,
+        commission,
+        ctr: pageViews > 0 ? (ctaClicks / pageViews) * 100 : 0,
+        clickToRedirectRate: ctaClicks > 0 ? (redirectClicks / ctaClicks) * 100 : 0,
+        redirectToPurchaseRate: redirectClicks > 0 ? (purchases / redirectClicks) * 100 : 0,
+        avgTimeToPurchase: 0,
+        p50TimeToPurchase: 0,
+        p80TimeToPurchase: 0,
+      };
+    }
+
     const pageViews = filteredEvents.filter((event) => event.event_type === 'page_view').length;
     const viewContent = filteredEvents.filter((event) => event.event_type === 'view').length;
     const ctaClicks = filteredEvents.filter((event) => event.event_type === 'click').length;
@@ -436,7 +564,7 @@ export function PerformanceTab() {
       p50TimeToPurchase: percentile(matchedTimes, 50),
       p80TimeToPurchase: percentile(matchedTimes, 80),
     };
-  }, [filteredEvents, filteredClicks, filteredConversions, conversionBySubId]);
+  }, [filteredEvents, filteredClicks, filteredConversions, conversionBySubId, sourceFilter, platformFilter, dailyRows]);
 
   const sourceBreakdown = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -451,6 +579,16 @@ export function PerformanceTab() {
   }, [filteredEvents]);
 
   const timeline = useMemo(() => {
+    if (sourceFilter === 'all' && platformFilter === 'all' && dailyRows.length > 0) {
+      return dailyRows.map((row) => ({
+        day: row.day,
+        pageView: Number(row.page_views || 0),
+        cta: Number(row.cta_clicks || 0),
+        redirects: Number(row.redirect_clicks || 0),
+        purchases: Number(row.purchases || 0),
+      }));
+    }
+
     const map = new Map<string, { day: string; pageView: number; cta: number; redirects: number; purchases: number }>();
 
     filteredEvents.forEach((event) => {
@@ -477,7 +615,7 @@ export function PerformanceTab() {
     });
 
     return Array.from(map.values()).sort((a, b) => a.day.localeCompare(b.day));
-  }, [filteredEvents, filteredClicks, filteredConversions]);
+  }, [filteredEvents, filteredClicks, filteredConversions, sourceFilter, platformFilter, dailyRows]);
 
   const topProducts = useMemo(() => {
     const clicksByProduct = new Map<string, number>();
@@ -519,6 +657,90 @@ export function PerformanceTab() {
       .slice(0, 10);
   }, [filteredClicks]);
 
+  const formatInt = (value: number) => value.toLocaleString('pt-BR');
+  const formatPercent = (value: number) => `${value.toFixed(2)}%`;
+  const formatMoney = (value: number) =>
+    `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  function handleExportCsv() {
+    const lines: string[] = [];
+    const windowLabel = `${start.toLocaleDateString('pt-BR')} - ${end.toLocaleDateString('pt-BR')}`;
+    const nowLabel = new Date().toLocaleString('pt-BR');
+    const fromLabel = start.toISOString().slice(0, 10);
+    const toLabel = end.toISOString().slice(0, 10);
+
+    lines.push(csvRow(['Relatório', 'Monitoramento Operacional']));
+    lines.push(csvRow(['Gerado em', nowLabel]));
+    lines.push(csvRow(['Janela', windowLabel]));
+    lines.push(csvRow(['Origem', sourceFilter]));
+    lines.push(csvRow(['Plataforma', platformFilter]));
+    lines.push('');
+
+    lines.push(csvRow(['Resumo', 'Valor']));
+    lines.push(csvRow(['Page Views', formatInt(summary.pageViews)]));
+    lines.push(csvRow(['Cliques CTA', formatInt(summary.ctaClicks)]));
+    lines.push(csvRow(['Cliques Redirect', formatInt(summary.redirectClicks)]));
+    lines.push(csvRow(['Compras', formatInt(summary.purchases)]));
+    lines.push(csvRow(['Leads', formatInt(summary.leads)]));
+    lines.push(csvRow(['Usuários únicos', formatInt(summary.uniqueUsers)]));
+    lines.push(csvRow(['CTR', formatPercent(summary.ctr)]));
+    lines.push(csvRow(['CTA > Redirect', formatPercent(summary.clickToRedirectRate)]));
+    lines.push(csvRow(['Redirect > Compra', formatPercent(summary.redirectToPurchaseRate)]));
+    lines.push(csvRow(['Receita', formatMoney(summary.revenue)]));
+    lines.push(csvRow(['Comissão', formatMoney(summary.commission)]));
+    lines.push(csvRow(['Tempo médio compra (min)', summary.avgTimeToPurchase.toFixed(1)]));
+    lines.push(csvRow(['P50 compra (min)', summary.p50TimeToPurchase.toFixed(1)]));
+    lines.push(csvRow(['P80 compra (min)', summary.p80TimeToPurchase.toFixed(1)]));
+    lines.push('');
+
+    lines.push(csvRow(['Timeline diário']));
+    lines.push(csvRow(['Dia', 'PageView', 'CTA', 'Redirect', 'Compras']));
+    timeline.forEach((item) => {
+      lines.push(csvRow([item.day, item.pageView, item.cta, item.redirects, item.purchases]));
+    });
+    lines.push('');
+
+    lines.push(csvRow(['Top produtos']));
+    lines.push(csvRow(['Produto', 'Plataforma', 'Cliques CTA', 'Compras atribuídas', 'Taxa']));
+    topProducts.forEach((row) => {
+      const rate = row.totalClicks > 0 ? (row.totalPurchases / row.totalClicks) * 100 : 0;
+      lines.push(
+        csvRow([
+          row.product?.name || row.productId,
+          row.product?.platform || '-',
+          row.totalClicks,
+          row.totalPurchases,
+          formatPercent(rate),
+        ]),
+      );
+    });
+    lines.push('');
+
+    lines.push(csvRow(['Origem de tráfego']));
+    lines.push(csvRow(['Origem', 'Eventos']));
+    sourceBreakdown.forEach((row) => lines.push(csvRow([row.source, row.count])));
+    lines.push('');
+
+    lines.push(csvRow(['Localização dos cliques']));
+    lines.push(csvRow(['Localização', 'Cliques']));
+    topRegions.forEach((row) => lines.push(csvRow([row.location, row.total])));
+    lines.push('');
+
+    lines.push(csvRow(['Observação']));
+    lines.push(csvRow(['Este CSV reflete os filtros e a janela ativos no momento da exportação.']));
+
+    const csvContent = `\uFEFF${lines.join('\n')}`;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `monitoramento_${fromLabel}_${toLabel}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-4">
       <div className="ui-card p-4 flex flex-col gap-3">
@@ -532,12 +754,36 @@ export function PerformanceTab() {
               Controle completo de tráfego, cliques e compras
             </h2>
           </div>
-          <button onClick={fetchAnalytics} className="ui-btn-secondary px-3 py-2 text-xs">
-            Atualizar agora
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={fetchAnalytics} className="ui-btn-secondary px-3 py-2 text-xs">
+              Atualizar agora
+            </button>
+            <button onClick={handleExportCsv} className="ui-btn-secondary px-3 py-2 text-xs">
+              <FileDown size={12} />
+              Exportar CSV
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+          <div className="space-y-1 md:col-span-4">
+            <label className="text-[10px] uppercase tracking-[0.12em] text-slate-500 font-semibold">Período rápido</label>
+            <div className="ui-card-muted p-1.5 flex flex-wrap gap-1.5">
+              {periodOptions.map((option) => (
+                <button
+                  key={option}
+                  onClick={() => setPreset(option)}
+                  className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${
+                    preset === option
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white border border-[#e7e7e7] text-slate-600 hover:bg-[#f7f7f7]'
+                  }`}
+                >
+                  {option === 'custom' ? 'Personalizado' : option}
+                </button>
+              ))}
+            </div>
+          </div>
           <FilterSelect label="Período" value={preset} onChange={(value) => setPreset(value as DatePreset)} options={['24h', '7d', '30d', '90d', 'custom']} />
           <FilterSelect
             label="Origem"
@@ -551,12 +797,21 @@ export function PerformanceTab() {
             onChange={(value) => setPlatformFilter(value as PlatformFilter)}
             options={['all', 'shopee', 'amazon', 'mercado livre', 'aliexpress', 'magalu', 'samsung']}
           />
-          <div className="ui-card-muted px-3 py-2 text-xs">
+          <div
+            className="ui-card-muted px-3 py-2 text-xs cursor-pointer hover:bg-[#f7f7f7]"
+            onClick={() => setPreset('custom')}
+            title="Clique para selecionar um intervalo personalizado"
+          >
             <div className="text-slate-500 uppercase tracking-[0.12em] font-semibold">Janela ativa</div>
             <div className="mt-1 text-slate-900 font-semibold flex items-center gap-1.5">
               <CalendarDays size={13} />
               {start.toLocaleDateString('pt-BR')} - {end.toLocaleDateString('pt-BR')}
             </div>
+            {preset !== 'custom' && (
+              <div className="mt-1 text-[10px] text-blue-600 font-semibold uppercase tracking-[0.12em]">
+                Clique para selecionar datas
+              </div>
+            )}
           </div>
         </div>
 
@@ -566,6 +821,66 @@ export function PerformanceTab() {
             <InputDate label="Até" value={toDate} onChange={setToDate} />
           </div>
         )}
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-3">
+        <div className="ui-card p-4 xl:col-span-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h3 className="text-sm font-semibold text-slate-900">Saúde do sistema</h3>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => runMaintenance('/api/analytics-rollup')}
+                className="ui-btn-secondary px-3 py-1.5 text-xs"
+                disabled={maintenanceLoading}
+              >
+                Rodar agregação
+              </button>
+              <button
+                onClick={() => runMaintenance('/api/analytics-alerts')}
+                className="ui-btn-secondary px-3 py-1.5 text-xs"
+                disabled={maintenanceLoading}
+              >
+                Verificar alertas
+              </button>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+            <MetricLine label="Supabase" value={health?.supabase === 'ok' ? 'Online' : 'Checar'} />
+            <MetricLine label="Alertas abertos" value={String(health?.open_alerts ?? '-')} />
+            <MetricLine
+              label="Último rollup"
+              value={health?.rollup_last_run ? new Date(health.rollup_last_run).toLocaleString('pt-BR') : '-'}
+            />
+            <MetricLine
+              label="Último dia agregado"
+              value={health?.latest_rollup_day ? String(health.latest_rollup_day) : '-'}
+            />
+          </div>
+          <div className="mt-3 space-y-2">
+            <p className="text-[11px] uppercase tracking-[0.12em] text-slate-500 font-semibold">Alertas recentes</p>
+            {!health?.recent_alerts?.length ? (
+              <div className="ui-card-muted px-3 py-2 text-xs text-slate-500">Sem alertas recentes.</div>
+            ) : (
+              health.recent_alerts.map((alert) => (
+                <div key={alert.id} className="ui-card-muted px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{alert.title}</span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] ${
+                        alert.severity === 'critical'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-amber-100 text-amber-700'
+                      }`}
+                    >
+                      {alert.severity}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-slate-600">{alert.description}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
       </div>
 
       {errorMessage && (

@@ -1,36 +1,84 @@
 // Cloudflare Worker separado para cron trigger
-// Deploy: npx wrangler deploy --name shopee-reconcile-cron workers/shopee-cron.js
+// Deploy: npx wrangler deploy --config workers/wrangler.toml
 
 export default {
-  // Executado pelo cron trigger (agendamento automático)
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(runMiner(env));
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(runScheduledTasks(env, 'auto'));
   },
 
-  // Handler HTTP: permite testar o disparo manualmente via browser/curl
+  // Teste manual:
+  // /?task=all | /?task=miner | /?task=analytics | /?task=alerts
   async fetch(request, env, ctx) {
-    ctx.waitUntil(runMiner(env));
-    return new Response(JSON.stringify({ status: 'triggered', time: new Date().toISOString() }), {
-      headers: { 'Content-Type': 'application/json' }
+    const url = new URL(request.url);
+    const task = url.searchParams.get('task') || 'all';
+    ctx.waitUntil(runScheduledTasks(env, task));
+    return new Response(JSON.stringify({ status: 'triggered', task, time: new Date().toISOString() }), {
+      headers: { 'Content-Type': 'application/json' },
     });
-  }
+  },
 };
 
-async function runMiner(env) {
-  let reconcileUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').trim().replace(/\/$/, '');
-  console.log(`[Cron] Disparando minerador: ${reconcileUrl}`);
+async function runScheduledTasks(env, mode = 'auto') {
+  const appUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').trim().replace(/\/$/, '');
+  const minute = new Date().getUTCMinutes();
 
+  const shouldRunMiner = mode === 'all' || mode === 'miner' || mode === 'auto';
+  const shouldRunRollup = mode === 'all' || mode === 'analytics' || (mode === 'auto' && minute % 5 === 0);
+  const shouldRunAlerts = mode === 'all' || mode === 'alerts' || (mode === 'auto' && minute % 30 === 5);
+
+  const tasks = [];
+  if (shouldRunMiner) tasks.push(runMiner(env, appUrl));
+  if (shouldRunRollup) tasks.push(runAnalyticsRollup(env, appUrl));
+  if (shouldRunAlerts) tasks.push(runAnalyticsAlerts(env, appUrl));
+
+  await Promise.allSettled(tasks);
+}
+
+async function runMiner(env, appUrl) {
+  console.log(`[Cron] Disparando minerador: ${appUrl}`);
   try {
-    const minerRes = await fetch(`${reconcileUrl}/api/shopee-auto-miner`, {
+    const response = await fetch(`${appUrl}/api/shopee-auto-miner`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Cron-Secret': env.CRON_SECRET || 'shopee-cron-2024'
-      }
+        'X-Cron-Secret': env.CRON_SECRET || '',
+      },
     });
-    const minerData = await minerRes.json();
-    console.log('[Cron] Miner resultado:', JSON.stringify(minerData));
-  } catch (err) {
-    console.error('[Cron] Erro no minerador:', err.message);
+    const text = await response.text();
+    console.log('[Cron] Miner resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro no minerador:', error.message);
+  }
+}
+
+async function runAnalyticsRollup(env, appUrl) {
+  console.log('[Cron] Disparando analytics rollup');
+  try {
+    const response = await fetch(`${appUrl}/api/analytics-rollup?days=30`, {
+      method: 'POST',
+      headers: {
+        'x-internal-token': env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '',
+      },
+    });
+    const text = await response.text();
+    console.log('[Cron] Rollup resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro no rollup:', error.message);
+  }
+}
+
+async function runAnalyticsAlerts(env, appUrl) {
+  console.log('[Cron] Disparando analytics alerts');
+  try {
+    const response = await fetch(`${appUrl}/api/analytics-alerts`, {
+      method: 'POST',
+      headers: {
+        'x-internal-token': env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '',
+      },
+    });
+    const text = await response.text();
+    console.log('[Cron] Alerts resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro nos alerts:', error.message);
   }
 }

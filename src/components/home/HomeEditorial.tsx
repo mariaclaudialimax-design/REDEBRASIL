@@ -147,7 +147,7 @@ export function HomeEditorial({
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
-                  Quentes
+                  Agora
                 </div>
                 <div className="text-xl font-semibold tracking-tight text-slate-950">Quentes agora</div>
               </div>
