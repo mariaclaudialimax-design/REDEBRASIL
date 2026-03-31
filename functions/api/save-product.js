@@ -177,41 +177,12 @@ export async function onRequestPost(context) {
     // O sistema agora depende de Cache-Control headers e CDN nativo do Cloudflare.
     console.log('[Cache] KV Update skipped purposefully to save daily quota.');
 
-    // Helper: gera shortLink Shopee
-    async function generateShopeeLink(rawUrl, channel) {
-      if (!rawUrl || !env.VITE_SHOPEE_APP_ID || !env.SHOPEE_SECRET) return rawUrl;
-      try {
-        const appId = (env.VITE_SHOPEE_APP_ID || '').trim();
-        const secret = (env.SHOPEE_SECRET || '').trim();
-        const gqlQuery = `mutation($input: ShortLinkInput!) { generateShortLink(input: $input) { shortLink } }`;
-        const variables = { input: { originUrl: rawUrl, subIds: ['redebrasil', channel] } };
-        const body = JSON.stringify({ query: gqlQuery, variables });
-        const timestamp = Math.floor(Date.now() / 1000);
-        const msgUint8 = new TextEncoder().encode(appId + timestamp + body + secret);
-        const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
-        const sig = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-        const res = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${sig}`
-          },
-          body
-        });
-        const data = await res.json();
-        return data.data?.generateShortLink?.shortLink || rawUrl;
-      } catch (e) {
-        return rawUrl;
-      }
-    }
-
     // 3. WHATSAPP (Evolution API)
     let waResult = null;
     if (whatsapp_notify && env.EVOLUTION_API_URL && product) {
       const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
-      const productLink = product.platform?.toLowerCase() === 'shopee'
-        ? await generateShopeeLink(product.affiliate_url, 'whatsapp')
-        : product.affiliate_url;
+      // Sempre passar pelo nosso redirecionador para consolidar tracking.
+      const productLink = `${baseUrl}/r/${product.id}`;
 
       // Monta a mensagem com estrutura fixa + IA como "tempero" super curto
       const message = (aiCaption ? `${aiCaption}\n\n` : '') +
@@ -249,9 +220,8 @@ export async function onRequestPost(context) {
     const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
 
     if (telegram_notify && settings?.telegram_bot_token && settings?.telegram_chat_id && product) {
-      const productLink = product.platform?.toLowerCase() === 'shopee'
-        ? await generateShopeeLink(product.affiliate_url, 'telegram')
-        : product.affiliate_url;
+      const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
+      const productLink = `${baseUrl}/r/${product.id}`;
 
       const tgMessage = `🔥 *${product.name.toUpperCase()}*\n\n` +
         `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
