@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
@@ -54,7 +54,7 @@ export function CategoryPage() {
         itemListElement: products.slice(0, 12).map((product, index) => ({
           '@type': 'ListItem',
           position: index + 1,
-          url: `${window.location.origin}/${product.slug}`,
+          url: `${window.location.origin}/${product.slug || product.id}`,
           name: product.name,
         })),
       },
@@ -65,11 +65,11 @@ export function CategoryPage() {
 
   if (!canonicalCategory) {
     return (
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-16">
-        <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-black text-slate-900 mb-2">Categoria não encontrada</h1>
-          <p className="text-slate-500 mb-6">Escolha uma categoria válida para ver as ofertas.</p>
-          <Link to="/" className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-primary text-white font-black text-sm">
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-12">
+        <div className="ui-card p-8 text-center">
+          <h1 className="text-2xl font-semibold text-slate-900">Categoria não encontrada</h1>
+          <p className="mt-2 text-slate-500">Escolha uma categoria válida para ver ofertas.</p>
+          <Link to="/" className="ui-btn-primary mt-6 px-4 py-2.5 text-sm">
             Voltar para a home <ChevronRight size={16} />
           </Link>
         </div>
@@ -84,7 +84,7 @@ export function CategoryPage() {
   }));
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 sm:px-6 pt-3 pb-8 md:py-10">
+    <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-3 md:py-6">
       {seo && (
         <Helmet>
           <title>{seo.title}</title>
@@ -104,55 +104,52 @@ export function CategoryPage() {
         </Helmet>
       )}
 
-      <div className="bg-white rounded-2xl border border-gray-100 p-4 md:p-7 mb-5 md:mb-8 shadow-sm">
-        <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.35em] text-blue-600 mb-2">
+      <div className="ui-card mb-4 p-4 md:p-5">
+        <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
           <Sparkles size={12} />
           Categoria
         </div>
-        <div className="max-w-3xl">
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight leading-tight text-slate-900 mb-2">
-            {canonicalCategory}
-          </h1>
-          <p className="text-sm md:text-base text-slate-500 leading-relaxed max-w-2xl">
-            {getCategoryDisplayDescription(canonicalCategory)}
-          </p>
-        </div>
+        <h1 className="mt-3 text-2xl md:text-4xl font-semibold tracking-tight text-slate-900">
+          {canonicalCategory}
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm text-slate-600">
+          {getCategoryDisplayDescription(canonicalCategory)}
+        </p>
       </div>
 
-      <div className="mb-6 md:mb-8 -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-          {categoryCards.map((category) => (
-            <Link
-              key={category.slug}
-              to={`/categoria/${category.slug}`}
-              className={`shrink-0 px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold sm:font-black uppercase tracking-[0.18em] sm:tracking-widest border transition-all whitespace-nowrap ${
-                category.active
-                  ? 'bg-primary border-primary text-white shadow-sm'
-                  : 'bg-white border-gray-100 text-slate-500 hover:border-gray-200 hover:text-slate-800'
-              }`}
-            >
-              {category.name}
-            </Link>
-          ))}
-        </div>
+      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        {categoryCards.map((category) => (
+          <Link
+            key={category.slug}
+            to={`/categoria/${category.slug}`}
+            className={`ui-chip shrink-0 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+              category.active ? 'border-blue-600 bg-blue-600 text-white' : 'hover:bg-[#f3f3f3]'
+            }`}
+          >
+            {category.name}
+          </Link>
+        ))}
       </div>
 
       {loading ? (
-        <div className="py-24 flex items-center justify-center text-slate-500 gap-3">
-          <Loader2 className="animate-spin" size={20} />
+        <div className="py-20 flex items-center justify-center gap-3 text-slate-500">
+          <Loader2 className="animate-spin" size={18} />
           Carregando ofertas...
         </div>
       ) : products.length > 0 ? (
-        <div className="flex flex-col gap-6">
+        <div className="space-y-2">
+          <div className="text-xs text-slate-500">{products.length} ofertas nesta categoria</div>
+          <div className="flex flex-col gap-4">
           {products.map((product) => (
             <ProductListCard key={product.id} product={product} />
           ))}
+          </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
-          <h2 className="text-2xl font-black text-slate-900 mb-2">Ainda não há ofertas nessa categoria</h2>
-          <p className="text-slate-500 mb-6">Estamos sempre adicionando novas promoções. Volte em breve.</p>
-          <Link to="/" className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-primary text-white font-black text-sm">
+        <div className="ui-card p-12 text-center">
+          <h2 className="text-2xl font-semibold text-slate-900">Ainda sem ofertas nessa categoria</h2>
+          <p className="mt-2 text-slate-500">Estamos adicionando novas promoções o tempo todo.</p>
+          <Link to="/" className="ui-btn-primary mt-6 px-4 py-2.5 text-sm">
             Ver ofertas da home <ChevronRight size={16} />
           </Link>
         </div>

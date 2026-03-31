@@ -1,10 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Zap, Settings, Power, Clock, Percent,
-  MessageSquare, Send, Check, Loader2, Save,
-  AlertTriangle, RefreshCw
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
+import { Check, Loader2, Save, Zap } from 'lucide-react';
 
 export function AutomationTab() {
   const [loading, setLoading] = useState(true);
@@ -21,14 +17,9 @@ export function AutomationTab() {
     fetchSettings();
   }, []);
 
-  const fetchSettings = async () => {
+  async function fetchSettings() {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('automation_settings')
-      .select('*')
-      .eq('id', 'shopee_bot')
-      .single();
-
+    const { data } = await supabase.from('automation_settings').select('*').eq('id', 'shopee_bot').single();
     if (data) {
       setSettings({
         active: data.is_active,
@@ -39,9 +30,9 @@ export function AutomationTab() {
       });
     }
     setLoading(false);
-  };
+  }
 
-  const handleSave = async () => {
+  async function handleSave() {
     setSaving(true);
     const { error } = await supabase
       .from('automation_settings')
@@ -51,198 +42,123 @@ export function AutomationTab() {
         min_commission: settings.min_commission,
         post_whatsapp: settings.post_whatsapp,
         post_telegram: settings.post_telegram,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       })
       .eq('id', 'shopee_bot');
-
-    if (!error) {
-      alert('Configurações salvas! O robô será atualizado no próximo pulso.');
-    } else {
-      alert('Erro ao salvar: ' + error.message);
-    }
+    if (!error) alert('Configurações salvas.');
+    else alert('Erro ao salvar: ' + error.message);
     setSaving(false);
-  };
+  }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-20">
-        <Loader2 className="animate-spin text-primary" size={32} />
+      <div className="py-24 flex justify-center">
+        <Loader2 className="animate-spin text-blue-600" size={28} />
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl space-y-8 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="bg-gray-900 p-8 rounded-3xl border border-white/5 relative overflow-hidden shadow-2xl">
-        <div className="absolute right-0 top-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
-        
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="p-2 bg-primary/20 rounded-lg text-primary">
-                <Zap size={20} />
-              </div>
-              <h2 className="text-2xl font-black text-white uppercase tracking-tight">Auto-Minerador Shopee</h2>
-            </div>
-            <p className="text-gray-400 text-sm max-w-lg">
-              Nosso robô inteligente minera produtos em alta na Shopee, filtra os que pagam melhor comissão
-              e publica automaticamente nos seus canais.
-            </p>
+    <div className="space-y-4 max-w-4xl">
+      <div className="ui-card p-4 flex items-start justify-between gap-3">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
+            <Zap size={12} />
+            Automação
           </div>
-
-          <button
-            onClick={() => setSettings({ ...settings, active: !settings.active })}
-            className={`flex items-center gap-3 px-8 py-4 rounded-2xl font-black uppercase text-xs tracking-widest transition-all ${
-              settings.active 
-              ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20 hover:scale-105 active:scale-95' 
-              : 'bg-white/5 text-gray-500 border border-white/5 hover:bg-white/10'
-            }`}
-          >
-            <Power size={18} />
-            {settings.active ? 'Robô Online' : 'Robô Offline'}
-          </button>
+          <h2 className="mt-2 text-xl font-semibold text-slate-900">Bot de mineração Shopee</h2>
+          <p className="text-xs text-slate-500">Configura intervalo, filtros e canais de envio</p>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Filtros e Inteligência */}
-        <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm space-y-6">
-          <div className="flex items-center gap-2 mb-2">
-            <Settings size={18} className="text-slate-900" />
-            <h3 className="font-bold text-slate-900 uppercase text-xs tracking-widest">Inteligência do Robô</h3>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">
-                Intervalo de Postagem (em minutos)
-              </label>
-              <div className="flex items-center gap-4">
-                <input 
-                  type="range" 
-                  min="1" max="120" step="1"
-                  value={settings.interval}
-                  onChange={(e) => setSettings({ ...settings, interval: Number(e.target.value) })}
-                  className="w-full accent-primary"
-                />
-                <div className="bg-slate-900 text-white px-4 py-2 rounded-xl font-bold min-w-[100px] text-center">
-                  {settings.interval} MIN
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4">
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">
-                Comissão Mínima Desejada
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {[10, 20, 30, 50].map((val) => (
-                  <button
-                    key={val}
-                    onClick={() => setSettings({ ...settings, min_commission: val })}
-                    className={`px-6 py-3 rounded-xl font-bold text-xs transition-all ${
-                      settings.min_commission === val 
-                      ? 'bg-primary text-white shadow-md shadow-primary/20 scale-105' 
-                      : 'bg-gray-50 text-gray-400 hover:bg-gray-100'
-                    }`}
-                  >
-                    +{val}%
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Canais de Saída */}
-        <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm space-y-6">
-          <div className="flex items-center gap-2 mb-2">
-            <Send size={18} className="text-slate-900" />
-            <h3 className="font-bold text-slate-900 uppercase text-xs tracking-widest">Canais Ativos (Auto-Post)</h3>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3">
-            <button
-              onClick={() => setSettings({ ...settings, post_whatsapp: !settings.post_whatsapp })}
-              className={`flex items-center justify-between p-5 rounded-2xl border-2 transition-all group ${
-                settings.post_whatsapp 
-                ? 'border-emerald-100 bg-emerald-50 text-emerald-900' 
-                : 'border-gray-50 bg-gray-50 text-gray-400 grayscale'
-              }`}
-            >
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-xl ${settings.post_whatsapp ? 'bg-emerald-500 text-white' : 'bg-gray-200 text-gray-400'}`}>
-                  <MessageSquare size={20} />
-                </div>
-                <div className="text-left">
-                  <p className="font-bold uppercase text-[10px] tracking-widest">WhatsApp</p>
-                  <p className="text-[10px] opacity-60">Status: {settings.post_whatsapp ? 'Ativo' : 'Pausado'}</p>
-                </div>
-              </div>
-              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-                settings.post_whatsapp ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-gray-300'
-              }`}>
-                {settings.post_whatsapp && <Check size={14} />}
-              </div>
-            </button>
-
-            <button
-              onClick={() => setSettings({ ...settings, post_telegram: !settings.post_telegram })}
-              className={`flex items-center justify-between p-5 rounded-2xl border-2 transition-all group ${
-                settings.post_telegram 
-                ? 'border-sky-100 bg-sky-50 text-sky-900' 
-                : 'border-gray-50 bg-gray-50 text-gray-400 grayscale'
-              }`}
-            >
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-xl ${settings.post_telegram ? 'bg-sky-500 text-white' : 'bg-gray-200 text-gray-400'}`}>
-                  <Send size={20} />
-                </div>
-                <div className="text-left">
-                  <p className="font-bold uppercase text-[10px] tracking-widest">Telegram</p>
-                  <p className="text-[10px] opacity-60">Status: {settings.post_telegram ? 'Ativo' : 'Pausado'}</p>
-                </div>
-              </div>
-              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-                settings.post_telegram ? 'border-sky-500 bg-sky-500 text-white' : 'border-gray-300'
-              }`}>
-                {settings.post_telegram && <Check size={14} />}
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Botão Salvar Principal */}
-      <div className="flex flex-col md:flex-row items-center justify-between bg-slate-900 p-8 rounded-3xl shadow-xl gap-6">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-white/5 rounded-2xl text-amber-500 border border-white/5">
-            <AlertTriangle size={24} />
-          </div>
-          <div>
-            <p className="text-white font-bold uppercase text-[10px] tracking-[0.2em] mb-1 leading-none">Verificação de Segurança</p>
-            <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest leading-relaxed">
-              Deduplicação por <span className="text-primary underline">Nome de Produto</span> ativa (limite de 24h).
-            </p>
-          </div>
-        </div>
-
         <button
-          onClick={handleSave}
-          disabled={saving}
-          className="w-full md:w-auto flex items-center justify-center gap-3 bg-primary text-white px-12 py-5 rounded-2xl font-black uppercase text-xs tracking-[0.2em] hover:bg-white transition-all shadow-lg active:scale-95 disabled:opacity-50"
+          onClick={() => setSettings((prev) => ({ ...prev, active: !prev.active }))}
+          className={`rounded-md border px-3 py-2 text-xs font-semibold ${
+            settings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
+          }`}
         >
-          {saving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-          Salvar Configurações
+          {settings.active ? 'Ativo' : 'Inativo'}
         </button>
       </div>
 
-      {/* Dica do Especialista */}
-      <div className="flex items-center gap-3 justify-center text-[9px] text-gray-400 font-bold uppercase tracking-widest py-4 border-t border-gray-100">
-        <RefreshCw size={12} className="text-primary animate-spin-slow" />
-        O robô busca ofertas AMS com comissão entre <span className="text-slate-800">60% e 83%</span> por padrão.
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="ui-card p-4 space-y-4">
+          <h3 className="text-sm font-semibold text-slate-900">Inteligência do bot</h3>
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min="1"
+                max="120"
+                step="1"
+                value={settings.interval}
+                onChange={(e) => setSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
+                className="w-full accent-blue-600"
+              />
+              <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
+                {settings.interval}m
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Comissão mínima</label>
+            <div className="flex flex-wrap gap-2">
+              {[10, 20, 30, 50].map((val) => (
+                <button
+                  key={val}
+                  onClick={() => setSettings((prev) => ({ ...prev, min_commission: val }))}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                    settings.min_commission === val
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
+                  }`}
+                >
+                  +{val}%
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="ui-card p-4 space-y-4">
+          <h3 className="text-sm font-semibold text-slate-900">Canais de publicação</h3>
+          <ToggleCard
+            label="WhatsApp"
+            active={settings.post_whatsapp}
+            onClick={() => setSettings((prev) => ({ ...prev, post_whatsapp: !prev.post_whatsapp }))}
+          />
+          <ToggleCard
+            label="Telegram"
+            active={settings.post_telegram}
+            onClick={() => setSettings((prev) => ({ ...prev, post_telegram: !prev.post_telegram }))}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
+          {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+          {saving ? 'Salvando...' : 'Salvar configurações'}
+        </button>
       </div>
     </div>
+  );
+}
+
+function ToggleCard({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="w-full ui-card-muted px-3 py-3 flex items-center justify-between text-left">
+      <div>
+        <p className="text-sm font-semibold text-slate-900">{label}</p>
+        <p className="text-xs text-slate-500">{active ? 'Ativo' : 'Pausado'}</p>
+      </div>
+      <span
+        className={`h-6 min-w-6 rounded-md border flex items-center justify-center ${
+          active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#dddddd] bg-white text-slate-400'
+        }`}
+      >
+        {active && <Check size={13} />}
+      </span>
+    </button>
   );
 }

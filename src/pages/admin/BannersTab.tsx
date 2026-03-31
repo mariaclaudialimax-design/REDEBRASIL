@@ -1,10 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Banner } from '@/src/types';
-import { 
-  Plus, Edit2, Trash2, Maximize, Save, X, Image as ImageIcon, 
-  Link as LinkIcon, Power, PowerOff, UploadCloud, RefreshCw, GripVertical
-} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Edit2, Image as ImageIcon, Loader2, Plus, Power, PowerOff, Save, Trash2, UploadCloud, X } from 'lucide-react';
 
 export function BannersTab() {
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -12,8 +10,6 @@ export function BannersTab() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Partial<Banner> | null>(null);
   const [saving, setSaving] = useState(false);
-  
-  // Imagem Source Type: 'upload' or 'url'
   const [imageSourceMode, setImageSourceMode] = useState<'upload' | 'url'>('url');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingMobileImage, setUploadingMobileImage] = useState(false);
@@ -30,19 +26,17 @@ export function BannersTab() {
         .order('position', { ascending: true })
         .order('order_index', { ascending: true })
         .order('created_at', { ascending: false });
-
       if (error) throw error;
       setBanners(data || []);
-    } catch (err: any) {
-      console.error('Erro ao buscar banners:', err);
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }
   }
 
-  // --- Função de Compressão Nativa (Super Leve, Transformando em WebP) ---
-  const compressImage = (file: File): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
+  const compressImage = (file: File): Promise<Blob> =>
+    new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.readAsDataURL(file);
       reader.onload = (event) => {
@@ -50,70 +44,54 @@ export function BannersTab() {
         img.src = event.target?.result as string;
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 1920; 
+          const MAX_WIDTH = 1920;
           let width = img.width;
           let height = img.height;
-          
           if (width > MAX_WIDTH) {
             height = Math.round((height * MAX_WIDTH) / width);
             width = MAX_WIDTH;
           }
-          
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
-          if (!ctx) return reject(new Error('Canvas context not available'));
+          if (!ctx) return reject(new Error('Canvas indisponível'));
           ctx.drawImage(img, 0, 0, width, height);
-          
-          // Alta qualidade, baixo tamanho usando WEBP (0.85% quality)
-          canvas.toBlob((blob) => {
-            if (blob) resolve(blob);
-            else reject(new Error('Failed to create blob'));
-          }, 'image/webp', 0.85);
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha no blob'))), 'image/webp', 0.85);
         };
         img.onerror = (e) => reject(e);
       };
       reader.onerror = (e) => reject(e);
     });
-  };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, targetField: 'image_url' | 'image_mobile_url') => {
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>, targetField: 'image_url' | 'image_mobile_url') {
     const file = e.target.files?.[0];
     if (!file) return;
-
     if (targetField === 'image_mobile_url') setUploadingMobileImage(true);
     else setUploadingImage(true);
-    
     try {
-      // Comprime a imagem brutalmente retendo qualidade antes de fazer o upload
       const compressedBlob = await compressImage(file);
-      
       const fileName = `banners/${Date.now()}_${Math.random().toString(36).substring(7)}.webp`;
-      const { error: uploadError } = await supabase.storage
-        .from('images')
-        .upload(fileName, compressedBlob, { 
-           contentType: 'image/webp',
-           upsert: false
-        });
-
+      const { error: uploadError } = await supabase.storage.from('images').upload(fileName, compressedBlob, {
+        contentType: 'image/webp',
+        upsert: false,
+      });
       if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage.from('images').getPublicUrl(fileName);
-      setEditingBanner(prev => prev ? { ...prev, [targetField]: publicUrl } : null);
-      
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('images').getPublicUrl(fileName);
+      setEditingBanner((prev) => (prev ? { ...prev, [targetField]: publicUrl } : null));
     } catch (err: any) {
-      alert('Erro ao fazer upload da imagem: ' + err.message);
+      alert('Erro no upload: ' + err.message);
     } finally {
       if (targetField === 'image_mobile_url') setUploadingMobileImage(false);
       else setUploadingImage(false);
     }
-  };
+  }
 
-  const handleSave = async (e: React.FormEvent) => {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!editingBanner || !editingBanner.title || !editingBanner.image_url) return;
     setSaving(true);
-    
     try {
       const bannerData = {
         title: editingBanner.title,
@@ -122,344 +100,304 @@ export function BannersTab() {
         target_url: editingBanner.target_url || null,
         position: editingBanner.position || 'home_top',
         active: editingBanner.active ?? true,
-        order_index: editingBanner.order_index || 0
+        order_index: editingBanner.order_index || 0,
       };
-
       const response = await fetch('/api/save-banner', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bannerData, id: editingBanner.id })
+        body: JSON.stringify({ bannerData, id: editingBanner.id }),
       });
-
-      if (!response.ok) throw new Error('Erro ao salvar via API');
-
+      if (!response.ok) throw new Error('Falha ao salvar');
       setIsModalOpen(false);
       setEditingBanner(null);
       await fetchBanners();
     } catch (err: any) {
-      alert('Erro ao salvar o banner: ' + err.message);
+      alert('Erro ao salvar: ' + err.message);
     } finally {
       setSaving(false);
     }
-  };
+  }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Tem certeza? Isso vai remover o banner do site.')) return;
+  async function handleDelete(id: string) {
+    if (!confirm('Remover este banner?')) return;
     try {
-      const response = await fetch('/api/save-banner', {
+      await fetch('/api/save-banner', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          bannerData: { active: false }, // Soft delete or we could do a real delete
-          id,
-          action: 'delete' 
-        })
+        body: JSON.stringify({ bannerData: { active: false }, id, action: 'delete' }),
       });
-      
-      // Real delete on Supabase for data integrity
       const { error } = await supabase.from('banners').delete().eq('id', id);
       if (error) throw error;
-
       await fetchBanners();
     } catch (err: any) {
-      alert('Erro ao deletar: ' + err.message);
+      alert('Erro ao excluir: ' + err.message);
     }
-  };
+  }
 
-  const handleToggleActive = async (banner: Banner) => {
+  async function handleToggleActive(banner: Banner) {
     try {
-      const bannerData = { active: !banner.active };
       const response = await fetch('/api/save-banner', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bannerData, id: banner.id })
+        body: JSON.stringify({ bannerData: { active: !banner.active }, id: banner.id }),
       });
-      
-      if (!response.ok) throw new Error('Erro ao atualizar status');
+      if (!response.ok) throw new Error('Falha ao atualizar');
       await fetchBanners();
     } catch (err: any) {
-      alert('Erro ao atualizar status: ' + err.message);
+      alert('Erro ao atualizar: ' + err.message);
     }
-  };
+  }
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Header Dark Premium Style */}
-      <div className="bg-gray-900 p-8 rounded-3xl border border-white/5 relative overflow-hidden shadow-2xl">
-        <div className="absolute right-0 top-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
-        
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="p-2 bg-primary/20 rounded-lg text-primary">
-                <ImageIcon size={20} />
-              </div>
-              <h2 className="text-2xl font-black text-white uppercase tracking-tight">Gestão de Banners</h2>
-            </div>
-            <p className="text-gray-400 text-sm max-w-lg">
-              Controle as áreas VIPs, carrosséis e banners in-feed do site. 
-              Personalize a jornada do seu usuário com ofertas de alto impacto.
-            </p>
-          </div>
-
-          <button 
-            onClick={() => {
-              setEditingBanner({ 
-                 position: 'home_top', 
-                 active: true, 
-                 order_index: 0 
-              });
-              setImageSourceMode('upload');
-              setIsModalOpen(true);
-            }}
-            className="flex items-center gap-2 px-8 py-4 bg-primary text-white font-black uppercase text-xs tracking-widest rounded-2xl hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20"
-          >
-            <Plus size={20} />
-            Novo Banner
-          </button>
+    <div className="space-y-4 max-w-6xl">
+      <div className="ui-card p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Banners</h2>
+          <p className="text-xs text-slate-500">Gestão de criativos desktop e mobile</p>
         </div>
+        <button
+          onClick={() => {
+            setEditingBanner({ position: 'home_top', active: true, order_index: 0 });
+            setImageSourceMode('upload');
+            setIsModalOpen(true);
+          }}
+          className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800"
+        >
+          <Plus size={16} /> Novo banner
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {loading ? (
-          <div className="col-span-full py-12 flex justify-center text-gray-400">
-             <RefreshCw className="animate-spin" />
-          </div>
-        ) : banners.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-gray-400 bg-white border border-dashed border-gray-200 rounded-md">
-             <ImageIcon size={48} className="mx-auto mb-4 opacity-50" />
-             <p className="font-bold">Nenhum banner configurado ainda.</p>
-          </div>
-        ) : (
-          banners.map((banner) => (
-            <div key={banner.id} className="bg-white rounded-[24px] border border-gray-100 overflow-hidden shadow-sm group hover:shadow-2xl transition-all flex flex-col">
-               <div className="relative aspect-video bg-gray-100 overflow-hidden">
-                  <img src={banner.image_url} alt={banner.title} className={`w-full h-full object-contain object-center p-2 transition-transform group-hover:scale-105 ${!banner.active ? 'grayscale opacity-50' : ''}`} />
-                  <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white px-3 py-1 rounded-full text-[10px] font-bold  uppercase flex items-center gap-1 border border-white/20">
-                     {banner.position === 'home_top' && 'Hero Topo'}
-                     {banner.position === 'feed_inline' && 'In-Feed (Meio)'}
-                     {banner.position === 'sidebar' && 'Sidebar Dir'}
-                     {banner.position === 'mobile_bottom' && 'Rodapé Mobile'}
-                  </div>
-                  {!banner.active && (
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                       <span className="font-bold text-white px-4 py-2 border-2 border-white/50 rounded-full  text-xs uppercase backdrop-blur-md bg-white/10">Inativo</span>
-                    </div>
-                  )}
-               </div>
-               <div className="p-5 flex-grow flex flex-col justify-between gap-4">
-                  <div>
-                    <h3 className="font-bold text-gray-900 truncate">{banner.title}</h3>
-                    {banner.target_url && (
-                      <p className="text-xs text-gray-400 mt-1 flex items-center gap-1 truncate" title={banner.target_url}>
-                         <LinkIcon size={12} /> {banner.target_url}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 pt-4 border-t border-gray-50 flex-wrap">
-                     <button onClick={() => handleToggleActive(banner)} className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition-all ${banner.active ? 'bg-orange-50 text-orange-600 hover:bg-orange-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}>
-                        {banner.active ? <><PowerOff size={14}/>Pausar</> : <><Power size={14}/>Ativar</>}
-                     </button>
-                     <button onClick={() => { setEditingBanner(banner); setIsModalOpen(true); }} className="p-2 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-md transition-colors">
-                        <Edit2 size={16} />
-                     </button>
-                     <button onClick={() => handleDelete(banner.id)} className="p-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-md transition-colors">
-                        <Trash2 size={16} />
-                     </button>
-                  </div>
-               </div>
+      {loading ? (
+        <div className="py-20 flex justify-center">
+          <Loader2 className="animate-spin text-blue-600" size={28} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {banners.map((banner) => (
+            <div key={banner.id} className="ui-card overflow-hidden">
+              <div className="aspect-video bg-[#f3f3f3] border-b border-[#efefef]">
+                <img src={banner.image_url} alt={banner.title} className={`h-full w-full object-contain p-2 ${!banner.active ? 'grayscale opacity-60' : ''}`} />
+              </div>
+              <div className="p-3 space-y-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 line-clamp-1">{banner.title}</h3>
+                  <p className="text-xs text-slate-500">{banner.position}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleToggleActive(banner)}
+                    className={`ui-btn-secondary flex-1 px-3 py-2 text-xs ${
+                      banner.active ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100' : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    }`}
+                  >
+                    {banner.active ? <PowerOff size={12} /> : <Power size={12} />}
+                    {banner.active ? 'Pausar' : 'Ativar'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEditingBanner(banner);
+                      setImageSourceMode('url');
+                      setIsModalOpen(true);
+                    }}
+                    className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]"
+                  >
+                    <Edit2 size={14} className="mx-auto" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(banner.id)}
+                    className="h-8 w-8 rounded-md border border-[#f2d4d4] text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 size={14} className="mx-auto" />
+                  </button>
+                </div>
+              </div>
             </div>
-          ))
-        )}
-      </div>
-
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4">
-          <div className="bg-white rounded-md p-6 sm:p-8 w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-sm relative">
-            <button
-              onClick={() => { setIsModalOpen(false); setEditingBanner(null); }}
-              className="absolute top-6 right-6 p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-full transition-all"
-            >
-              <X size={20} />
-            </button>
-            
-            <h3 className="text-2xl font-bold text-gray-900  uppercase mb-6">
-              {editingBanner?.id ? 'Editar Banner' : 'Novo Banner'}
-            </h3>
-
-            <form onSubmit={handleSave} className="space-y-6">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">Título Interno</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingBanner?.title || ''}
-                    onChange={(e) => setEditingBanner({ ...editingBanner, title: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
-                    placeholder="Ex: Oferta Relâmpago Shopee"
-                  />
-                </div>
-
-                <div>
-                   <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">Posição do Banner</label>
-                   <select
-                     value={editingBanner?.position || 'home_top'}
-                     onChange={(e) => setEditingBanner({ ...editingBanner, position: e.target.value as any })}
-                     className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
-                   >
-                     <option value="home_top">Hero Principal (Largura Total)</option>
-                     <option value="feed_inline">In-Feed (No Topo E intercalado com Produtos)</option>
-                     <option value="sidebar">Barra Lateral (Apenas Desktop)</option>
-                     <option value="mobile_bottom">Fixo no Rodapé (Apenas Mobile)</option>
-                   </select>
-                </div>
-
-                <div className="p-4 bg-gray-50 border border-gray-100 rounded-md space-y-4">
-                   <div className="flex items-center gap-4 border-b border-gray-200 pb-4">
-                      <button type="button" onClick={() => setImageSourceMode('upload')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'upload' ? 'bg-primary text-white' : 'text-gray-400 hover:bg-gray-200'}`}>Upload e Compressão</button>
-                      <button type="button" onClick={() => setImageSourceMode('url')} className={`flex-1 font-bold text-xs py-2 rounded-md transition-all ${imageSourceMode === 'url' ? 'bg-primary text-white' : 'text-gray-400 hover:bg-gray-200'}`}>Inserir Link Base</button>
-                   </div>
-
-                   {imageSourceMode === 'url' ? (
-                     <div className="space-y-4">
-                       <div>
-                         <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">URL da Imagem (Desktop / Padrão)</label>
-                         <input
-                           type="url"
-                           required={imageSourceMode === 'url'}
-                           value={editingBanner?.image_url || ''}
-                           onChange={(e) => setEditingBanner({ ...editingBanner, image_url: e.target.value })}
-                           className="w-full px-4 py-3 bg-white border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm font-medium"
-                           placeholder="https://exemplo.com/imagem-desktop.png"
-                         />
-                       </div>
-                       {(editingBanner?.position === 'home_top' || editingBanner?.position === 'feed_inline') && (
-                         <div>
-                           <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">URL da Imagem (Apenas Mobile) - Opcional mas recomendado</label>
-                           <input
-                             type="url"
-                             value={editingBanner?.image_mobile_url || ''}
-                             onChange={(e) => setEditingBanner({ ...editingBanner, image_mobile_url: e.target.value })}
-                             className="w-full px-4 py-3 bg-white border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm font-medium"
-                             placeholder="https://exemplo.com/imagem-mobile.png"
-                           />
-                         </div>
-                       )}
-                     </div>
-                   ) : (
-                     <div className="space-y-4">
-                        <div className="relative">
-                           <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">
-                             Envie a Imagem (Desktop / Padrão)
-                             {editingBanner?.position === 'home_top' && ' • Rec: 1920x450 (Ultra Wide)'}
-                             {editingBanner?.position === 'feed_inline' && ' • Rec: 1200x280'}
-                             {editingBanner?.position === 'sidebar' && ' • Rec: 600x600'}
-                             {editingBanner?.position === 'mobile_bottom' && ' • Rec: 1080x250'}
-                           </label>
-                           <div className={`border-2 border-dashed rounded-md p-8 flex flex-col items-center justify-center text-center transition-all bg-white relative overflow-hidden ${uploadingImage ? 'border-primary bg-gray-50' : 'border-gray-200 hover:border-primary/50'}`}>
-                              {uploadingImage ? (
-                                <>
-                                  <RefreshCw size={32} className="text-primary animate-spin mb-2" />
-                                  <p className="text-xs font-bold text-gray-600">Comprimindo (WebP) e enviando...</p>
-                                </>
-                              ) : editingBanner?.image_url ? (
-                                <>
-                                  <img src={editingBanner.image_url} className="absolute inset-0 w-full h-full object-cover blur-sm opacity-20" />
-                                  <ImageIcon size={32} className="text-emerald-500 mb-2 z-10" />
-                                  <p className="text-xs font-bold text-gray-900 z-10">Imagem salva no servidor.</p>
-                                  <span className="text-[10px] font-medium text-gray-500 mt-1 z-10">Clique para enviar outra</span>
-                                </>
-                              ) : (
-                                <>
-                                  <UploadCloud size={32} className="text-gray-400 mb-2" />
-                                  <p className="text-xs font-bold text-gray-600">Arraste ou clique para enviar</p>
-                                  <span className="text-[10px] font-medium text-gray-400 mt-1">O sistema irá redimensionar e converter para WebP automaticamente.</span>
-                                </>
-                              )}
-                              <input type="file" accept="image/*" onChange={(e) => handleImageUpload(e, 'image_url')} disabled={uploadingImage} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-                           </div>
-                        </div>
-
-                        {(editingBanner?.position === 'home_top' || editingBanner?.position === 'feed_inline') && (
-                           <div className="relative mt-4">
-                              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">
-                                Envie a Imagem (Mobile) - Opcional
-                                {editingBanner?.position === 'home_top' && ' • Rec: 1080x460 (Ultra-Wide)'}
-                                {editingBanner?.position === 'feed_inline' && ' • Rec: 1080x340 (Largo)'}
-                              </label>
-                              <div className={`border-2 border-dashed rounded-md p-6 flex flex-col items-center justify-center text-center transition-all bg-white relative overflow-hidden ${uploadingMobileImage ? 'border-primary bg-gray-50' : 'border-gray-200 hover:border-primary/50'}`}>
-                                 {uploadingMobileImage ? (
-                                   <>
-                                     <RefreshCw size={24} className="text-primary animate-spin mb-2" />
-                                     <p className="text-xs font-bold text-gray-600">Enviando...</p>
-                                   </>
-                                 ) : editingBanner?.image_mobile_url ? (
-                                   <>
-                                     <img src={editingBanner.image_mobile_url} className="absolute inset-0 w-full h-full object-cover blur-sm opacity-20" />
-                                     <ImageIcon size={24} className="text-emerald-500 mb-2 z-10" />
-                                     <p className="text-xs font-bold text-gray-900 z-10">Ok!</p>
-                                   </>
-                                 ) : (
-                                   <>
-                                     <UploadCloud size={24} className="text-gray-400 mb-2" />
-                                     <p className="text-xs font-bold text-gray-600">Upload Mobile</p>
-                                   </>
-                                 )}
-                                 <input type="file" accept="image/*" onChange={(e) => handleImageUpload(e, 'image_mobile_url')} disabled={uploadingMobileImage} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-                              </div>
-                           </div>
-                        )}
-                     </div>
-                   )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">URL de Destino (Opcional)</label>
-                  <input
-                    type="url"
-                    value={editingBanner?.target_url || ''}
-                    onChange={(e) => setEditingBanner({ ...editingBanner, target_url: e.target.value })}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
-                    placeholder="Para onde o banner leva quando clicado?"
-                  />
-                </div>
-
-                <div className="flex gap-4">
-                   <div className="flex-1">
-                      <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2">Status Inicial</label>
-                      <button type="button" onClick={() => setEditingBanner({ ...editingBanner, active: !editingBanner?.active })} className={`w-full flex items-center justify-center gap-2 py-3 rounded-md text-xs font-bold transition-all border ${editingBanner?.active ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-                         {editingBanner?.active ? <><Power size={16}/> Ativo Agora</> : <><PowerOff size={16}/> Inativo/Rascunho</>}
-                      </button>
-                   </div>
-                   <div className="w-1/3">
-                      <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-500 mb-2" title="Define a ordem no carrossel">Ordem (#)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={editingBanner?.order_index || 0}
-                        onChange={(e) => setEditingBanner({ ...editingBanner, order_index: parseInt(e.target.value) || 0 })}
-                        className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-md focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-medium text-gray-900"
-                      />
-                   </div>
-                </div>
-
-              </div>
-
-              <div className="pt-6 border-t border-gray-100">
-                <button
-                  type="submit"
-                  disabled={saving || uploadingImage}
-                  className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-gray-900 hover:bg-black text-white font-bold uppercase  text-sm rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {saving ? <RefreshCw className="animate-spin" size={20} /> : <Save size={20} />}
-                  {saving ? 'Salvando...' : 'Salvar Banner Principal'}
-                </button>
-              </div>
-            </form>
-          </div>
+          ))}
         </div>
       )}
+
+      <AnimatePresence>
+        {isModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsModalOpen(false)} className="absolute inset-0 bg-slate-900/35" />
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.98 }}
+              className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto ui-card"
+            >
+              <div className="flex items-center justify-between border-b border-[#efefef] px-5 py-4">
+                <h3 className="text-base font-semibold text-slate-900">{editingBanner?.id ? 'Editar banner' : 'Novo banner'}</h3>
+                <button onClick={() => setIsModalOpen(false)} className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]">
+                  <X size={14} className="mx-auto" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSave} className="p-5 space-y-3">
+                <Field label="Título" value={editingBanner?.title || ''} onChange={(v) => setEditingBanner({ ...editingBanner, title: v })} required />
+                <SelectField
+                  label="Posição"
+                  value={editingBanner?.position || 'home_top'}
+                  onChange={(v) => setEditingBanner({ ...editingBanner, position: v as any })}
+                  options={['home_top', 'feed_inline', 'sidebar', 'mobile_bottom']}
+                />
+
+                <div className="ui-card-muted p-3 space-y-3">
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setImageSourceMode('upload')} className={`ui-btn-secondary px-3 py-2 text-xs ${imageSourceMode === 'upload' ? 'border-blue-600 bg-blue-600 text-white' : ''}`}>
+                      Upload
+                    </button>
+                    <button type="button" onClick={() => setImageSourceMode('url')} className={`ui-btn-secondary px-3 py-2 text-xs ${imageSourceMode === 'url' ? 'border-blue-600 bg-blue-600 text-white' : ''}`}>
+                      URL
+                    </button>
+                  </div>
+
+                  {imageSourceMode === 'url' ? (
+                    <div className="space-y-3">
+                      <Field label="Imagem desktop" type="url" value={editingBanner?.image_url || ''} onChange={(v) => setEditingBanner({ ...editingBanner, image_url: v })} required />
+                      <Field label="Imagem mobile (opcional)" type="url" value={editingBanner?.image_mobile_url || ''} onChange={(v) => setEditingBanner({ ...editingBanner, image_mobile_url: v })} />
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <UploadBox
+                        label="Imagem desktop"
+                        loading={uploadingImage}
+                        hasImage={Boolean(editingBanner?.image_url)}
+                        onChange={(e) => handleImageUpload(e, 'image_url')}
+                      />
+                      <UploadBox
+                        label="Imagem mobile (opcional)"
+                        loading={uploadingMobileImage}
+                        hasImage={Boolean(editingBanner?.image_mobile_url)}
+                        onChange={(e) => handleImageUpload(e, 'image_mobile_url')}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <Field label="URL de destino" type="url" value={editingBanner?.target_url || ''} onChange={(v) => setEditingBanner({ ...editingBanner, target_url: v })} />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="ui-card-muted px-3 py-2.5 flex items-center justify-between cursor-pointer">
+                    <span className="text-xs font-semibold text-slate-700">Ativo</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editingBanner?.active)}
+                      onChange={(e) => setEditingBanner({ ...editingBanner, active: e.target.checked })}
+                    />
+                  </label>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Ordem</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={editingBanner?.order_index || 0}
+                      onChange={(e) => setEditingBanner({ ...editingBanner, order_index: parseInt(e.target.value, 10) || 0 })}
+                      className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button disabled={saving || uploadingImage || uploadingMobileImage} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
+                    {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />} Salvar banner
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</label>
+      <input
+        required={required}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+      />
+    </div>
+  );
+}
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</label>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+      >
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function UploadBox({
+  label,
+  loading,
+  hasImage,
+  onChange,
+}: {
+  label: string;
+  loading: boolean;
+  hasImage: boolean;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</span>
+      <div className="h-24 rounded-md border border-dashed border-[#d7d7d7] bg-white flex items-center justify-center text-xs text-slate-500 cursor-pointer hover:bg-[#fafafa]">
+        {loading ? (
+          <span className="flex items-center gap-2">
+            <Loader2 className="animate-spin text-blue-600" size={14} /> Enviando...
+          </span>
+        ) : hasImage ? (
+          <span className="flex items-center gap-2">
+            <ImageIcon size={14} className="text-emerald-600" /> Arquivo salvo
+          </span>
+        ) : (
+          <span className="flex items-center gap-2">
+            <UploadCloud size={14} /> Clique para enviar
+          </span>
+        )}
+        <input type="file" accept="image/*" onChange={onChange} className="hidden" />
+      </div>
+    </label>
   );
 }

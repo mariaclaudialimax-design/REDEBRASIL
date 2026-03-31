@@ -1,10 +1,8 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Sparkles, Flame, BadgeInfo, ArrowUpRight, ShieldCheck, ShoppingBag, Ticket, Clock3, Store } from 'lucide-react';
+import { ArrowRight, Clock3, Flame, Sparkles, Ticket } from 'lucide-react';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
-import { BannerRenderer } from '@/src/components/BannerRenderer';
-import { PRODUCT_CATEGORIES, getCategorySlug } from '@/src/lib/categories';
 
 interface HomeEditorialProps {
   products: Product[];
@@ -18,11 +16,10 @@ interface HomeEditorialProps {
   loadMoreRef: React.RefCallback<Element>;
 }
 
-const portalStats = [
-  { label: 'Promoções novas', value: 'todo dia', icon: Clock3 },
-  { label: 'Cupons ativos', value: 'selecionados', icon: Ticket },
-  { label: 'Curadoria', value: 'na mão', icon: ShieldCheck },
-];
+const money = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export function HomeEditorial({
   products,
@@ -35,168 +32,197 @@ export function HomeEditorial({
   onPlatformSelect,
   loadMoreRef,
 }: HomeEditorialProps) {
-  const heroCategories = PRODUCT_CATEGORIES.slice(0, 6);
+  const isFilteredMode = Boolean(selectedPlatform || searchQuery.trim());
 
   const visibleProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return products;
+
     return products.filter((product) => {
-      const haystack = [
-        product.name,
-        product.platform,
-        product.category,
-      ]
+      const haystack = [product.name, product.platform, product.category]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
+
       return haystack.includes(query);
     });
   }, [products, searchQuery]);
 
-  const hotProducts = visibleProducts.slice(0, 4);
-  const feedProducts = visibleProducts.length > 4 ? visibleProducts.slice(4) : visibleProducts;
+  const spotlight = visibleProducts[0];
+  const quickPicks = isFilteredMode ? [] : visibleProducts.slice(1, 5);
+  const feedProducts = isFilteredMode ? visibleProducts.slice(1) : visibleProducts.slice(4);
+
+  const tabs = [
+    { label: 'Quentes', href: '#quentes-agora' },
+    { label: 'Cupons', href: '#cupons-hoje' },
+    { label: 'Lojas', href: '#lojas-em-alta' },
+    { label: 'Recentes', href: '#feed-ofertas' },
+  ];
 
   return (
-    <div className="w-full space-y-8 md:space-y-10">
-      <section className="relative overflow-hidden rounded-[2rem] md:rounded-[2.5rem] border border-slate-200 bg-white shadow-[0_18px_50px_-24px_rgba(15,23,42,0.2)]">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.08),transparent_32%),radial-gradient(circle_at_bottom_left,rgba(245,158,11,0.08),transparent_28%)]" />
-        <div className="relative grid gap-6 px-5 py-6 md:grid-cols-[1.25fr_0.75fr] md:px-8 md:py-8">
-          <div className="space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-4 py-2 text-[11px] font-black uppercase tracking-[0.28em] text-blue-700">
-              <Sparkles size={14} className="text-blue-500" />
-              Ofertas e cupons do dia
+    <div className="w-full space-y-6 md:space-y-8">
+      <section className="ui-card">
+        <div className="grid gap-4 px-3 py-4 md:px-5 md:py-5 xl:grid-cols-[1.08fr_0.92fr]">
+          <div className="order-2 space-y-3 xl:order-1">
+            <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
+              <Sparkles size={14} />
+              Radar de ofertas
             </div>
 
-            <div className="space-y-3 max-w-2xl">
-              <h1 className="text-3xl md:text-5xl xl:text-6xl font-black leading-[0.94] tracking-tight text-slate-950">
-                As melhores promoções reunidas num só lugar.
+            <div className="space-y-2">
+              <h1 className="text-[1.7rem] md:text-[3.2rem] xl:text-[3.5rem] leading-[0.93] font-semibold tracking-tight text-slate-950">
+                Ofertas reais.
+                <br />
+                Clique e compre.
               </h1>
-              <p className="max-w-xl text-sm md:text-lg text-slate-600 leading-relaxed">
-                Uma vitrine viva com cupons, ofertas relâmpago e achados organizados para você economizar sem perder tempo caçando preço.
+              <p className="max-w-xl text-[13px] md:text-[15px] leading-relaxed text-slate-600">
+                Achados com preço baixo para você economizar sem perder tempo.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+              <a
+                href="#quentes-agora"
+                className="ui-btn-primary w-full sm:w-auto px-4 py-2.5 text-sm hover:bg-slate-800"
+              >
+                Ver ofertas
+                <ArrowRight size={16} />
+              </a>
               <Link
                 to="/cupons"
-                className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-900/10 transition-transform hover:-translate-y-0.5"
+                className="ui-btn-secondary w-full sm:w-auto px-4 py-2.5 text-sm hover:bg-[#f7f7f7]"
               >
                 Ver cupons
-                <ChevronRight size={16} />
+                <Ticket size={16} />
               </Link>
-              <a
-                href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                Entrar no grupo
-                <ArrowUpRight size={16} />
-              </a>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              {portalStats.map((stat) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={stat.label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-blue-600 shadow-sm">
-                      <Icon size={18} />
-                    </div>
-                    <div className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{stat.label}</div>
-                    <div className="mt-1 text-lg font-black text-slate-950">{stat.value}</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="rounded-[1.5rem] border border-slate-200 bg-slate-950 p-4 text-white shadow-[0_24px_60px_-30px_rgba(15,23,42,0.45)]">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <div className="text-[10px] font-black uppercase tracking-[0.28em] text-blue-100/60">Categorias em alta</div>
-                  <div className="text-xl font-black">Atalhos rápidos</div>
-                </div>
-                <div className="rounded-full bg-white/10 p-2 text-amber-300">
-                  <ShoppingBag size={18} />
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {heroCategories.map((category) => (
-                  <Link
-                    key={category}
-                    to={`/categoria/${getCategorySlug(category)}`}
-                    className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-white/90 transition-colors hover:bg-white/10"
-                  >
-                    {category}
-                  </Link>
-                ))}
-              </div>
+            <div className="hidden md:flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+              {tabs.map((tab) => (
+                <a
+                  key={tab.label}
+                  href={tab.href}
+                  className="ui-chip shrink-0 bg-[#f7f7f7] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] hover:bg-[#efefef]"
+                >
+                  {tab.label}
+                </a>
+              ))}
             </div>
 
-            <div className="rounded-[1.5rem] border border-slate-200 bg-white p-4 text-slate-900 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600/80">Lojas em foco</div>
-                  <div className="text-xl font-black">Radar diário</div>
+            {availablePlatforms.length > 0 && (
+              <div id="lojas-em-alta" className="space-y-2">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                  Lojas em alta
                 </div>
-                <div className="rounded-full bg-blue-50 p-2 text-blue-600">
-                  <Flame size={18} />
-                </div>
-              </div>
-              <div className="mt-4 space-y-3">
-                {availablePlatforms.slice(0, 4).map((platform) => (
+                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                   <button
-                    key={platform.name}
-                    onClick={() => onPlatformSelect?.(platform.name)}
-                    className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
-                      selectedPlatform === platform.name
-                        ? 'border-blue-200 bg-blue-50 text-blue-700'
-                        : 'border-slate-100 bg-slate-50 text-slate-700 hover:border-blue-100 hover:bg-blue-50/70'
+                    type="button"
+                    onClick={() => onPlatformSelect?.(null)}
+                    className={`ui-chip shrink-0 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                      !selectedPlatform ? 'border-blue-600 bg-blue-600 text-white' : 'hover:bg-[#f2f6ff]'
                     }`}
                   >
-                    <img src={platform.icon} alt={platform.name} className="h-5 w-5 object-contain" />
-                    <span className="flex-1 text-sm font-bold">{platform.name}</span>
-                    <ChevronRight size={16} className="opacity-50" />
+                    Todas
                   </button>
-                ))}
+                  {availablePlatforms.slice(0, 4).map((platform) => (
+                    <button
+                      key={platform.name}
+                      type="button"
+                      onClick={() => onPlatformSelect?.(platform.name)}
+                      className={`ui-chip shrink-0 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                        selectedPlatform === platform.name
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'hover:bg-[#f2f6ff]'
+                      }`}
+                    >
+                      {platform.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="order-1 space-y-3 xl:order-2" id="quentes-agora">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
+                  Quentes
+                </div>
+                <div className="text-xl font-semibold tracking-tight text-slate-950">Quentes agora</div>
+              </div>
+              <div className="rounded-md border border-[#e1e7f5] bg-[#f3f7ff] p-2 text-blue-600">
+                <Flame size={18} />
               </div>
             </div>
+
+            {loading ? (
+              <div className="space-y-3">
+                <div className="h-[18rem] animate-pulse rounded-lg border border-[#ececec] bg-[#f1f1f1]" />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[0, 1, 2].map((item) => (
+                    <div key={item} className="h-24 animate-pulse rounded-lg border border-[#ececec] bg-[#f1f1f1]" />
+                  ))}
+                </div>
+              </div>
+            ) : spotlight ? (
+              <div className="space-y-3">
+                <SpotlightDealCard product={spotlight} />
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {quickPicks.map((product, idx) => (
+                    <div key={product.id} className={idx > 1 ? 'hidden md:block' : ''}>
+                      <QuickDealCard product={product} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed border-[#d9d9d9] bg-[#f4f4f4] p-6 text-sm text-slate-500">
+                Nenhuma oferta encontrada agora.
+              </div>
+            )}
           </div>
         </div>
       </section>
 
       {!selectedPlatform && !loading && featuredCoupons.length > 0 && (
-        <section className="rounded-[2rem] border border-slate-200 bg-white p-5 md:p-8 shadow-sm">
-          <div className="mb-5 flex items-end justify-between gap-4">
+        <section id="cupons-hoje" className="ui-card px-4 py-5 md:px-6 md:py-6">
+          <div className="mb-4 flex items-end justify-between gap-4">
             <div>
-              <div className="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600/70">Cupons</div>
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-slate-950">Cupons que valem a pena</h2>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
+                Cupons
+              </div>
+              <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
+                Cupons em destaque
+              </h2>
             </div>
-            <Link to="/cupons" className="inline-flex items-center gap-2 text-sm font-bold text-blue-600">
-              Ver todos <ChevronRight size={16} />
+            <Link to="/cupons" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600">
+              Ver todos
+              <ArrowRight size={16} />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {featuredCoupons.map((coupon) => (
+          <div className="grid gap-3 md:grid-cols-3">
+            {featuredCoupons.slice(0, 3).map((coupon) => (
               <Link
                 key={coupon.id}
                 to="/cupons"
-                className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition-all hover:-translate-y-0.5 hover:border-blue-100 hover:bg-blue-50/60"
+                className="ui-card-muted p-4 transition-colors hover:border-[#d8d8d8] hover:bg-[#f2f6ff]"
               >
-                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
-                  {coupon.store || coupon.platform}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                    {coupon.store || coupon.platform}
+                  </div>
+                  <Ticket size={14} className="text-blue-500" />
                 </div>
-                <div className="mt-2 line-clamp-2 text-base font-bold text-slate-900">
-                  {(coupon.description || '').toLowerCase()}
+                <div className="mt-2 line-clamp-2 text-sm font-semibold leading-snug text-slate-900">
+                  {coupon.description}
                 </div>
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-mono font-bold">
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <span className="rounded-md border border-[#e1e1e1] bg-white px-2.5 py-1 text-[10px] font-mono font-semibold text-slate-700">
                     {coupon.code}
                   </span>
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-600">
                     {coupon.discount_value} OFF
                   </span>
                 </div>
@@ -209,129 +235,116 @@ export function HomeEditorial({
       <section className="space-y-5" id="feed-ofertas">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <div className="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600/70">Agora</div>
-            <h2 className="text-2xl md:text-3xl font-black tracking-tight text-slate-950">Promoções quentes agora</h2>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">Feed</div>
+            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
+              Mais ofertas recentes
+            </h2>
+            <div className="mt-1 text-xs text-slate-500">
+              {feedProducts.length} itens carregados
+            </div>
           </div>
-          <div className="hidden md:block text-sm font-medium text-slate-500">
-            {visibleProducts.length} ofertas no radar
+          <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-500">
+            <Clock3 size={16} className="text-blue-500" />
+            Atualizado em tempo real
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {hotProducts.map((product) => (
-            <CompactOfferCard key={product.id} product={product} />
-          ))}
-        </div>
-
-        <BannerRenderer position="feed_inline" index={0} className="hidden lg:block w-full aspect-[21/5] rounded-[2rem]" />
-
-        {featuredCoupons.length > 0 && (
-          <div className="rounded-[2rem] border border-slate-200 bg-white p-5 md:p-6 shadow-sm">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600/70">Mais vistos</div>
-                <h3 className="text-xl md:text-2xl font-black tracking-tight text-slate-950">Cupons e ofertas em destaque</h3>
-              </div>
-              <Link to="/cupons" className="inline-flex items-center gap-2 text-sm font-bold text-blue-600">
-                Abrir cupons <ChevronRight size={16} />
-              </Link>
-            </div>
-            <div className="grid gap-4 md:grid-cols-3">
-              {featuredCoupons.slice(0, 3).map((coupon) => (
-                <Link
-                  key={coupon.id}
-                  to="/cupons"
-                  className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition-all hover:border-blue-100 hover:bg-blue-50/60"
-                >
-                  <div className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
-                    {coupon.store || coupon.platform}
-                  </div>
-                  <div className="mt-2 text-sm font-bold text-slate-900 line-clamp-2">
-                    {coupon.description}
-                  </div>
-                  <div className="mt-4 flex items-center gap-2">
-                    <span className="rounded-full bg-white px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-slate-700 border border-slate-200">
-                      {coupon.code}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
+        {loading ? (
+          <div className="grid gap-4">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="h-40 animate-pulse rounded-xl border border-[#ececec] bg-white" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            {feedProducts.map((product) => (
+              <ProductListCard key={product.id} product={product} />
+            ))}
           </div>
         )}
 
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600/70">Feed completo</div>
-              <h3 className="text-xl md:text-2xl font-black tracking-tight text-slate-950">Mais ofertas recentes</h3>
-            </div>
-            <div className="hidden md:flex items-center gap-2 text-sm font-medium text-slate-500">
+        <div ref={loadMoreRef} className="py-4">
+          {loadingMore && (
+            <div className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-500">
               <Flame size={16} className="text-blue-500" />
-              Atualizado em tempo real
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="grid gap-4">
-              {[0, 1, 2].map((item) => (
-                <div key={item} className="h-40 animate-pulse rounded-[1.75rem] border border-slate-100 bg-white" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {feedProducts.map((product) => (
-                <ProductListCard key={product.id} product={product} />
-              ))}
+              Carregando mais ofertas...
             </div>
           )}
-
-          <div ref={loadMoreRef} className="py-4">
-            {loadingMore && (
-              <div className="flex items-center justify-center gap-2 text-sm font-bold text-slate-500">
-                <Flame size={16} className="text-blue-500" />
-                Carregando mais ofertas...
-              </div>
-            )}
-          </div>
         </div>
       </section>
     </div>
   );
 }
 
-function CompactOfferCard({ product }: { product: Product }) {
-  const price = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(product.price || 0);
+function formatPrice(price: number | null | undefined) {
+  return money.format(price || 0);
+}
 
+function getProductPath(product: Product) {
+  return `/${product.slug || product.id}`;
+}
+
+function SpotlightDealCard({ product }: { product: Product }) {
   return (
-    <Link
-      to={`/${product.slug || product.id}`}
-      className="group rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-100 hover:shadow-md"
-    >
-      <div className="flex items-start gap-4">
-        <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-slate-100 bg-slate-50 p-2">
+    <Link to={getProductPath(product)} className="ui-card block overflow-hidden transition-colors hover:border-[#d8d8d8]">
+      <div className="p-3 md:grid md:grid-cols-[1fr_1fr] md:gap-4 md:p-4">
+        <div className="mb-3 flex min-h-[170px] items-center justify-center rounded-md border border-[#ececec] bg-[#f6f6f6] p-3 md:mb-0 md:min-h-[220px]">
           <img
             src={product.image_url}
             alt={product.name}
-            className="h-full w-full object-contain"
+            className="max-h-[180px] w-full object-contain md:max-h-[220px]"
             loading="lazy"
           />
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-600/70">Quente agora</div>
-          <h3 className="mt-1 line-clamp-2 text-sm font-bold leading-snug text-slate-900 group-hover:text-blue-600">
+
+        <div className="min-w-0 space-y-2.5">
+          <div className="inline-flex items-center gap-2 rounded-md border border-[#e3e7ef] bg-[#f4f7ff] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-700">
+            <Flame size={12} className="text-blue-600" />
+            Oferta em destaque
+          </div>
+          <h3 className="line-clamp-3 text-[1.4rem] md:text-[1.95rem] leading-[1.02] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="text-xs font-black text-blue-600">R$</span>
-            <span className="text-xl font-black tracking-tight text-blue-600">{price}</span>
+          <div className="flex items-center gap-3">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              Vendido por
+            </div>
+            <div className="text-sm font-semibold capitalize text-slate-900">{product.platform}</div>
           </div>
-          <div className="mt-2 text-[11px] font-medium text-slate-500 capitalize">
-            {product.platform}
+          <div className="flex items-end gap-2">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">R$</span>
+            <span className="text-[2.1rem] md:text-[2.5rem] leading-none font-semibold tracking-tight text-blue-700">
+              {formatPrice(product.price)}
+            </span>
           </div>
+          <div className="ui-btn-primary px-4 py-2 text-xs uppercase tracking-[0.12em] w-fit">
+            Abrir oferta
+            <ArrowRight size={14} />
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function QuickDealCard({ product }: { product: Product }) {
+  return (
+    <Link
+      to={getProductPath(product)}
+      className="ui-card group flex items-center gap-2.5 p-2.5 transition-colors hover:border-[#d9d9d9] hover:bg-[#fafafa]"
+    >
+      <div className="ui-card-muted flex h-14 w-14 shrink-0 items-center justify-center p-1.5">
+        <img src={product.image_url} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="line-clamp-2 text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-blue-600">
+          {product.name}
+        </h3>
+        <div className="mt-0.5 flex items-center gap-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
+          <span className="text-[1.3rem] leading-none font-semibold tracking-tight text-blue-600">
+            {formatPrice(product.price)}
+          </span>
         </div>
       </div>
     </Link>

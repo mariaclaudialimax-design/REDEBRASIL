@@ -6,6 +6,7 @@ export async function onRequestPost(context) {
       event_id,
       product_id,
       event_type,
+      event_source_url,
       gclid,
       fbp,
       fbc,
@@ -85,9 +86,9 @@ export async function onRequestPost(context) {
     // 2. META CAPI
     if (metaPixelId && metaAccessToken) {
       // Mapeamento correto de eventos:
-      // view → PageView | click → InitiateCheckout | purchase → Purchase
+      // view -> ViewContent | click -> InitiateCheckout | purchase -> Purchase
       const eventMap = {
-        'view': 'PageView',
+        'view': 'ViewContent',
         'click': 'InitiateCheckout',
         'purchase': 'Purchase',
         'page_view': 'PageView',
@@ -101,6 +102,7 @@ export async function onRequestPost(context) {
           event_time: Math.floor(Date.now() / 1000),
           event_id: event_id,
           action_source: "website",
+          event_source_url: event_source_url || null,
           user_data: {
             client_ip_address: ip, client_user_agent: user_agent, fbp, fbc,
             em: hashedEmail, fn: hashedFirstName,
@@ -128,14 +130,26 @@ export async function onRequestPost(context) {
 
     // 3. GA4 SERVER
     if (gaMeasurementId && gaApiSecret) {
+      const gaEventName =
+        event_type === "click"
+          ? "begin_checkout"
+          : event_type === "purchase"
+          ? "purchase"
+          : event_type === "view"
+          ? "view_item"
+          : "page_view";
+
       await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${gaMeasurementId}&api_secret=${gaApiSecret}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           client_id: gclid || crypto.randomUUID(),
           events: [{
-            name: event_type === "click" ? "begin_checkout" : event_type === "purchase" ? "purchase" : "page_view",
-            params: { item_id: product_id }
+            name: gaEventName,
+            params: {
+              item_id: product_id,
+              page_location: event_source_url || undefined
+            }
           }]
         })
       });

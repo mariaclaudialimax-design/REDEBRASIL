@@ -152,6 +152,35 @@ export function inferCategoryFromText(value) {
   return null;
 }
 
+export function inferCategoryWithScore(value) {
+  const text = normalizeText(value);
+  if (!text) {
+    return { category: null, score: 0, hits: 0 };
+  }
+
+  let winner = null;
+
+  for (const rule of CATEGORY_RULES) {
+    const hits = rule.terms.reduce((count, term) => {
+      return text.includes(normalizeText(term)) ? count + 1 : count;
+    }, 0);
+
+    if (!winner || hits > winner.hits) {
+      winner = { category: rule.category, hits };
+    }
+  }
+
+  if (!winner || winner.hits <= 0) {
+    return { category: null, score: 0, hits: 0 };
+  }
+
+  return {
+    category: winner.category,
+    hits: winner.hits,
+    score: Math.min(1, winner.hits / 4),
+  };
+}
+
 export function resolveCategory(product = {}) {
   const normalized = normalizeCategory(product.category);
   if (normalized) return normalized;
@@ -173,4 +202,15 @@ export function needsCategoryBackfill(value) {
   if (!normalized || normalized === 'geral') return true;
   if (!canonical) return true;
   return normalizeText(canonical) !== normalized;
+}
+
+export function isLikelyMisclassified(product = {}, minHits = 2) {
+  const current = normalizeCategory(product.category);
+  if (!current) return true;
+
+  const text = `${product.name || ''} ${product.description || ''} ${product.platform || ''}`;
+  const inferred = inferCategoryWithScore(text);
+  if (!inferred.category) return false;
+
+  return inferred.hits >= minHits && inferred.category !== current;
 }

@@ -15,6 +15,20 @@ import { HomeEditorial } from '@/src/components/home/HomeEditorial';
 import useSWR from 'swr';
 
 const fetcher = async (url: string) => {
+  const platformPatterns = (input: string) => {
+    const value = String(input || '').toLowerCase().trim();
+    if (!value) return [];
+    const map: Record<string, string[]> = {
+      amazon: ['%amazon%'],
+      shopee: ['%shopee%'],
+      'mercado livre': ['%mercado livre%', '%mercadolivre%'],
+      aliexpress: ['%aliexpress%'],
+      magalu: ['%magalu%', '%magazineluiza%'],
+      samsung: ['%samsung%'],
+    };
+    return map[value] || [`%${value}%`];
+  };
+
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error('API down locally');
@@ -32,7 +46,11 @@ const fetcher = async (url: string) => {
       
       let query = supabase.from('products').select('id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,created_at');
       if (platform && platform !== 'null') {
-        query = query.ilike('platform', platform);
+        const patterns = platformPatterns(platform);
+        if (patterns.length > 0) {
+          const orClause = patterns.map((p) => `platform.ilike.${p}`).join(',');
+          query = query.or(orClause);
+        }
       }
       
       const { data, error } = await query
@@ -117,7 +135,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   const products = allProducts;
   const loading = productsLoading && page === 1;
   const loadingMore = productsLoading && page > 1;
-  const USE_HOME_REBRAND = import.meta.env.VITE_HOME_REBRAND !== 'false';
+  const USE_HOME_REBRAND = true;
 
   useEffect(() => {
     if (location.state?.platform !== undefined && onPlatformSelect) {
@@ -166,6 +184,21 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   if (USE_HOME_REBRAND) {
     return (
       <div className="w-full">
+        <Helmet>
+          <title>Rede Brasil Ofertas - Promoções, Cupons e Ofertas da Shopee, Amazon e ML</title>
+          <meta
+            name="description"
+            content="Sua central de economia! Encontre as melhores promoções, cupons de desconto e ofertas reais da Shopee, Amazon e Mercado Livre."
+          />
+          <link rel="canonical" href={window.location.origin} />
+          <meta property="og:title" content="Rede Brasil Ofertas - Promoções, Cupons e Ofertas Verificadas" />
+          <meta property="og:description" content="Garimpamos as melhores ofertas da internet brasileira para você economizar de verdade." />
+          <meta property="og:url" content={window.location.origin} />
+          <meta property="og:type" content="website" />
+          <script type="application/ld+json">
+            {JSON.stringify(websiteSchema)}
+          </script>
+        </Helmet>
         <HomeEditorial
           products={products}
           loading={loading}

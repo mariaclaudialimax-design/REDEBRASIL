@@ -33,29 +33,24 @@ export function getFbp(): string {
 }
 
 export async function getSettings() {
-  const { data } = await supabase
-    .from('settings')
-    .select('*')
-    .eq('id', 'global')
-    .single();
+  const { data } = await supabase.from('settings').select('*').eq('id', 'global').single();
   return data;
 }
 
-export async function trackEvent(data: {
-  product: any;
-  event_type: 'view' | 'click';
-}) {
+export async function trackEvent(data: { product: any; event_type: 'view' | 'click' }) {
   const event_id = crypto.randomUUID();
   const settings = await getSettings();
-  const { data: { user } } = await supabase.auth.getUser();
-  
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const gads_id = settings?.gads_id || import.meta.env.VITE_GADS_ID;
   const gads_label = settings?.gads_label || import.meta.env.VITE_GADS_LABEL;
 
   const gclid = getCookie('gclid') || getUrlParam('gclid');
   const fbclid = getUrlParam('fbclid');
   let fbc = getCookie('_fbc');
-  
+
   if (fbclid) {
     fbc = generateFbc(fbclid);
     setCookie('_fbc', fbc);
@@ -65,86 +60,89 @@ export async function trackEvent(data: {
   const user_agent = navigator.userAgent;
   const product = data.product;
 
-  // Browser Tracking (Pixel/GA4)
   if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
-    // Advanced Matching: Enviar dados do usuário logado se houver
     if (user?.email) {
-      window.fbq('set', 'user_data', { 
+      window.fbq('set', 'user_data', {
         em: user.email.toLowerCase().trim(),
         fn: user.user_metadata?.full_name?.split(' ')[0],
-        external_id: user.id
+        external_id: user.id,
       });
     }
 
     if (data.event_type === 'view') {
-      // @ts-ignore
-      (window as any).fbq('track', 'ViewContent', {
-        content_ids: [product?.id],
-        content_name: product?.name,
-        content_category: product?.platform,
-        content_type: 'product',
-        contents: [
-          {
-            id: product?.id,
-            quantity: 1
-          }
-        ],
-        value: product?.price || 1.0,
-        currency: 'BRL'
-      }, { eventID: event_id });
+      (window as any).fbq(
+        'track',
+        'ViewContent',
+        {
+          content_ids: [product?.id],
+          content_name: product?.name,
+          content_category: product?.platform,
+          content_type: 'product',
+          contents: [{ id: product?.id, quantity: 1 }],
+          value: product?.price || 1.0,
+          currency: 'BRL',
+        },
+        { eventID: event_id }
+      );
     } else {
-      // Click no "Comprar" → InitiateCheckout (NÃO Purchase)
-      // O Meta só deve receber Purchase quando a compra for confirmada pela Shopee
-      // @ts-ignore
-      (window as any).fbq('track', 'InitiateCheckout', { 
-        content_ids: [product?.id],
-        content_name: product?.name,
-        content_category: product?.platform,
-        content_type: 'product',
-        contents: [
-          {
-            id: product?.id,
-            quantity: 1
-          }
-        ],
-        value: product?.price || 1.0,
-        currency: 'BRL'
-      }, { eventID: event_id });
+      (window as any).fbq(
+        'track',
+        'InitiateCheckout',
+        {
+          content_ids: [product?.id],
+          content_name: product?.name,
+          content_category: product?.platform,
+          content_type: 'product',
+          contents: [{ id: product?.id, quantity: 1 }],
+          value: product?.price || 1.0,
+          currency: 'BRL',
+        },
+        { eventID: event_id }
+      );
     }
   }
 
   if (window.gtag) {
     if (data.event_type === 'view') {
-      window.gtag('event', 'page_view', {
-        page_title: product?.name,
-        page_location: window.location.href,
-        content_id: product?.id
-      });
-    } else {
-      // GA4 Event
       window.gtag('event', 'view_item', {
+        event_id,
         currency: 'BRL',
         value: product?.price || 1.0,
-        items: [{
-          item_id: product?.id,
-          item_name: product?.name,
-          item_brand: product?.platform,
-          price: product?.price
-        }]
+        items: [
+          {
+            item_id: product?.id,
+            item_name: product?.name,
+            item_brand: product?.platform,
+            price: product?.price,
+          },
+        ],
+      });
+    } else {
+      window.gtag('event', 'begin_checkout', {
+        event_id,
+        currency: 'BRL',
+        value: product?.price || 1.0,
+        items: [
+          {
+            item_id: product?.id,
+            item_name: product?.name,
+            item_brand: product?.platform,
+            price: product?.price,
+          },
+        ],
       });
 
-      // Google Ads Conversion
       if (gads_id && gads_label) {
         window.gtag('event', 'conversion', {
-          'send_to': `${gads_id}/${gads_label}`,
-          'value': product?.price || 1.0,
-          'currency': 'BRL'
+          event_id,
+          send_to: `${gads_id}/${gads_label}`,
+          value: product?.price || 1.0,
+          currency: 'BRL',
         });
       }
     }
   }
 
-  // Server Tracking
   try {
     await fetch('/api/track', {
       method: 'POST',
@@ -154,6 +152,7 @@ export async function trackEvent(data: {
         product_id: product?.id,
         product_name: product?.name,
         event_type: data.event_type,
+        event_source_url: window.location.href,
         gclid,
         fbp,
         fbc,
@@ -163,12 +162,12 @@ export async function trackEvent(data: {
         email: user?.email,
         external_id: user?.id,
         user_data: {
-          client_ip_address: null, // O servidor Cloudflare Function pode preencher isso
+          client_ip_address: null,
           client_user_agent: user_agent,
           em: user?.email ? user.email.toLowerCase().trim() : null,
-          fn: user?.user_metadata?.full_name?.split(' ')[0] || null
-        }
-      })
+          fn: user?.user_metadata?.full_name?.split(' ')[0] || null,
+        },
+      }),
     });
   } catch (err) {
     console.error('Tracking error:', err);
@@ -176,14 +175,16 @@ export async function trackEvent(data: {
 }
 
 export async function initAdvancedTracking(pixelId: string) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (window.fbq) {
     if (user?.email) {
       window.fbq('init', pixelId, {
         em: user.email.toLowerCase().trim(),
         fn: user.user_metadata?.full_name?.split(' ')[0],
-        external_id: user.id
+        external_id: user.id,
       });
     } else {
       window.fbq('init', pixelId);
@@ -194,7 +195,9 @@ export async function initAdvancedTracking(pixelId: string) {
 export async function trackPageView(url: string) {
   const event_id = crypto.randomUUID();
   const settings = await getSettings();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   let fbc = getCookie('_fbc');
   const fbclid = getUrlParam('fbclid');
@@ -205,11 +208,18 @@ export async function trackPageView(url: string) {
   const fbp = getFbp();
 
   if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
-    // @ts-ignore - Allow eventID for deduplication
     window.fbq('track', 'PageView', {}, { eventID: event_id });
   }
 
-  // Server Tracking for PageView
+  if (window.gtag) {
+    window.gtag('event', 'page_view', {
+      event_id,
+      page_location: window.location.href,
+      page_path: url,
+      page_title: document.title,
+    });
+  }
+
   try {
     await fetch('/api/track', {
       method: 'POST',
@@ -217,6 +227,7 @@ export async function trackPageView(url: string) {
       body: JSON.stringify({
         event_id,
         event_type: 'page_view',
+        event_source_url: window.location.href,
         gclid: getCookie('gclid') || getUrlParam('gclid'),
         fbp,
         fbc,
@@ -226,11 +237,11 @@ export async function trackPageView(url: string) {
         user_data: {
           client_user_agent: navigator.userAgent,
           em: user?.email ? user.email.toLowerCase().trim() : null,
-          fn: user?.user_metadata?.full_name?.split(' ')[0] || null
-        }
-      })
+          fn: user?.user_metadata?.full_name?.split(' ')[0] || null,
+        },
+      }),
     });
-  } catch (err) {}
+  } catch {}
 }
 
 export async function trackWhatsAppClick() {
@@ -238,11 +249,16 @@ export async function trackWhatsAppClick() {
   const settings = await getSettings();
 
   if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
-    // @ts-ignore
     window.fbq('track', 'Lead', { content_name: 'WhatsApp Group' }, { eventID: event_id });
   }
 
-  // Server Tracking for WhatsApp Click
+  if (window.gtag) {
+    window.gtag('event', 'generate_lead', {
+      event_id,
+      source: 'whatsapp_group',
+    });
+  }
+
   try {
     await fetch('/api/track', {
       method: 'POST',
@@ -251,11 +267,12 @@ export async function trackWhatsAppClick() {
         event_id,
         event_type: 'lead',
         product_name: 'WhatsApp Group',
+        event_source_url: window.location.href,
         gclid: getCookie('gclid') || getUrlParam('gclid'),
         fbp: getFbp(),
         fbc: getCookie('_fbc'),
-        user_agent: navigator.userAgent
-      })
+        user_agent: navigator.userAgent,
+      }),
     });
-  } catch (err) {}
+  } catch {}
 }

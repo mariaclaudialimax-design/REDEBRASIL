@@ -1,14 +1,23 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/src/lib/supabase';
-import { 
-  LayoutDashboard, Tag, Users, Settings as SettingsIcon, 
-  LogOut, Plus, ExternalLink, User, Menu, X, Shield, Zap,
-  ShoppingBag, Globe, BarChart3, Image, Sparkles
+import {
+  BarChart3,
+  ExternalLink,
+  Image,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings as SettingsIcon,
+  ShoppingBag,
+  Sparkles,
+  Tag,
+  User,
+  Users,
+  X,
+  Zap,
 } from 'lucide-react';
-
-
-import { motion, AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -24,43 +33,36 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
     { id: 'products', label: 'Produtos', icon: LayoutDashboard },
     { id: 'shopee', label: 'Shopee Discovery', icon: ShoppingBag },
     { id: 'automation', label: 'Automação Bot', icon: Zap },
-    { id: 'ai_keys', label: 'IA & Chaves', icon: Sparkles },
+    { id: 'ai_keys', label: 'IA e Chaves', icon: Sparkles },
     { id: 'banners', label: 'Banners', icon: Image },
     { id: 'coupons', label: 'Cupons', icon: Tag },
     { id: 'users', label: 'Equipe', icon: Users },
     { id: 'settings', label: 'Sistema', icon: SettingsIcon },
   ];
+
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [isMobile, setIsMobile] = React.useState(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
-  
-  // Re-evaluate on mount and resize
+  const [isProfileOpen, setIsProfileOpen] = React.useState(false);
+
   React.useEffect(() => {
     const handleResize = () => {
       const mobile = window.innerWidth < 1024;
       setIsMobile(mobile);
-      if (!mobile && window.innerWidth >= 1024) {
-        setIsSidebarOpen(true);
-      } else if (mobile) {
-        setIsSidebarOpen(false);
-      }
+      setIsSidebarOpen(!mobile);
     };
 
-    handleResize(); // Initial check
+    handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const [isProfileOpen, setIsProfileOpen] = React.useState(false);
-
-
-  const handleLogout = async () => {
+  async function handleLogout() {
     await supabase.auth.signOut();
     navigate('/admin');
-  };
+  }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex font-body relative overflow-x-hidden">
-      {/* Sidebar Mobile Overlay */}
+    <div className="min-h-screen bg-[#f7f7f7] flex relative overflow-x-hidden">
       <AnimatePresence>
         {isMobile && isSidebarOpen && (
           <motion.div
@@ -68,34 +70,31 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setIsSidebarOpen(false)}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55]"
+            className="fixed inset-0 bg-slate-900/35 z-[55]"
           />
         )}
       </AnimatePresence>
 
-      {/* Sidebar SaaS Style */}
-      <motion.aside 
+      <motion.aside
         initial={false}
-        animate={{ 
-          x: isSidebarOpen ? 0 : (isMobile ? -280 : -240),
-          opacity: 1
-        }}
-        className={`bg-gray-900 border-r border-white/5 flex flex-col fixed h-screen z-[60] shadow-sm overflow-hidden top-0 transition-opacity
-          ${isMobile ? 'w-[280px]' : 'w-[240px]'}`}
+        animate={{ x: isSidebarOpen ? 0 : isMobile ? -280 : -240, opacity: 1 }}
+        className={`${isMobile ? 'w-[280px]' : 'w-[240px]'} fixed top-0 z-[60] h-screen border-r border-[#e7e7e7] bg-white flex flex-col`}
       >
-        <div className="p-6 border-b border-white/5 flex items-center justify-between shrink-0">
+        <div className="h-16 px-5 border-b border-[#efefef] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center font-bold text-gray-900 shrink-0">RB</div>
-            <span className="text-white font-bold   text-lg whitespace-nowrap">REDEBRASIL</span>
+            <div className="h-8 w-8 rounded-md bg-blue-600 text-white text-xs font-semibold flex items-center justify-center">
+              RB
+            </div>
+            <span className="text-sm font-semibold text-slate-900">RedeBrasil</span>
           </div>
           {isMobile && (
-            <button onClick={() => setIsSidebarOpen(false)} className="text-white/40 hover:text-white p-2">
-               <X size={20} />
+            <button onClick={() => setIsSidebarOpen(false)} className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]">
+              <X size={16} className="mx-auto" />
             </button>
           )}
         </div>
 
-        <nav className="flex-grow p-4 space-y-2 mt-4 overflow-y-auto overflow-x-hidden">
+        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
           {menuItems.map((item) => (
             <button
               key={item.id}
@@ -103,109 +102,102 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
                 setActiveTab(item.id);
                 if (isMobile) setIsSidebarOpen(false);
               }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-md transition-all relative group ${
+              className={`w-full rounded-md px-3 py-2.5 flex items-center gap-2.5 text-sm transition-colors ${
                 activeTab === item.id
-                  ? 'bg-white/10 text-primary'
-                  : 'text-gray-300 hover:bg-white/5 hover:text-white'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 hover:bg-[#f5f5f5] hover:text-slate-900'
               }`}
             >
-              <item.icon size={20} className="shrink-0" />
-              <span className={`text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-opacity duration-300 ${!isSidebarOpen ? 'opacity-0 w-0' : 'opacity-100'}`}>
-                {item.label}
-              </span>
-              {activeTab === item.id && (
-                 <motion.div layoutId="activeInd" className="absolute left-0 w-1 h-6 bg-primary rounded-r-full shadow-[0_0_10px_#eab308]" />
-              )}
+              <item.icon size={16} />
+              <span className="font-semibold">{item.label}</span>
             </button>
           ))}
         </nav>
 
-        <div className="p-4 border-t border-white/5 space-y-2 shrink-0">
+        <div className="p-3 border-t border-[#efefef] space-y-1.5">
           <button
             onClick={() => window.open('/', '_blank')}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-md text-gray-300 hover:bg-white/5 hover:text-white transition-all group"
+            className="w-full rounded-md px-3 py-2.5 flex items-center gap-2.5 text-sm text-slate-600 hover:bg-[#f5f5f5] hover:text-slate-900"
           >
-            <ExternalLink size={20} className="shrink-0" />
-            <span className={`text-[11px] font-bold uppercase tracking-wider transition-opacity ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>Ver Site</span>
+            <ExternalLink size={16} />
+            <span className="font-semibold">Ver site</span>
           </button>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-md text-red-400 hover:bg-red-500/10 transition-all group"
+            className="w-full rounded-md px-3 py-2.5 flex items-center gap-2.5 text-sm text-red-600 hover:bg-red-50"
           >
-            <LogOut size={20} className="shrink-0" />
-            <span className={`text-[11px] font-bold uppercase tracking-wider transition-opacity ${!isSidebarOpen && !isMobile ? 'opacity-0 w-0' : 'opacity-100'}`}>Sair</span>
+            <LogOut size={16} />
+            <span className="font-semibold">Sair</span>
           </button>
         </div>
       </motion.aside>
 
-      {/* Main Content */}
-      <main className={`flex-grow min-h-screen w-full min-w-0 transition-all duration-300 ${isSidebarOpen ? 'lg:pl-[240px]' : 'lg:pl-[80px]'}`}>
-        <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 md:px-8 sticky top-0 z-50 shadow-sm">
-          <div className="flex items-center gap-2 md:gap-4">
-            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 hover:bg-gray-50 rounded-lg text-gray-400">
-               <Menu size={20} />
+      <main className={`flex-grow min-h-screen w-full transition-all duration-300 ${isSidebarOpen ? 'lg:pl-[240px]' : 'lg:pl-[80px]'}`}>
+        <header className="h-16 bg-white border-b border-[#e7e7e7] sticky top-0 z-50 px-4 md:px-6 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="h-9 w-9 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]">
+              <Menu size={16} className="mx-auto" />
             </button>
-            <h1 className="text-xs md:text-sm font-bold text-gray-900 uppercase truncate font-accent tracking-tighter">{
-              menuItems.find(m => m.id === activeTab)?.label
-            }</h1>
+            <h1 className="text-sm font-semibold text-slate-900">
+              {menuItems.find((m) => m.id === activeTab)?.label}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-4 relative group">
-             <div className="text-right hidden sm:block">
-                <div className="text-[10px] font-bold text-slate-800 leading-tight truncate max-w-[120px]">{user?.email || 'Admin'}</div>
-                <div className="text-[9px] font-bold text-primary uppercase  ">Acesso Total</div>
-             </div>
-             
-             <button 
-               onClick={() => setIsProfileOpen(!isProfileOpen)}
-               className="w-8 h-8 md:w-10 md:h-10 bg-slate-100 rounded-lg md:rounded-md border border-slate-200 flex items-center justify-center text-slate-400 font-bold overflow-hidden shrink-0 hover:bg-slate-200 transition-colors"
-             >
-                {user?.user_metadata?.avatar_url ? <img src={user.user_metadata.avatar_url} className="w-full h-full object-cover" /> : <User size={20} />}
-             </button>
+          <div className="relative">
+            <button
+              onClick={() => setIsProfileOpen((prev) => !prev)}
+              className="h-9 w-9 rounded-md border border-[#e7e7e7] bg-[#f5f5f5] text-slate-500 overflow-hidden"
+            >
+              {user?.user_metadata?.avatar_url ? (
+                <img src={user.user_metadata.avatar_url} className="h-full w-full object-cover" />
+              ) : (
+                <User size={16} className="mx-auto" />
+              )}
+            </button>
 
-             <AnimatePresence>
-               {isProfileOpen && (
-                 <>
-                   <div className="fixed inset-0 z-[45]" onClick={() => setIsProfileOpen(false)} />
-                   <motion.div 
-                     initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                     animate={{ opacity: 1, scale: 1, y: 0 }}
-                     exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                     className="absolute right-0 top-12 md:top-14 w-48 bg-white rounded-lg shadow-xl border border-gray-100 py-2 z-[50]"
-                   >
-                     <div className="px-4 py-2 border-b border-gray-50">
-                        <div className="text-[10px] font-bold text-slate-800 leading-tight truncate">{user?.user_metadata?.full_name || user?.email || 'Administrador'}</div>
-                        <div className="text-[9px] font-bold text-primary uppercase">Acesso Total</div>
-                     </div>
-                     <button 
-                       onClick={() => {
-                         setActiveTab('profile');
-                         setIsProfileOpen(false);
-                       }}
-                       className="w-full flex items-center gap-2 px-4 py-3 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                     >
-                        <User size={14} className="text-gray-400" /> Editar Perfil
-                     </button>
-                     <button 
-                       onClick={handleLogout}
-                       className="w-full flex items-center gap-2 px-4 py-3 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors border-t border-gray-50"
-                     >
-                        <LogOut size={14} /> Sair da conta
-                     </button>
-                   </motion.div>
-                 </>
-               )}
-             </AnimatePresence>
+            <AnimatePresence>
+              {isProfileOpen && (
+                <>
+                  <div className="fixed inset-0 z-[45]" onClick={() => setIsProfileOpen(false)} />
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                    className="absolute right-0 top-11 z-[60] w-52 rounded-lg border border-[#e7e7e7] bg-white p-1 shadow-sm"
+                  >
+                    <div className="px-3 py-2 border-b border-[#efefef]">
+                      <div className="text-xs font-semibold text-slate-900 truncate">{user?.email || 'Administrador'}</div>
+                      <div className="text-[10px] text-slate-500">Conta ativa</div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setActiveTab('profile');
+                        setIsProfileOpen(false);
+                      }}
+                      className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f5f5f5]"
+                    >
+                      Editar perfil
+                    </button>
+                    <button
+                      onClick={handleLogout}
+                      className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      Sair
+                    </button>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
           </div>
         </header>
 
-        <div className="p-4 md:p-8 w-full max-w-[1920px] mx-auto overflow-x-hidden">
+        <div className="p-4 md:p-6 w-full max-w-[1920px] mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
+              exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
             >
               {children}
@@ -214,6 +206,5 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
         </div>
       </main>
     </div>
-
   );
 }

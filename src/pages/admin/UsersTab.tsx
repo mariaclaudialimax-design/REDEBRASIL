@@ -1,40 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Profile } from '@/src/types';
-import { 
-  Users, Edit2, Shield, 
-  Search, Loader2, User, Mail, 
-  Plus, X, Save, Lock, Clock,
-  MoreHorizontal, Trash2, Eye,
-  Calendar, AtSign, AtSign as UsernameIcon
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Edit2, Loader2, Mail, Plus, Search, Shield, User, Users, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 
-export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnly?: boolean }) {
+export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnly?: boolean }) {
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [editingUser, setEditingUser] = useState<Profile | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   const [newUser, setNewUser] = useState({
     email: '',
     username: '',
     password: '',
     full_name: '',
-    role: 'user'
+    role: 'user',
   });
 
   const [editFormData, setEditFormData] = useState({
     id: '',
     email: '',
     username: '',
-    password: '', // Opt-in password change
+    password: '',
     full_name: '',
-    role: 'user'
+    role: 'user',
   });
 
   useEffect(() => {
@@ -46,13 +39,9 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnl
     }
   }, [selfOnly, currentUser]);
 
-  const fetchUsers = async () => {
+  async function fetchUsers() {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('updated_at', { ascending: false });
-
+      const { data, error } = await supabase.from('profiles').select('*').order('updated_at', { ascending: false });
       if (error) throw error;
       setUsers(data || []);
     } catch (err) {
@@ -60,24 +49,23 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnl
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const handleCreateUser = async (e: React.FormEvent) => {
+  async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
 
     try {
-      // Logic for username as practical ID: if no email provided but username yes, auto-generate email
-      const formattedNewUser = { ...newUser };
-      if (!newUser.email && newUser.username) {
-        formattedNewUser.email = `${newUser.username.toLowerCase()}@redebrasil.internal`;
+      const formatted = { ...newUser };
+      if (!formatted.email && formatted.username) {
+        formatted.email = `${formatted.username.toLowerCase()}@redebrasil.internal`;
       }
 
       const response = await fetch('/api/create-user', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formattedNewUser)
+        body: JSON.stringify(formatted),
       });
 
       const result = await response.json();
@@ -91,21 +79,21 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnl
     } finally {
       setSaving(false);
     }
-  };
+  }
 
-  const handleEditClick = (user: Profile) => {
+  function handleEditClick(user: Profile) {
     setEditFormData({
       id: user.id,
       email: user.email || '',
       username: user.username || '',
-      password: '', // Keep empty unless admin wants to reset it
+      password: '',
       full_name: user.full_name || '',
-      role: user.role
+      role: user.role,
     });
     setIsEditModalOpen(true);
-  };
+  }
 
-  const handleUpdateUser = async (e: React.FormEvent) => {
+  async function handleUpdateUser(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
@@ -114,7 +102,7 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnl
       const response = await fetch('/api/update-user', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editFormData)
+        body: JSON.stringify(editFormData),
       });
 
       const result = await response.json();
@@ -127,56 +115,39 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnl
     } finally {
       setSaving(false);
     }
-  };
+  }
 
-  const filteredUsers = users.filter(u => {
+  const filteredUsers = users.filter((u) => {
     const s = (searchTerm || '').toLowerCase();
-    const name = (u.full_name || '').toLowerCase();
-    const email = (u.email || '').toLowerCase();
-    const username = (u.username || '').toLowerCase();
-    return name.includes(s) || email.includes(s) || username.includes(s);
+    return (u.full_name || '').toLowerCase().includes(s) || (u.email || '').toLowerCase().includes(s) || (u.username || '').toLowerCase().includes(s);
   });
 
   if (selfOnly) {
     return (
       <div className="max-w-2xl mx-auto py-8">
-        <div className="bg-white rounded-md border border-gray-100 shadow-sm overflow-hidden">
-          <div className="bg-slate-900 p-8 text-white relative">
-             <h2 className="text-xl font-bold uppercase">Meu Perfil</h2>
-             <p className="text-[10px] text-white/40 font-bold uppercase mt-1">Gerenciar Dados Pessoais</p>
+        <div className="ui-card overflow-hidden">
+          <div className="border-b border-[#efefef] px-5 py-4">
+            <h2 className="text-base font-semibold text-slate-900">Meu perfil</h2>
+            <p className="text-[11px] text-slate-500">Gerenciar dados pessoais</p>
           </div>
-          <form onSubmit={handleUpdateUser} className="p-8 space-y-4">
-             <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">ID Usuário</label>
-                <div className="bg-slate-50 border border-gray-100 rounded-md py-2 px-4 text-[9px] font-mono text-slate-300 truncate">{editFormData.id}</div>
-             </div>
+          <form onSubmit={handleUpdateUser} className="p-5 space-y-4">
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">ID usuário</label>
+              <div className="ui-card-muted px-3 py-2 text-[11px] text-slate-500 font-mono truncate">{editFormData.id}</div>
+            </div>
 
-             <div className="space-y-2">
-                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Nome Completo</label>
-                <input required type="text" value={editFormData.full_name} onChange={(e) => setEditFormData({...editFormData, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-             </div>
+            <InputField label="Nome completo" value={editFormData.full_name} onChange={(v) => setEditFormData({ ...editFormData, full_name: v })} required />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <InputField label="Username" value={editFormData.username} onChange={(v) => setEditFormData({ ...editFormData, username: v })} required />
+              <InputField label="Email" type="email" value={editFormData.email} onChange={(v) => setEditFormData({ ...editFormData, email: v })} required />
+            </div>
+            <InputField label="Senha (opcional)" type="password" value={editFormData.password} onChange={(v) => setEditFormData({ ...editFormData, password: v })} />
 
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                   <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Username</label>
-                   <input required type="text" value={editFormData.username} onChange={(e) => setEditFormData({...editFormData, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-                </div>
-                <div className="space-y-2">
-                   <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">E-mail</label>
-                   <input required type="email" value={editFormData.email} onChange={(e) => setEditFormData({...editFormData, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-                </div>
-             </div>
+            {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">{error}</div>}
 
-             <div className="space-y-2 pt-2 border-t border-gray-50">
-                <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-orange-500 block ml-1">Alterar Senha (Opcional)</label>
-                <input type="password" value={editFormData.password} onChange={(e) => setEditFormData({...editFormData, password: e.target.value})} className="w-full bg-orange-50/30 border border-orange-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-orange-200" placeholder="•••••••• (deixe vazio se não mudar)" />
-             </div>
-
-             {error && <div className="bg-red-50 text-red-500 p-4 rounded-md text-xs font-bold border border-red-100">{error}</div>}
-
-             <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
-                {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Salvar Alterações</span>}
-             </button>
+            <button disabled={saving} className="ui-btn-primary w-full px-4 py-2.5 text-sm hover:bg-slate-800">
+              {saving ? <Loader2 size={16} className="animate-spin" /> : 'Salvar alterações'}
+            </button>
           </form>
         </div>
       </div>
@@ -184,216 +155,245 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any, selfOnl
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header Dark Premium Style - Unified */}
-      <div className="bg-gray-900 p-8 rounded-3xl border border-white/5 relative overflow-hidden shadow-2xl mb-8">
-        <div className="absolute right-0 top-0 w-64 h-64 bg-primary/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
-        
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="p-2 bg-primary/20 rounded-lg text-primary">
-                <Users size={20} />
-              </div>
-              <h2 className="text-2xl font-black text-white uppercase tracking-tight">Time de Operação</h2>
-            </div>
-            <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-primary leading-none">{users.length}</span>
-                <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest leading-none">Colaboradores Ativos</span>
-            </div>
+    <div className="space-y-4">
+      <div className="ui-card p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
+            <Users size={12} />
+            Equipe
           </div>
+          <h2 className="mt-2 text-xl md:text-2xl font-semibold tracking-tight text-slate-900">
+            Operadores ativos: {users.length}
+          </h2>
+        </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-4">
-            <div className="relative w-full sm:w-80">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-              <input 
-                type="text" 
-                placeholder="Buscar por @username ou e-mail..." 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-2xl text-white text-xs font-bold outline-none focus:border-primary/50 transition-all placeholder:text-gray-600"
-              />
-            </div>
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-primary text-white font-black uppercase text-xs tracking-widest rounded-2xl hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20"
-            >
-              <Plus size={20} /> Novo Operador
-            </button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+          <div className="relative w-full sm:w-80">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar por nome, email ou username..."
+              className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] pl-9 pr-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+            />
           </div>
+          <button onClick={() => setIsModalOpen(true)} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
+            <Plus size={16} /> Novo operador
+          </button>
         </div>
       </div>
 
-      {/* Users List */}
-      <div className="bg-white rounded-md border border-gray-100 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-gray-200">
-          <table className="w-full text-left min-w-[600px]">
+      <div className="ui-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left">
             <thead>
-              <tr className="bg-slate-50/50 border-b border-gray-100">
-                 <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-slate-400 uppercase ">Operador / Identificação</th>
-                 <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-center">Acesso</th>
-                 <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-slate-400 uppercase  text-right">Ação</th>
+              <tr className="border-b border-[#efefef] bg-[#fafafa]">
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Operador</th>
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 text-center">Acesso</th>
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 text-right">Ação</th>
               </tr>
             </thead>
-          <tbody className="divide-y divide-gray-50">
-            {filteredUsers.map((user) => (
-              <tr key={user.id} className="hover:bg-slate-50/50 transition-all group">
-                <td className="px-4 md:px-8 py-5">
-                   <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-slate-100 rounded-md border border-slate-200 flex items-center justify-center text-slate-400 overflow-hidden shrink-0">
-                         {user.avatar_url ? <img src={user.avatar_url} className="w-full h-full object-cover" /> : <User size={20} />}
+            <tbody className="divide-y divide-[#f0f0f0]">
+              {filteredUsers.map((user) => (
+                <tr key={user.id} className="hover:bg-[#fafafa]">
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-md border border-[#e7e7e7] bg-[#f3f3f3] flex items-center justify-center text-slate-500 overflow-hidden">
+                        {user.avatar_url ? <img src={user.avatar_url} className="h-full w-full object-cover" /> : <User size={16} />}
                       </div>
                       <div>
-                         <div className="text-sm font-bold text-slate-900  flex items-center gap-2">
-                           {user.full_name || 'Operador'}
-                           {user.username && <span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-400 font-bold lowercase">@{user.username}</span>}
-                         </div>
-                         <div className="text-xs text-slate-400 flex items-center gap-1.5 font-medium mt-0.5">
-                            <Mail size={12} className="opacity-60" /> {user.email}
-                         </div>
+                        <div className="text-sm font-semibold text-slate-900">
+                          {user.full_name || 'Operador'}
+                          {user.username && <span className="ml-2 rounded-md bg-[#f3f3f3] px-1.5 py-0.5 text-[10px] text-slate-500">@{user.username}</span>}
+                        </div>
+                        <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
+                          <Mail size={12} /> {user.email}
+                        </div>
                       </div>
-                   </div>
-                </td>
-                <td className="px-4 md:px-8 py-5 text-center">
-                   <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-md border font-bold text-[9px] uppercase  ${
-                      user.role === 'admin' ? 'bg-red-50 text-red-500 border-red-100' :
-                      user.role === 'editor' ? 'bg-indigo-50 text-indigo-500 border-indigo-100' :
-                      'bg-gray-50 text-gray-400 border-gray-100'
-                   }`}>
-                      <Shield size={10} /> {user.role === 'admin' ? 'ADMIN' : user.role === 'editor' ? 'EDITOR' : 'OPERADOR'}
-                   </div>
-                </td>
-                <td className="px-4 md:px-8 py-5 text-right">
-                   <button 
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 text-center">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold uppercase ${
+                        user.role === 'admin'
+                          ? 'border-red-200 bg-red-50 text-red-700'
+                          : user.role === 'editor'
+                          ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                          : 'border-[#e7e7e7] bg-[#f3f3f3] text-slate-600'
+                      }`}
+                    >
+                      <Shield size={10} />
+                      {user.role}
+                    </span>
+                  </td>
+                  <td className="px-5 py-4 text-right">
+                    <button
                       onClick={() => handleEditClick(user)}
-                      className="p-3 bg-gray-50 text-slate-400 rounded-md hover:bg-slate-900 hover:text-white transition-all border border-gray-100 shadow-sm"
-                   >
-                      <Edit2 size={16} />
-                   </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                      className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]"
+                    >
+                      <Edit2 size={14} className="mx-auto" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        {loading && <div className="p-40 flex flex-col items-center justify-center gap-4"><Loader2 className="animate-spin text-primary" size={40} /></div>}
+        {loading && <div className="py-20 flex justify-center"><Loader2 className="animate-spin text-blue-600" size={28} /></div>}
       </div>
 
-      {/* MODAL CREATION */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsModalOpen(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-md shadow-sm overflow-hidden max-h-[90vh] overflow-y-auto">
-              <div className="bg-slate-900 p-8 text-white relative">
-                 <h2 className="text-xl font-bold  uppercase ">Novo Operador</h2>
-                 <p className="text-[10px] text-white/40 font-bold uppercase  mt-1">Registro de Credenciais</p>
-                 <button onClick={() => setIsModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
-              </div>
-
-              <form onSubmit={handleCreateUser} className="p-8 space-y-4">
-                 <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Nome Completo</label>
-                    <input required type="text" value={newUser.full_name} onChange={(e) => setNewUser({...newUser, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-                 </div>
-                 
-                 <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Login / Username</label>
-                       <div className="relative">
-                          <UsernameIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" size={14} />
-                          <input required type="text" value={newUser.username} onChange={(e) => setNewUser({...newUser, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 pl-10 pr-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="ex: jsilva" />
-                       </div>
-                    </div>
-                    <div className="space-y-2">
-                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">E-mail</label>
-                       <input type="email" value={newUser.email} onChange={(e) => setNewUser({...newUser, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" placeholder="(opcional)" />
-                    </div>
-                 </div>
-
-                 <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Senha Provisória</label>
-                    <input required type="password" value={newUser.password} onChange={(e) => setNewUser({...newUser, password: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-                 </div>
-
-                 <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Cargo</label>
-                    <select value={newUser.role} onChange={(e) => setNewUser({...newUser, role: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold uppercase text-[10px]  outline-none">
-                       <option value="user">Operador</option>
-                       <option value="editor">Editor</option>
-                       <option value="admin">Administrador</option>
-                    </select>
-                 </div>
-
-                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-md text-xs font-bold border border-red-100">{error}</div>}
-
-                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
-                    {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Confirmar Registro</span>}
-                 </button>
-              </form>
-            </motion.div>
+      <UserModal
+        open={isModalOpen}
+        title="Novo operador"
+        subtitle="Registro de credenciais"
+        saving={saving}
+        error={error}
+        onClose={() => setIsModalOpen(false)}
+      >
+        <form onSubmit={handleCreateUser} className="space-y-3">
+          <InputField label="Nome completo" value={newUser.full_name} onChange={(v) => setNewUser({ ...newUser, full_name: v })} required />
+          <div className="grid grid-cols-2 gap-3">
+            <InputField label="Username" value={newUser.username} onChange={(v) => setNewUser({ ...newUser, username: v })} required />
+            <InputField label="Email" type="email" value={newUser.email} onChange={(v) => setNewUser({ ...newUser, email: v })} />
           </div>
-        )}
-      </AnimatePresence>
+          <InputField label="Senha provisória" type="password" value={newUser.password} onChange={(v) => setNewUser({ ...newUser, password: v })} required />
 
-      {/* MODAL EDIT */}
-      <AnimatePresence>
-        {isEditModalOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsEditModalOpen(false)} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-md bg-white rounded-md shadow-sm overflow-hidden max-h-[90vh] overflow-y-auto">
-              <div className="bg-slate-900 p-8 text-white relative">
-                 <h2 className="text-xl font-bold  uppercase ">Editar Perfil</h2>
-                 <p className="text-[10px] text-white/40 font-bold uppercase  mt-1">Alterar Dados do Operador</p>
-                 <button onClick={() => setIsEditModalOpen(false)} className="absolute top-8 right-8 text-white/40 hover:text-white"><X size={20} /></button>
-              </div>
-
-              <form onSubmit={handleUpdateUser} className="p-8 space-y-4">
-                 <div className="space-y-1">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">ID Usuário</label>
-                    <div className="bg-slate-50 border border-gray-100 rounded-md py-2 px-4 text-[9px] font-mono text-slate-300 truncate">{editFormData.id}</div>
-                 </div>
-
-                 <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Nome Completo</label>
-                    <input required type="text" value={editFormData.full_name} onChange={(e) => setEditFormData({...editFormData, full_name: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-                 </div>
-
-                 <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Username</label>
-                       <input required type="text" value={editFormData.username} onChange={(e) => setEditFormData({...editFormData, username: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-                    </div>
-                    <div className="space-y-2">
-                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">E-mail</label>
-                       <input required type="email" value={editFormData.email} onChange={(e) => setEditFormData({...editFormData, email: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-primary/20" />
-                    </div>
-                 </div>
-
-                 <div className="space-y-2 pt-2 border-t border-gray-50">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-orange-500 block ml-1">Resetar Senha (Opcional)</label>
-                    <input type="password" value={editFormData.password} onChange={(e) => setEditFormData({...editFormData, password: e.target.value})} className="w-full bg-orange-50/30 border border-orange-100 rounded-md py-3 px-4 font-bold text-sm outline-none focus:ring-2 focus:ring-orange-200" placeholder="•••••••• (deixe vazio se não mudar)" />
-                 </div>
-
-                 <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-slate-400 block ml-1">Cargo</label>
-                    <select value={editFormData.role} onChange={(e) => setEditFormData({...editFormData, role: e.target.value as any})} className="w-full bg-gray-50 border border-gray-100 rounded-md py-3 px-4 font-bold uppercase text-[10px]  outline-none">
-                       <option value="user">Operador</option>
-                       <option value="editor">Editor</option>
-                       <option value="admin">Administrador</option>
-                    </select>
-                 </div>
-
-                 {error && <div className="bg-red-50 text-red-500 p-4 rounded-md text-xs font-bold border border-red-100">{error}</div>}
-
-                 <button disabled={saving} className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2">
-                    {saving ? <Loader2 className="animate-spin" size={18} /> : <span>Salvar Alterações</span>}
-                 </button>
-              </form>
-            </motion.div>
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Cargo</label>
+            <select
+              value={newUser.role}
+              onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
+              className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+            >
+              <option value="user">Operador</option>
+              <option value="editor">Editor</option>
+              <option value="admin">Administrador</option>
+            </select>
           </div>
-        )}
-      </AnimatePresence>
+
+          {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">{error}</div>}
+          <button disabled={saving} className="ui-btn-primary w-full px-4 py-2.5 text-sm hover:bg-slate-800">
+            {saving ? <Loader2 size={16} className="animate-spin" /> : 'Confirmar registro'}
+          </button>
+        </form>
+      </UserModal>
+
+      <UserModal
+        open={isEditModalOpen}
+        title="Editar operador"
+        subtitle="Atualização de perfil"
+        saving={saving}
+        error={error}
+        onClose={() => setIsEditModalOpen(false)}
+      >
+        <form onSubmit={handleUpdateUser} className="space-y-3">
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">ID usuário</label>
+            <div className="ui-card-muted px-3 py-2 text-[11px] text-slate-500 font-mono truncate">{editFormData.id}</div>
+          </div>
+          <InputField label="Nome completo" value={editFormData.full_name} onChange={(v) => setEditFormData({ ...editFormData, full_name: v })} required />
+          <div className="grid grid-cols-2 gap-3">
+            <InputField label="Username" value={editFormData.username} onChange={(v) => setEditFormData({ ...editFormData, username: v })} required />
+            <InputField label="Email" type="email" value={editFormData.email} onChange={(v) => setEditFormData({ ...editFormData, email: v })} required />
+          </div>
+          <InputField label="Nova senha (opcional)" type="password" value={editFormData.password} onChange={(v) => setEditFormData({ ...editFormData, password: v })} />
+
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Cargo</label>
+            <select
+              value={editFormData.role}
+              onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value as any })}
+              className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+            >
+              <option value="user">Operador</option>
+              <option value="editor">Editor</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+
+          {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">{error}</div>}
+          <button disabled={saving} className="ui-btn-primary w-full px-4 py-2.5 text-sm hover:bg-slate-800">
+            {saving ? <Loader2 size={16} className="animate-spin" /> : 'Salvar alterações'}
+          </button>
+        </form>
+      </UserModal>
     </div>
+  );
+}
+
+function InputField({
+  label,
+  value,
+  onChange,
+  required,
+  type = 'text',
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+  type?: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</label>
+      <input
+        required={required}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+      />
+    </div>
+  );
+}
+
+function UserModal({
+  open,
+  title,
+  subtitle,
+  children,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  subtitle: string;
+  saving: boolean;
+  error: string | null;
+  children: React.ReactNode;
+  onClose: () => void;
+}) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-slate-900/35"
+          />
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            className="relative w-full max-w-md ui-card overflow-hidden"
+          >
+            <div className="flex items-center justify-between border-b border-[#efefef] px-5 py-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+                <p className="text-[11px] text-slate-500">{subtitle}</p>
+              </div>
+              <button onClick={onClose} className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]">
+                <X size={14} className="mx-auto" />
+              </button>
+            </div>
+            <div className="p-5">{children}</div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

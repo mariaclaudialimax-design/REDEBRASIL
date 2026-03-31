@@ -147,7 +147,7 @@ export async function onRequestPost(context) {
       product_link: selectedProduct.productLink,
       platform: 'shopee',
       description: 'Oferta importada automaticamente pelo Robô Rede Brasil.',
-      bullet_points: ['Melhor Preço do Ano', 'Oferta por Tempo Limitado', 'Entrega Rápida']
+      bullet_points: []
     };
 
     const urlObj = new URL(request.url);

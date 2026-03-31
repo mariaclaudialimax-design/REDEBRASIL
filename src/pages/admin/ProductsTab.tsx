@@ -1,11 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
-import { 
-  Plus, Edit2, Trash2, ExternalLink, 
-  Save, X, Loader2, Image as ImageIcon, Link as LinkIcon, Tag, Upload, Search
+import {
+  Edit2,
+  Link as LinkIcon,
+  Loader2,
+  Plus,
+  Save,
+  Search,
+  Tag,
+  Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 
 interface ProductsTabProps {
   importData?: any;
@@ -19,12 +27,12 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
 
   useEffect(() => {
     fetchProducts();
   }, []);
 
-  // Handle auto-import from Shopee Discovery
   useEffect(() => {
     if (importData) {
       setEditingProduct({
@@ -32,11 +40,11 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         price: parseFloat(importData.price),
         old_price: parseFloat(importData.old_price) || 0,
         image_url: importData.imageUrl,
-        affiliate_url: importData.productLink,  // Link CRU — redirect gera afiliado+subIds na hora
+        affiliate_url: importData.productLink,
         product_link: importData.productLink,
         platform: 'shopee',
         description: '',
-        bullet_points: []
+        bullet_points: [],
       });
       setIsModalOpen(true);
       onImportHandled?.();
@@ -46,49 +54,36 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   async function fetchProducts() {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: false });
-
+      const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
       if (error) throw error;
       if (data) setProducts(data);
     } catch (err: any) {
-      console.error('Fetch products error:', err);
       alert('Erro ao carregar produtos.');
+      console.error(err);
     } finally {
       setLoading(false);
     }
   }
 
-  const [dragActive, setDragActive] = useState(false);
-
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
+    setDragActive(e.type === 'dragenter' || e.type === 'dragover');
   };
 
-  const processFile = async (file: File) => {
+  async function processFile(file: File) {
     setUploading(true);
     try {
       const fileExt = file.name.split('.').pop();
       const fileName = `${Math.random()}.${fileExt}`;
       const filePath = `products/${fileName}`;
 
-      const { error: uploadError } = await supabase.storage
-        .from('images')
-        .upload(filePath, file);
-
+      const { error: uploadError } = await supabase.storage.from('images').upload(filePath, file);
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
-        .from('images')
-        .getPublicUrl(filePath);
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('images').getPublicUrl(filePath);
 
       setEditingProduct({ ...editingProduct, image_url: publicUrl });
     } catch (err: any) {
@@ -96,26 +91,21 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     } finally {
       setUploading(false);
     }
-  };
+  }
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      processFile(e.dataTransfer.files[0]);
-    }
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      processFile(e.target.files[0]);
-    }
+    if (e.target.files && e.target.files[0]) processFile(e.target.files[0]);
   };
 
-  const generateSlug = (name: string) => {
-    return name
+  const generateSlug = (name: string) =>
+    name
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -123,20 +113,19 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       .replace(/\s+/g, '-')
       .replace(/--+/g, '-')
       .trim();
-  };
 
-  const handleSave = async (e: React.FormEvent) => {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!editingProduct) return;
 
     setLoading(true);
     try {
       const slug = editingProduct.slug || generateSlug(editingProduct.name || '');
-      const shortUrl = `${window.location.origin}/${slug}`; // Using the root slug as shorturl too
+      const shortUrl = `${window.location.origin}/${slug}`;
 
-      const bullet_points = Array.isArray(editingProduct.bullet_points) 
-        ? editingProduct.bullet_points 
-        : (editingProduct.bullet_points as unknown as string || '').split('\n').filter(p => p.trim());
+      const bullet_points = Array.isArray(editingProduct.bullet_points)
+        ? editingProduct.bullet_points
+        : ((editingProduct.bullet_points as unknown as string) || '').split('\n').filter((p) => p.trim());
 
       const productData: any = {
         name: editingProduct.name,
@@ -154,26 +143,22 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         coupon_code: editingProduct.coupon_code || null,
       };
 
-      // Send to our proxy API
       const response = await fetch('/api/save-product', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           productData,
           id: editingProduct.id,
-          whatsapp_notify: editingProduct.whatsapp_notify,
-          telegram_notify: editingProduct.telegram_notify
-        })
+          whatsapp_notify: (editingProduct as any).whatsapp_notify,
+          telegram_notify: (editingProduct as any).telegram_notify,
+        }),
       });
 
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Erro ao salvar via API.');
 
       if (result.whatsapp && !result.whatsapp.ok) {
-        console.error('WhatsApp Error:', result.whatsapp);
-        alert('✨ Produto salvo, mas houve um erro no WhatsApp: ' + (result.whatsapp.data?.message || result.whatsapp.error || 'Verifique a instância da Evolution API'));
+        alert('Produto salvo, mas houve erro no WhatsApp: ' + (result.whatsapp.data?.message || result.whatsapp.error || 'verifique a API'));
       }
 
       setIsModalOpen(false);
@@ -184,129 +169,130 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const handleDelete = async (id: string) => {
+  async function handleDelete(id: string) {
     if (!confirm('Tem certeza que deseja excluir este produto?')) return;
-    
     try {
       const { error } = await supabase.from('products').delete().eq('id', id);
       if (error) throw error;
-
       await fetch('/api/invalidate-products-cache', { method: 'POST' }).catch(() => {});
       await fetchProducts();
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message);
     }
-  };
+  }
 
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProducts = products.filter((p) => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white p-4 rounded-md shadow-sm border border-gray-100">
+    <div className="space-y-4 md:space-y-5">
+      <div className="ui-card p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="relative w-full md:w-96">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-          <input 
-            type="text" 
-            placeholder="Buscar produtos..." 
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-2.5 bg-gray-50 border border-transparent rounded-md text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+            placeholder="Buscar produtos..."
+            className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] pl-9 pr-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
           />
         </div>
+
         <button
           onClick={() => {
-            setEditingProduct({ 
-              platform: 'shopee', 
+            setEditingProduct({
+              platform: 'shopee',
               category: 'Eletrônicos',
-              bullet_points: [], 
-              whatsapp_notify: true, 
-              telegram_notify: true 
+              bullet_points: [],
+              whatsapp_notify: true as any,
+              telegram_notify: true as any,
             });
             setIsModalOpen(true);
           }}
-          className="bg-primary text-white px-6 py-2.5 rounded-md font-bold flex items-center justify-center gap-2 hover:bg-black transition-all shadow-sm shadow-blue-100"
+          className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800"
         >
-          <Plus size={18} /> Novo Produto
+          <Plus size={16} /> Novo produto
         </button>
       </div>
 
-      <div className="bg-white rounded-md border border-gray-100 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-gray-200">
-          <table className="w-full text-left min-w-[700px]">
-          <thead>
-            <tr className="bg-gray-50/50 border-b border-gray-100">
-              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Produto</th>
-              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Categoria</th>
-              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase ">Preço</th>
-              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-center">Status</th>
-              <th className="px-4 md:px-8 py-5 text-[10px] font-bold text-gray-400 uppercase  text-right">Ação</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {filteredProducts.map((product) => (
-              <tr key={product.id} className="hover:bg-gray-50/50 transition-all group">
-                <td 
-                  className="px-4 md:px-8 py-4 cursor-pointer"
-                  onClick={() => {
-                    setEditingProduct({ 
-                      ...product, 
-                      whatsapp_notify: true, 
-                      telegram_notify: true 
-                    });
-                    setIsModalOpen(true);
-                  }}
-                >
-                  <div className="flex items-center gap-4">
-                    <img src={product.image_url} className="w-12 h-12 rounded-md object-cover border border-gray-100" />
-                    <div>
-                      <div className="text-sm font-bold text-gray-900 group-hover:text-primary transition-colors">{product.name}</div>
-                      <div className="text-[10px] text-gray-400 font-medium truncate w-48 ">@{product.platform}</div>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 md:px-8 py-4">
-                   <div className="inline-flex px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md text-[10px] font-bold border border-blue-100 whitespace-nowrap">
-                      {product.category || 'Geral'}
-                   </div>
-                </td>
-                <td className="px-4 md:px-8 py-4">
-                  <div className="text-sm font-bold text-gray-900 whitespace-nowrap">R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-                  <div className="text-[10px] text-gray-400 line-through whitespace-nowrap">R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-                </td>
-                <td className="px-4 md:px-8 py-4 text-center">
-                   <div className="inline-flex px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[9px] font-bold uppercase  border border-emerald-100">
-                      Ativo
-                   </div>
-                </td>
-                <td className="px-4 md:px-8 py-4 text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    <button 
-                      onClick={() => {
-                        setEditingProduct(product);
-                        setIsModalOpen(true);
-                      }}
-                      className="p-2.5 bg-gray-50 text-gray-400 rounded-md hover:bg-slate-900 hover:text-white transition-all"
-                    >
-                      <Edit2 size={16} />
-                    </button>
-                    <button 
-                      onClick={() => handleDelete(product.id)}
-                      className="p-2.5 bg-gray-50 text-gray-400 rounded-md hover:bg-red-500 hover:text-white transition-all"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </td>
+      <div className="ui-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[700px] text-left">
+            <thead>
+              <tr className="border-b border-[#efefef] bg-[#fafafa]">
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Produto</th>
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Categoria</th>
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Preço</th>
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 text-center">Status</th>
+                <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 text-right">Ação</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[#f0f0f0]">
+              {filteredProducts.map((product) => (
+                <tr key={product.id} className="hover:bg-[#fafafa]">
+                  <td
+                    className="px-5 py-4 cursor-pointer"
+                    onClick={() => {
+                      setEditingProduct({ ...product, whatsapp_notify: true as any, telegram_notify: true as any });
+                      setIsModalOpen(true);
+                    }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <img src={product.image_url} className="h-11 w-11 rounded-md border border-[#ececec] object-cover" />
+                      <div>
+                        <div className="text-sm font-semibold text-slate-900 line-clamp-1">{product.name}</div>
+                        <div className="text-[11px] text-slate-500 capitalize">{product.platform}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-5 py-4">
+                    <span className="inline-flex rounded-md border border-[#dce8ff] bg-[#eff5ff] px-2 py-1 text-[10px] font-semibold text-blue-700">
+                      {product.category || 'Geral'}
+                    </span>
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="text-sm font-semibold text-slate-900">
+                      R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </div>
+                    <div className="text-[11px] text-slate-400 line-through">
+                      R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 text-center">
+                    <span className="inline-flex rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">
+                      Ativo
+                    </span>
+                  </td>
+                  <td className="px-5 py-4 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => {
+                          setEditingProduct(product);
+                          setIsModalOpen(true);
+                        }}
+                        className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]"
+                      >
+                        <Edit2 size={14} className="mx-auto" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(product.id)}
+                        className="h-8 w-8 rounded-md border border-[#f2d4d4] text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 size={14} className="mx-auto" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        {loading && !isModalOpen && <div className="p-40 flex items-center justify-center"><Loader2 className="animate-spin text-primary" size={40} /></div>}
+        {loading && !isModalOpen && (
+          <div className="py-24 flex justify-center">
+            <Loader2 className="animate-spin text-blue-600" size={28} />
+          </div>
+        )}
       </div>
 
       <AnimatePresence>
@@ -317,114 +303,128 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsModalOpen(false)}
-              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+              className="absolute inset-0 bg-slate-900/35"
             />
             <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-4xl bg-white rounded-md shadow-sm overflow-hidden max-h-[90vh] overflow-y-auto"
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.98 }}
+              className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto ui-card"
             >
-              <div className="bg-slate-900 p-6 md:p-8 text-white relative">
-                 <h2 className="text-lg md:text-xl font-bold  uppercase ">
-                   {editingProduct?.id ? 'Editar Promoção' : 'Postar Nova Promoção'}
-                 </h2>
-                 <p className="text-[9px] md:text-[10px] text-white/40 font-bold uppercase  mt-1">
-                   Configurações da Central de Ofertas
-                 </p>
-                 <button onClick={() => setIsModalOpen(false)} className="absolute top-6 md:top-8 right-6 md:right-8 text-white/40 hover:text-white"><X size={20} /></button>
+              <div className="flex items-center justify-between border-b border-[#efefef] px-5 py-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    {editingProduct?.id ? 'Editar produto' : 'Novo produto'}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">Cadastro e publicação de oferta</p>
+                </div>
+                <button onClick={() => setIsModalOpen(false)} className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]">
+                  <X size={14} className="mx-auto" />
+                </button>
               </div>
 
-              <form onSubmit={handleSave} className="p-4 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
-                <div className="space-y-6">
+              <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5">
+                <div className="space-y-5">
                   <div>
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1 mb-2">Imagem de Capa</label>
-                    <div 
+                    <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                      Imagem
+                    </label>
+                    <div
                       onDragEnter={handleDrag}
                       onDragLeave={handleDrag}
                       onDragOver={handleDrag}
                       onDrop={handleDrop}
-                      className={`relative aspect-video rounded-md border-2 border-dashed transition-all flex flex-col items-center justify-center overflow-hidden
-                        ${dragActive ? 'border-primary bg-primary/5' : 'border-gray-100 bg-gray-50'}
-                        ${editingProduct?.image_url ? 'border-none' : ''}`}
+                      className={`relative aspect-video rounded-lg border-2 border-dashed transition-colors flex items-center justify-center overflow-hidden ${
+                        dragActive ? 'border-blue-400 bg-blue-50' : 'border-[#dfdfdf] bg-[#f7f7f7]'
+                      } ${editingProduct?.image_url ? 'border-[#ececec] bg-[#f3f3f3]' : ''}`}
                     >
                       {editingProduct?.image_url ? (
                         <>
-                          <img src={editingProduct.image_url} className="w-full h-full object-contain object-center p-2" />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
-                             <button type="button" onClick={() => setEditingProduct({...editingProduct, image_url: ''})} className="bg-white text-red-500 p-2 rounded-full"><Trash2 size={20}/></button>
-                          </div>
+                          <img src={editingProduct.image_url} className="h-full w-full object-contain p-2" />
+                          <button
+                            type="button"
+                            onClick={() => setEditingProduct({ ...editingProduct, image_url: '' })}
+                            className="absolute right-3 top-3 h-8 w-8 rounded-md border border-[#f2d4d4] bg-white text-red-600"
+                          >
+                            <Trash2 size={14} className="mx-auto" />
+                          </button>
                         </>
                       ) : (
-                        <label className="cursor-pointer flex flex-col items-center gap-2">
-                          {uploading ? <Loader2 className="animate-spin text-primary" size={32} /> : <div className="w-12 h-12 bg-white rounded-md flex items-center justify-center shadow-sm"><Upload className="text-gray-400" /></div>}
-                          <span className="text-xs font-bold text-gray-400">Arraste ou clique para enviar</span>
+                        <label className="cursor-pointer flex flex-col items-center gap-2 text-slate-500">
+                          {uploading ? (
+                            <Loader2 className="animate-spin text-blue-600" size={24} />
+                          ) : (
+                            <div className="h-10 w-10 rounded-md border border-[#e7e7e7] bg-white flex items-center justify-center">
+                              <Upload size={16} />
+                            </div>
+                          )}
+                          <span className="text-xs font-semibold">Arraste ou clique para enviar</span>
                           <input type="file" className="hidden" onChange={handleImageUpload} accept="image/*" />
                         </label>
                       )}
                     </div>
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                       <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Título da Oferta</label>
-                       <div className="relative">
-                          <Tag className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
-                          <input 
-                            required 
-                            type="text" 
-                            className="w-full bg-gray-50 border border-transparent rounded-md py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
-                            value={editingProduct?.name || ''}
-                            onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                          />
-                       </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Título</label>
+                    <div className="relative">
+                      <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        required
+                        type="text"
+                        value={editingProduct?.name || ''}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] pl-9 pr-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+                      />
                     </div>
+                  </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                       <div className="space-y-2">
-                          <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Preço Atual</label>
-                          <input 
-                            required 
-                            type="number" step="0.01"
-                            className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
-                            value={editingProduct?.price || ''}
-                            onChange={(e) => setEditingProduct({ ...editingProduct, price: parseFloat(e.target.value) })}
-                          />
-                       </div>
-                       <div className="space-y-2">
-                          <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Preço Original</label>
-                          <input 
-                            type="number" step="0.01"
-                            className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
-                            value={editingProduct?.old_price || ''}
-                            onChange={(e) => setEditingProduct({ ...editingProduct, old_price: parseFloat(e.target.value) })}
-                          />
-                       </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Preço</label>
+                      <input
+                        required
+                        type="number"
+                        step="0.01"
+                        value={editingProduct?.price || ''}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, price: parseFloat(e.target.value) })}
+                        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Preço antigo</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={editingProduct?.old_price || ''}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, old_price: parseFloat(e.target.value) })}
+                        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+                      />
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-5">
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Link de Afiliado (DeepLink)</label>
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Link afiliado</label>
                     <div className="relative">
-                       <LinkIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
-                       <input 
-                         required 
-                         type="url" 
-                         className="w-full bg-gray-50 border border-transparent rounded-md py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
-                         value={editingProduct?.affiliate_url || ''}
-                         onChange={(e) => setEditingProduct({ ...editingProduct, affiliate_url: e.target.value })}
-                       />
+                      <LinkIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        required
+                        type="url"
+                        value={editingProduct?.affiliate_url || ''}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, affiliate_url: e.target.value })}
+                        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] pl-9 pr-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+                      />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Plataforma</label>
-                    <select 
-                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Plataforma</label>
+                    <select
                       value={editingProduct?.platform || 'shopee'}
                       onChange={(e) => setEditingProduct({ ...editingProduct, platform: e.target.value })}
+                      className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
                     >
                       <option value="shopee">Shopee</option>
                       <option value="amazon">Amazon</option>
@@ -435,11 +435,11 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Categoria do Produto</label>
-                    <select 
-                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all font-outfit"
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categoria</label>
+                    <select
                       value={editingProduct?.category || 'Eletrônicos'}
                       onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
+                      className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
                     >
                       <option value="Eletrônicos">Eletrônicos</option>
                       <option value="Casa e Decoração">Casa e Decoração</option>
@@ -454,84 +454,61 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Cupom de Desconto (Opcional)</label>
-                    <div className="relative">
-                       <Tag className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
-                       <input 
-                         type="text" 
-                         placeholder="Ex: PROMO10"
-                         className="w-full bg-gray-50 border border-transparent rounded-md py-3 pl-12 pr-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all uppercase"
-                         value={editingProduct?.coupon_code || ''}
-                         onChange={(e) => setEditingProduct({ ...editingProduct, coupon_code: e.target.value.toUpperCase() })}
-                       />
-                    </div>
-                  </div>
-
-                  <div className="pt-4 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label className="flex items-center gap-3 cursor-pointer group">
-                      <div className="relative">
-                        <input 
-                          type="checkbox" 
-                          className="sr-only peer"
-                          checked={editingProduct?.whatsapp_notify || false}
-                          onChange={(e) => setEditingProduct({ ...editingProduct, whatsapp_notify: e.target.checked })}
-                        />
-                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
-                      </div>
-                      <div>
-                        <span className="text-sm font-bold text-gray-700 group-hover:text-emerald-600 transition-colors">WhatsApp</span>
-                        <p className="text-[9px] text-gray-400 font-medium">Evolution API</p>
-                      </div>
-                    </label>
-
-                    <label className="flex items-center gap-3 cursor-pointer group">
-                      <div className="relative">
-                        <input 
-                          type="checkbox" 
-                          className="sr-only peer"
-                          checked={editingProduct?.telegram_notify || false}
-                          onChange={(e) => setEditingProduct({ ...editingProduct, telegram_notify: e.target.checked })}
-                        />
-                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-500"></div>
-                      </div>
-                      <div>
-                        <span className="text-sm font-bold text-gray-700 group-hover:text-blue-600 transition-colors">Telegram</span>
-                        <p className="text-[9px] text-gray-400 font-medium">Bot API</p>
-                      </div>
-                    </label>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Destaques (Bullets - 1 por linha)</label>
-                    <textarea 
-                      rows={4}
-                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
-                      value={Array.isArray(editingProduct?.bullet_points) ? editingProduct?.bullet_points.join('\n') : (editingProduct?.bullet_points as unknown as string || '')}
-                      onChange={(e) => setEditingProduct({ ...editingProduct, bullet_points: e.target.value as any })}
-                      placeholder="Frete Grátis&#10;Melhor Preço do Ano&#10;Garantia de 1 Ano"
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Cupom (opcional)</label>
+                    <input
+                      type="text"
+                      value={editingProduct?.coupon_code || ''}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, coupon_code: e.target.value.toUpperCase() })}
+                      className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 text-sm uppercase outline-none focus:border-[#d0d0d0] focus:bg-white"
                     />
                   </div>
-                  
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <label className="ui-card-muted px-3 py-2.5 flex items-center justify-between cursor-pointer">
+                      <span className="text-xs font-semibold text-slate-700">WhatsApp</span>
+                      <input
+                        type="checkbox"
+                        checked={(editingProduct as any)?.whatsapp_notify || false}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, whatsapp_notify: e.target.checked as any })}
+                      />
+                    </label>
+                    <label className="ui-card-muted px-3 py-2.5 flex items-center justify-between cursor-pointer">
+                      <span className="text-xs font-semibold text-slate-700">Telegram</span>
+                      <input
+                        type="checkbox"
+                        checked={(editingProduct as any)?.telegram_notify || false}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, telegram_notify: e.target.checked as any })}
+                      />
+                    </label>
+                  </div>
+
                   <div className="space-y-2">
-                    <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide text-gray-400 block ml-1">Descrição (opcional)</label>
-                    <textarea 
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Destaques</label>
+                    <textarea
                       rows={3}
-                      className="w-full bg-gray-50 border border-transparent rounded-md py-3 px-4 font-bold text-sm outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 transition-all"
+                      value={
+                        Array.isArray(editingProduct?.bullet_points)
+                          ? editingProduct?.bullet_points.join('\n')
+                          : ((editingProduct?.bullet_points as unknown as string) || '')
+                      }
+                      onChange={(e) => setEditingProduct({ ...editingProduct, bullet_points: e.target.value as any })}
+                      className="w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 py-2 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Descrição</label>
+                    <textarea
+                      rows={3}
                       value={editingProduct?.description || ''}
                       onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
+                      className="w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 py-2 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
                     />
                   </div>
 
-                  <button 
-                    disabled={loading}
-                    className="w-full bg-slate-900 text-white py-4 rounded-md font-bold text-xs uppercase tracking-[0.2em] shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2 group"
-                  >
-                    {loading ? <Loader2 className="animate-spin" size={18} /> : (
-                      <>
-                        <Save size={18} className="translate-y-[-1px]" />
-                        Confirmar Postagem
-                      </>
-                    )}
+                  <button disabled={loading} className="ui-btn-primary w-full px-4 py-3 text-sm hover:bg-slate-800">
+                    {loading ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                    Confirmar postagem
                   </button>
                 </div>
               </form>

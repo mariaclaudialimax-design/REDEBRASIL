@@ -1,207 +1,147 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Product } from '@/src/types';
-import { supabase } from '@/src/lib/supabase';
-import { motion, AnimatePresence } from 'motion/react';
-import { MessageSquare, ExternalLink, TrendingUp, Clock, Bookmark, BookmarkCheck, Heart, ChevronRight, Zap, CheckCircle2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { CheckCircle2, ChevronRight, Share2 } from 'lucide-react';
 
 interface ProductListCardProps {
   product: Product;
 }
 
+const fallbackImage =
+  'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=500&auto=format&fit=crop';
+
 export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => {
-  const [isSaved, setIsSaved] = useState(false);
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
+  const productPath = `/${product.slug || product.id}`;
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
-      if (user) checkIsSaved(user.id);
-    });
-  }, [product.id]);
+  const whole = Math.floor(product.price || 0)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const cents = Math.round(((product.price || 0) % 1) * 100)
+    .toString()
+    .padStart(2, '0');
 
-  async function checkIsSaved(userId: string) {
-    const { data } = await supabase
-      .from('saved_promotions')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('product_id', product.id)
-      .single();
-    
-    if (data) setIsSaved(true);
-  }
-
-  const trendCount = React.useMemo(() => {
-    const hash = product.id.split('').reduce((acc, char) => char.charCodeAt(0) + acc, 0);
-    return (1.1 + (hash % 18) / 10).toFixed(1) + 'K';
-  }, [product.id]);
-
-  async function toggleSave(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    if (!user) {
-      alert('Faça login para salvar promoções!');
-      return;
-    }
-
-    setLoading(true);
-    if (isSaved) {
-      await supabase
-        .from('saved_promotions')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('product_id', product.id);
-      setIsSaved(false);
-    } else {
-      await supabase
-        .from('saved_promotions')
-        .insert([{ user_id: user.id, product_id: product.id }]);
-      setIsSaved(true);
-    }
-    setLoading(false);
-  }
-
-  const getPlatformStyles = (platform: string) => {
-    const p = platform.toLowerCase();
-    if (p.includes('shopee')) return { bg: 'bg-[#ee4d2d]', text: 'text-white', hover: 'hover:bg-[#e04020]', shadow: 'shadow-orange-100', badge: 'bg-[#ee4d2d]/10 text-[#ee4d2d]' };
-    if (p.includes('amazon')) return { bg: 'bg-[#232f3e]', text: 'text-white', hover: 'hover:bg-[#1a242f]', shadow: 'shadow-slate-200', badge: 'bg-[#232f3e]/10 text-[#232f3e]' };
-    if (p.includes('mercado livre')) return { bg: 'bg-[#fff159]', text: 'text-[#2d3277]', hover: 'hover:bg-[#f5e640]', shadow: 'shadow-yellow-100', badge: 'bg-[#fff159]/30 text-[#2d3277]' };
-    if (p.includes('aliexpress')) return { bg: 'bg-[#ff4747]', text: 'text-white', hover: 'hover:bg-[#e63e3e]', shadow: 'shadow-red-100', badge: 'bg-[#ff4747]/10 text-[#ff4747]' };
-    if (p.includes('magalu')) return { bg: 'bg-[#0086ff]', text: 'text-white', hover: 'hover:bg-[#0076e0]', shadow: 'shadow-blue-100', badge: 'bg-[#0086ff]/10 text-[#0086ff]' };
-    return { bg: 'bg-primary', text: 'text-gray-900', hover: 'hover:bg-primary-dark', shadow: 'shadow-yellow-100', badge: 'bg-primary/10 text-primary-dark' };
-  };
-
-  const styles = getPlatformStyles(product.platform);
-
-  const discount = product.old_price > product.price 
-    ? Math.round((1 - product.price / product.old_price) * 100) 
-    : 0;
+  const shareUrl = `${window.location.origin}/r/${product.id.substring(0, 8)}`;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group relative bg-white rounded-2xl md:rounded-[32px] p-3 md:p-4 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 flex items-center gap-3 md:gap-5 min-h-[140px] w-full"
+      className="ui-card group w-full p-3 md:p-4"
     >
-      {/* 🖼️ Imagem Miniatura - Reduzida para dar espaço ao texto */}
-      <div className="relative w-24 h-24 md:w-28 md:h-28 shrink-0 bg-white rounded-2xl p-2 flex items-center justify-center overflow-hidden border border-gray-50/50">
-        <img
-          src={product.image_url || 'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=32&auto=format&fit=crop&blur=50'}
-          alt={product.name}
-          className="w-full h-full object-contain mix-blend-multiply group-hover:scale-110 transition-transform duration-500"
-          loading="lazy"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=500&auto=format&fit=crop';
-          }}
-        />
-      </div>
-
-      {/* 📝 Informações - Lado Direito */}
-      <div className="flex-grow flex flex-col justify-center min-w-0 py-1">
-        {/* Título */}
-        <Link to={`/${product.slug}`} className="block transition-colors mb-1.5">
-          <h3 className="text-[14px] md:text-[15px] font-extrabold text-slate-800 line-clamp-2 leading-tight tracking-tight group-hover:text-blue-600 capitalize">
-            {(product.name || '').toLowerCase()}
-          </h3>
+      <div className="flex items-center gap-3 md:gap-4">
+        <Link
+          to={productPath}
+          className="ui-card-muted flex h-20 w-20 shrink-0 items-center justify-center p-2 md:h-24 md:w-24 rounded-md"
+        >
+          <img
+            src={product.image_url || fallbackImage}
+            alt={product.name}
+            className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = fallbackImage;
+            }}
+          />
         </Link>
 
-        {/* Preço & Loja (Refinado) */}
-        <div className="flex items-center gap-2.5 mb-2.5 flex-wrap">
-          <div className="flex items-baseline gap-0.5">
-            <span className="text-blue-600 font-bold text-[11px] md:text-xs">R$</span>
-            <span className="text-blue-600 font-black text-xl md:text-2xl leading-none">
-              {Math.floor(product.price).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-              {(product.price % 1 !== 0) && (
-                <span className="text-sm font-bold opacity-80">,{Math.round((product.price % 1) * 100).toString().padStart(2, '0')}</span>
-              )}
-            </span>
-          </div>
-
-          <span className="text-gray-300 font-light text-sm">|</span>
-
-          <div className="flex items-center gap-1 text-[11px] md:text-xs">
-            <span className="text-gray-400 font-medium">Vendido por</span>
-            <span className="text-slate-800 font-extrabold flex items-center gap-1 capitalize">
-              {product.platform.toLowerCase()}
-              <CheckCircle2 size={13} className="text-blue-500" />
-            </span>
-          </div>
-        </div>
-
-        {/* 🔘 Ações - Rodapé (CTR OTIMIZADO) */}
-        <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-gray-50/80">
-          {/* Share Button (WhatsApp Real) */}
-          <div className="relative shrink-0">
-             <button 
-               onClick={(e) => {
-                 e.preventDefault();
-                 e.stopPropagation();
-                 setShowShareMenu(!showShareMenu);
-               }}
-               className="flex items-center justify-center w-8 h-8 bg-emerald-50 text-[#25D366] rounded-full hover:bg-[#25D366] hover:text-white transition-all shadow-sm active:scale-90"
-             >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-             </button>
-
-             <AnimatePresence>
-               {showShareMenu && (
-                 <>
-                   <div className="fixed inset-0 z-[60]" onClick={() => setShowShareMenu(false)} />
-                   <motion.div 
-                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                     className="absolute bottom-full left-0 mb-3 w-40 bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 z-[70] overflow-hidden"
-                   >
-                      <button 
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const text = `🔥 *OFERTA IMPERDÍVEL!* \n\n*${product.name}*\n\n💰 Por apenas *R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}*\n\n✅ Confira aqui: \n${window.location.origin}/r/${product.id.substring(0, 8)}`;
-                          window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
-                          setShowShareMenu(false);
-                        }}
-                        className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors"
-                      >
-                         <div className="w-5 h-5 flex items-center justify-center text-[#25D366]">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                         </div>
-                         Whatsapp
-                      </button>
-                      <button 
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const url = `${window.location.origin}/r/${product.id.substring(0, 8)}`;
-                          navigator.clipboard.writeText(url);
-                          setShowShareMenu(false);
-                        }}
-                        className="w-full px-4 py-2.5 flex items-center gap-3 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-50"
-                      >
-                         <div className="w-5 h-5 flex items-center justify-center text-[#2563EB]">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                         </div>
-                         Copiar link
-                      </button>
-                   </motion.div>
-                 </>
-               )}
-             </AnimatePresence>
-          </div>
-
-          {/* CTA Principal - PEQUENO, DIREITA, BRANCO COM TEXTO AZUL */}
-          <Link
-            to={`/${product.slug}`}
-            className="px-4 py-2 bg-white border border-blue-100/50 hover:bg-blue-50 text-blue-600 font-bold text-[11px] rounded-full flex items-center justify-center gap-1 transition-all active:scale-[0.98] shadow-sm whitespace-nowrap"
-          >
-            Ver oferta <ChevronRight size={12} strokeWidth={3} />
+        <div className="min-w-0 flex-1">
+          <Link to={productPath} className="block">
+            <h3 className="line-clamp-2 text-[14px] md:text-[15px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-blue-700">
+              {product.name}
+            </h3>
           </Link>
+
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <div className="flex items-end gap-1 text-blue-700">
+              <span className="text-[11px] font-semibold">R$</span>
+              <span className="text-[28px] md:text-[30px] leading-none font-semibold tracking-tight">
+                {whole}
+              </span>
+              <span className="pb-0.5 text-[12px] font-semibold">,{cents}</span>
+            </div>
+          </div>
+
+          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] md:text-xs">
+            <span className="text-slate-500">Vendido por</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-slate-800 capitalize">
+              {product.platform}
+              <CheckCircle2 size={12} className="text-blue-500" />
+            </span>
+          </div>
         </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between border-t border-[#efefef] pt-3">
+        <div className="relative">
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setShowShareMenu((prev) => !prev);
+            }}
+            className="ui-chip h-8 w-8 p-0 rounded-md hover:bg-[#f6f6f6]"
+            aria-label="Compartilhar oferta"
+          >
+            <Share2 size={14} />
+          </button>
+
+          <AnimatePresence>
+            {showShareMenu && (
+              <>
+                <div className="fixed inset-0 z-[60]" onClick={() => setShowShareMenu(false)} />
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                  className="absolute bottom-full left-0 z-[70] mb-2 w-44 rounded-md border border-[#e7e7e7] bg-white p-1 shadow-sm"
+                >
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const text = `Oferta: ${product.name}\nR$ ${(product.price || 0).toLocaleString(
+                        'pt-BR',
+                        {
+                          minimumFractionDigits: 2,
+                        }
+                      )}\n${shareUrl}`;
+                      window.open(
+                        `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`,
+                        '_blank'
+                      );
+                      setShowShareMenu(false);
+                    }}
+                    className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f6f6f6]"
+                  >
+                    WhatsApp
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      navigator.clipboard.writeText(shareUrl);
+                      setShowShareMenu(false);
+                    }}
+                    className="mt-1 w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f6f6f6]"
+                  >
+                    Copiar link
+                  </button>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <Link
+          to={productPath}
+          className="ui-btn-secondary px-4 py-2 text-[12px] rounded-md hover:bg-[#f6f6f6]"
+        >
+          Ver oferta
+          <ChevronRight size={14} />
+        </Link>
       </div>
     </motion.div>
   );
 };
-

@@ -5,6 +5,7 @@ import {
   normalizeCategory,
   resolveCategory,
   needsCategoryBackfill,
+  isLikelyMisclassified,
 } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 
@@ -15,25 +16,44 @@ export async function onRequestPost(context) {
   try {
     const body = await request.json().catch(() => ({}));
     const limit = Math.min(Math.max(parseInt(body.limit || '200', 10) || 200, 1), 500);
+    const offset = Math.max(parseInt(body.offset || '0', 10) || 0, 0);
     const force = !!body.force;
+    const forceAi = !!body.force_ai;
+    const scanMode = ['needs_backfill', 'audit', 'all'].includes(body.scan_mode)
+      ? body.scan_mode
+      : 'needs_backfill';
 
     const { data: products, error } = await supabase
       .from('products')
       .select('id, name, description, platform, category, created_at')
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit - 1);
 
     if (error) throw error;
 
-    const targets = (products || []).filter((product) => force || needsCategoryBackfill(product.category));
+    const batch = products || [];
+    const targets = batch.filter((product) => {
+      if (force || scanMode === 'all') return true;
+      if (scanMode === 'audit') {
+        return needsCategoryBackfill(product.category) || isLikelyMisclassified(product, 2);
+      }
+      return needsCategoryBackfill(product.category);
+    });
 
     if (targets.length === 0) {
       return json({
         success: true,
+        scanned: batch.length,
         total: 0,
         updated: 0,
         skipped: 0,
-        message: 'Nenhum produto precisava de correção de categoria.',
+        errors: 0,
+        mismatches: 0,
+        ai_calls: 0,
+        offset,
+        next_offset: offset + batch.length,
+        has_more: batch.length === limit,
+        message: 'Nenhum produto precisava de correcao de categoria.',
       });
     }
 
@@ -48,19 +68,32 @@ export async function onRequestPost(context) {
     let updated = 0;
     let skipped = 0;
     let errors = 0;
+    let mismatches = 0;
+    let aiCalls = 0;
 
     for (const product of targets) {
       try {
         const inferredCategory = resolveCategory(product);
-        let nextCategory = inferredCategory;
+        const likelyMismatch = isLikelyMisclassified(product, 2);
+        if (likelyMismatch) mismatches += 1;
 
-        if (force || inferredCategory === CATEGORY_DEFAULT) {
+        let nextCategory = inferredCategory;
+        const shouldUseAI =
+          force ||
+          forceAi ||
+          scanMode === 'all' ||
+          likelyMismatch ||
+          inferredCategory === CATEGORY_DEFAULT ||
+          needsCategoryBackfill(product.category);
+
+        if (shouldUseAI) {
+          aiCalls += 1;
           nextCategory = await categorizeWithAI(product, aiKeys, supabase) || inferredCategory;
         }
 
         nextCategory = normalizeCategory(nextCategory) || inferredCategory || CATEGORY_DEFAULT;
 
-        if (!needsCategoryBackfill(product.category) && !force && nextCategory === normalizeCategory(product.category)) {
+        if (!force && nextCategory === normalizeCategory(product.category)) {
           skipped += 1;
           continue;
         }
@@ -75,7 +108,8 @@ export async function onRequestPost(context) {
 
         const inputHash = String(product.name || '').toLowerCase().trim();
         if (inputHash) {
-          await supabase.from('ai_cache')
+          await supabase
+            .from('ai_cache')
             .update({ ai_category: nextCategory })
             .eq('input_hash', inputHash);
         }
@@ -89,10 +123,16 @@ export async function onRequestPost(context) {
 
     return json({
       success: true,
+      scanned: batch.length,
       total: targets.length,
       updated,
       skipped,
       errors,
+      mismatches,
+      ai_calls: aiCalls,
+      offset,
+      next_offset: offset + batch.length,
+      has_more: batch.length === limit,
       message: `Categorias ajustadas em ${updated} produto(s).`,
     });
   } catch (err) {
@@ -103,7 +143,17 @@ export async function onRequestPost(context) {
 async function categorizeWithAI(product, aiKeys, supabase) {
   if (!aiKeys.length) return null;
 
-  const prompt = `JSON {"category":"..."} apenas. Categorias válidas: ${CATEGORY_PROMPT}. Produto: ${product.name}`;
+  const currentCategory = normalizeCategory(product.category) || 'sem categoria valida';
+  const prompt = [
+    'Responda apenas JSON {"category":"..."}',
+    `Categorias validas: ${CATEGORY_PROMPT}`,
+    `Categoria atual: ${currentCategory}`,
+    `Produto: ${product.name}`,
+    product.description ? `Descricao: ${product.description}` : null,
+    'Corrija a categoria se a atual estiver errada.',
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   for (const keyObj of aiKeys) {
     try {
@@ -124,19 +174,25 @@ async function categorizeWithAI(product, aiKeys, supabase) {
         const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
         const nextCategory = normalizeCategory(parsed.category);
 
-        await supabase.from('ai_keys').update({
-          usage_count: (keyObj.usage_count || 0) + 1,
-          last_used_at: new Date().toISOString(),
-        }).eq('id', keyObj.id);
+        await supabase
+          .from('ai_keys')
+          .update({
+            usage_count: (keyObj.usage_count || 0) + 1,
+            last_used_at: new Date().toISOString(),
+          })
+          .eq('id', keyObj.id);
 
         return nextCategory;
       }
 
       if (res.status === 429) {
-        await supabase.from('ai_keys').update({
-          status: 'quota_hit',
-          last_error_at: new Date().toISOString(),
-        }).eq('id', keyObj.id);
+        await supabase
+          .from('ai_keys')
+          .update({
+            status: 'quota_hit',
+            last_error_at: new Date().toISOString(),
+          })
+          .eq('id', keyObj.id);
       }
     } catch (err) {
       console.error('[AI Backfill] Gemini fail:', err);

@@ -150,6 +150,8 @@ export default function Profile() {
     <div className="max-w-7xl mx-auto px-4 py-8 md:py-12">
       <Helmet>
         <title>Meu Perfil | Rede Brasil Ofertas</title>
+        <meta name="robots" content="noindex,nofollow" />
+        <link rel="canonical" href={`${window.location.origin}/perfil`} />
       </Helmet>
 
       <div className="flex flex-col lg:flex-row gap-8">

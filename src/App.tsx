@@ -100,7 +100,7 @@ function AppContent() {
             <Route path="/" element={
               <MainLayout topContent={
                 <HeroSlider />
-              }>
+              } showSidebar={false}>
                 <Home 
                   searchQuery={searchQuery} 
                   selectedPlatform={selectedPlatform}
@@ -108,16 +108,16 @@ function AppContent() {
                 />
               </MainLayout>
             } />
-            <Route path="/cupons" element={<MainLayout><Coupons /></MainLayout>} />
+            <Route path="/cupons" element={<MainLayout showSidebar={false}><Coupons /></MainLayout>} />
             <Route path="/perfil" element={<Profile />} />
             <Route path="/admin" element={<AdminLogin />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/termos-de-uso" element={<TermsOfUse />} />
             <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
             <Route path="/aviso-legal" element={<Disclaimer />} />
-            <Route path="/contato" element={<MainLayout><Contact /></MainLayout>} />
+            <Route path="/contato" element={<MainLayout showSidebar={false}><Contact /></MainLayout>} />
             <Route path="/r/:id" element={<Redirect />} />
-            <Route path="/categoria/:categorySlug" element={<MainLayout><CategoryPage /></MainLayout>} />
+            <Route path="/categoria/:categorySlug" element={<MainLayout showSidebar={false}><CategoryPage /></MainLayout>} />
             <Route path="/:slug" element={<ProductDetail />} />
           </Routes>
         </Suspense>
