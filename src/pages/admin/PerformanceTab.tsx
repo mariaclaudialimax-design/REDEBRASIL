@@ -122,6 +122,16 @@ function percentile(values: number[], p: number) {
   return sorted[index];
 }
 
+function isMissingTableError(error: any, tableName: string) {
+  const message = String(error?.message || '');
+  const code = String(error?.code || '');
+  return (
+    code === 'PGRST205' ||
+    message.includes(`Could not find the table 'public.${tableName}'`) ||
+    message.toLowerCase().includes(`table "${tableName}"`) && message.toLowerCase().includes('does not exist')
+  );
+}
+
 export function PerformanceTab() {
   const [loading, setLoading] = useState(true);
   const [preset, setPreset] = useState<DatePreset>('7d');
@@ -178,23 +188,37 @@ export function PerformanceTab() {
         await Promise.all([eventsQuery, clicksQuery, conversionQuery]);
 
       const warnings: string[] = [];
-      if (eventsErr) {
-        const isMissingEventsTable =
-          String((eventsErr as any)?.message || '').includes("Could not find the table 'public.events'") ||
-          String((eventsErr as any)?.code || '') === 'PGRST205';
 
-        if (isMissingEventsTable) {
-          warnings.push('Tabela "events" não encontrada no ambiente atual. Métricas de page view/view/click usarão fallback parcial.');
+      let eventRows = ((eventsData as EventRow[]) || []) as EventRow[];
+      let clickRows = (clicksData || []) as ClickRow[];
+      let conversionRows = (conversionsData || []) as ConversionRow[];
+
+      if (eventsErr) {
+        if (isMissingTableError(eventsErr, 'events')) {
+          warnings.push('Tabela "events" não encontrada neste ambiente. Métricas de PageView/CTA usarão fallback parcial.');
+          eventRows = [];
         } else {
           throw eventsErr;
         }
       }
-      if (clicksErr) throw clicksErr;
-      if (convErr) throw convErr;
 
-      const eventRows = ((eventsData as EventRow[]) || []) as EventRow[];
-      const clickRows = (clicksData || []) as ClickRow[];
-      const conversionRows = (conversionsData || []) as ConversionRow[];
+      if (clicksErr) {
+        if (isMissingTableError(clicksErr, 'clicks_tracking')) {
+          warnings.push('Tabela "clicks_tracking" não encontrada neste ambiente. Métricas de redirect ficarão indisponíveis.');
+          clickRows = [];
+        } else {
+          throw clicksErr;
+        }
+      }
+
+      if (convErr) {
+        if (isMissingTableError(convErr, 'shopee_conversions')) {
+          warnings.push('Tabela "shopee_conversions" não encontrada neste ambiente. Métricas de compra ficarão indisponíveis.');
+          conversionRows = [];
+        } else {
+          throw convErr;
+        }
+      }
 
       setEvents(eventRows);
       setClicks(clickRows);
@@ -212,10 +236,15 @@ export function PerformanceTab() {
       const map: Record<string, ProductLite> = {};
       for (let index = 0; index < ids.length; index += 200) {
         const chunk = ids.slice(index, index + 200);
-        const { data: productsChunk } = await supabase
+        const { data: productsChunk, error: productsErr } = await supabase
           .from('products')
           .select('id,name,platform,category')
           .in('id', chunk);
+
+        if (productsErr) {
+          console.warn('[PerformanceTab] products lookup warning:', productsErr);
+          continue;
+        }
 
         (productsChunk || []).forEach((product) => {
           map[product.id] = product as ProductLite;
