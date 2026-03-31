@@ -6,6 +6,16 @@ export async function onRequestGet(context) {
   const rawId = String(params.id || '').trim();
   const productId = rawId.toLowerCase();
 
+  const sourceByPrefix = {
+    w: 'wa',
+    t: 'tg',
+    s: 'share',
+  };
+  const prefix = productId.charAt(0);
+  const hasPrefixedShort = !!sourceByPrefix[prefix] && productId.length >= 8 && productId.length <= 14;
+  const sourceFromPath = hasPrefixedShort ? sourceByPrefix[prefix] : null;
+  const lookupToken = hasPrefixedShort ? productId.slice(1) : productId;
+
   if (!productId) return new Response('Produto nao especificado.', { status: 400 });
 
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
@@ -34,7 +44,7 @@ export async function onRequestGet(context) {
     // Fallback para links legados com ID curto (8 chars):
     // busca um lote recente e resolve por prefixo em memória.
     let shortMatch = null;
-    if (productId.length >= 6 && productId.length < 36) {
+    if (lookupToken.length >= 6 && lookupToken.length < 36) {
       const { data: recentProducts, error: recentError } = await supabase
         .from('products')
         .select('id')
@@ -48,7 +58,7 @@ export async function onRequestGet(context) {
           recentProducts.find((item) =>
             String(item.id || '')
               .toLowerCase()
-              .startsWith(productId)
+              .startsWith(lookupToken)
           ) || null;
       }
     }
@@ -59,6 +69,9 @@ export async function onRequestGet(context) {
       for (const [key, value] of requestUrl.searchParams.entries()) {
         if (key.toLowerCase() === 'id') continue;
         destination.searchParams.set(key, value);
+      }
+      if (sourceFromPath && !destination.searchParams.get('src')) {
+        destination.searchParams.set('src', sourceFromPath);
       }
       return Response.redirect(destination.toString(), 302);
     }

@@ -183,7 +183,7 @@ export async function onRequestPost(context) {
       const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
       const shortId = String(product.id || '').slice(0, 10);
       // Sempre passar pelo nosso redirecionador para consolidar tracking.
-      const productLink = `${baseUrl}/r/${shortId}?src=wa`;
+      const productLink = `${baseUrl}/r/w${shortId}`;
 
       // Monta a mensagem com estrutura fixa + IA como "tempero" super curto
       const message = (aiCaption ? `${aiCaption}\n\n` : '') +
@@ -195,7 +195,7 @@ export async function onRequestPost(context) {
 
       try {
         const evolutionUrl = (env.EVOLUTION_API_URL || '').replace(/\/$/, '');
-        // 1) Envia mídia com texto principal (sem URL no caption)
+        // Envia mídia com URL no caption e linkPreview habilitado (Evolution docs).
         const waResponse = await fetch(`${evolutionUrl}/message/sendMedia/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'apikey': env.EVOLUTION_API_KEY },
@@ -203,29 +203,14 @@ export async function onRequestPost(context) {
             number: env.EVOLUTION_WA_GROUP_ID,
             mediatype: 'image',
             mimetype: 'image/jpeg',
-            caption: message.replace(/\n🛒 \*Compre aqui:\*\n[\s\S]*$/m, ''),
+            caption: message,
             media: product.image_url,
-            fileName: `${product.slug || product.id}.jpg`
+            fileName: `${product.slug || product.id}.jpg`,
+            linkPreview: true
           })
         });
         const waData = await waResponse.json().catch(() => ({}));
-        // 2) Envia o link em mensagem separada para garantir clique no WhatsApp Web
-        let waLinkData = null;
-        let waLinkOk = false;
-        if (waResponse.ok) {
-          const waLinkResponse = await fetch(`${evolutionUrl}/message/sendText/${encodeURIComponent(env.EVOLUTION_INSTANCE_NAME)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'apikey': env.EVOLUTION_API_KEY },
-            body: JSON.stringify({
-              number: env.EVOLUTION_WA_GROUP_ID,
-              text: `🛒 Compre aqui:\n${productLink}`
-            })
-          });
-          waLinkData = await waLinkResponse.json().catch(() => ({}));
-          waLinkOk = waLinkResponse.ok;
-        }
-
-        waResult = { status: waResponse.status, ok: waResponse.ok && waLinkOk, data: { media: waData, link: waLinkData } };
+        waResult = { status: waResponse.status, ok: waResponse.ok, data: waData };
         if (!waResponse.ok) console.error('WhatsApp error:', waData);
       } catch (waErr) {
         console.error('Failed to send WhatsApp:', waErr);
@@ -240,7 +225,7 @@ export async function onRequestPost(context) {
     if (telegram_notify && settings?.telegram_bot_token && settings?.telegram_chat_id && product) {
       const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
       const shortId = String(product.id || '').slice(0, 10);
-      const productLink = `${baseUrl}/r/${shortId}?src=tg`;
+      const productLink = `${baseUrl}/r/t${shortId}`;
 
       const tgMessage = `🔥 *${product.name.toUpperCase()}*\n\n` +
         `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +

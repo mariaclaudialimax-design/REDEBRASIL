@@ -22,7 +22,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product }) => 
     .toString()
     .padStart(2, '0');
 
-  const shareUrl = `${window.location.origin}/r/${product.id.slice(0, 10)}?src=share`;
+  const shareUrl = `${window.location.origin}/r/s${product.id.slice(0, 10)}`;
 
   return (
     <motion.div
