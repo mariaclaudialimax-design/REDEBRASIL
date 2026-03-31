@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 export async function onRequestGet(context) {
   const { env, params, request } = context;
+  const requestUrl = new URL(request.url);
   const rawId = String(params.id || '').trim();
   const productId = rawId.toLowerCase();
 
@@ -21,8 +22,13 @@ export async function onRequestGet(context) {
     }
 
     if (product?.id) {
-      const destination = new URL(`/api/redirect?id=${encodeURIComponent(product.id)}`, request.url).toString();
-      return Response.redirect(destination, 302);
+      const destination = new URL('/api/redirect', request.url);
+      destination.searchParams.set('id', product.id);
+      for (const [key, value] of requestUrl.searchParams.entries()) {
+        if (key.toLowerCase() === 'id') continue;
+        destination.searchParams.set(key, value);
+      }
+      return Response.redirect(destination.toString(), 302);
     }
 
     // Fallback para links legados com ID curto (8 chars):
@@ -48,8 +54,13 @@ export async function onRequestGet(context) {
     }
 
     if (shortMatch?.id) {
-      const destination = new URL(`/api/redirect?id=${encodeURIComponent(shortMatch.id)}`, request.url).toString();
-      return Response.redirect(destination, 302);
+      const destination = new URL('/api/redirect', request.url);
+      destination.searchParams.set('id', shortMatch.id);
+      for (const [key, value] of requestUrl.searchParams.entries()) {
+        if (key.toLowerCase() === 'id') continue;
+        destination.searchParams.set(key, value);
+      }
+      return Response.redirect(destination.toString(), 302);
     }
 
     return new Response('Produto nao encontrado.', { status: 404 });
