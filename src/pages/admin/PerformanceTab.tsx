@@ -190,17 +190,7 @@ function csvRow(values: unknown[]) {
 function getSupabaseEdgeBaseUrl() {
   const explicit = String((import.meta as any).env?.VITE_SUPABASE_FUNCTIONS_URL || '').trim();
   if (explicit) return explicit.replace(/\/$/, '');
-  const supabaseUrl = String((import.meta as any).env?.VITE_SUPABASE_URL || '').trim();
-  if (!supabaseUrl) return '';
-  try {
-    const parsed = new URL(supabaseUrl);
-    const host = parsed.host;
-    if (!host.endsWith('.supabase.co')) return '';
-    const projectRef = host.replace('.supabase.co', '');
-    return `https://${projectRef}.functions.supabase.co`;
-  } catch {
-    return '';
-  }
+  return '';
 }
 
 async function fetchAdminJsonWithFallback(pathAndQuery: string, signal?: AbortSignal) {
@@ -214,19 +204,20 @@ async function fetchAdminJsonWithFallback(pathAndQuery: string, signal?: AbortSi
     return { response, payload };
   };
 
+  let firstError: any = null;
   try {
     const cfResponse = await fetch(cloudflareUrl, { cache: 'no-store', signal });
     const { response, payload } = await tryParse(cfResponse);
     if (response.ok && payload?.success !== false) {
       return payload;
     }
-    if (!edgeUrl) {
-      throw new Error(payload?.error || `Falha em ${cloudflareUrl}`);
-    }
-  } catch (firstErr) {
-    if (!edgeUrl) {
-      throw firstErr;
-    }
+    firstError = new Error(payload?.error || `Falha em ${cloudflareUrl} (HTTP ${response.status}).`);
+  } catch (err) {
+    firstError = err;
+  }
+
+  if (!edgeUrl) {
+    throw firstError || new Error(`Falha ao carregar ${cloudflareUrl}.`);
   }
 
   const session = await supabase.auth.getSession();
@@ -247,7 +238,11 @@ async function fetchAdminJsonWithFallback(pathAndQuery: string, signal?: AbortSi
   if (response.ok && payload?.success !== false) {
     return payload;
   }
-  throw new Error(payload?.error || `Falha ao carregar ${normalizedPath} em Cloudflare e Supabase Edge.`);
+  throw new Error(
+    payload?.error ||
+      firstError?.message ||
+      `Falha ao carregar ${normalizedPath} em Cloudflare e Supabase Edge.`,
+  );
 }
 
 const MAX_PRODUCT_LOOKUP_IDS = 1500;
@@ -691,6 +686,8 @@ export function PerformanceTab() {
       console.error('[PerformanceTab] analytics error:', err);
       if (String(err?.name || '') === 'AbortError') {
         setErrorMessage('Consulta cancelada ao trocar de filtro/aba. Tente novamente.');
+      } else if (String(err?.message || '').toLowerCase().includes('failed to fetch')) {
+        setErrorMessage('Falha de rede ao buscar analytics. Verifique se /api/admin-events e /api/admin-clicks estão publicados no ambiente.');
       } else {
         setErrorMessage(err?.message || 'Erro ao carregar dados de analytics.');
       }
