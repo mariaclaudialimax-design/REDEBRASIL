@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import {
   BarChart3,
@@ -122,6 +122,25 @@ function percentile(values: number[], p: number) {
   return sorted[index];
 }
 
+const MAX_PRODUCT_LOOKUP_IDS = 1500;
+const REQUEST_TIMEOUT_MS = 12000;
+
+function getQueryLimitByPreset(preset: DatePreset) {
+  switch (preset) {
+    case '24h':
+      return 2000;
+    case '7d':
+      return 4000;
+    case '30d':
+      return 7000;
+    case '90d':
+      return 10000;
+    case 'custom':
+    default:
+      return 5000;
+  }
+}
+
 function isMissingTableError(error: any, tableName: string) {
   const message = String(error?.message || '');
   const code = String(error?.code || '');
@@ -130,6 +149,21 @@ function isMissingTableError(error: any, tableName: string) {
     message.includes(`Could not find the table 'public.${tableName}'`) ||
     message.toLowerCase().includes(`table "${tableName}"`) && message.toLowerCase().includes('does not exist')
   );
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutHandle = setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+  });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+  }
 }
 
 export function PerformanceTab() {
@@ -145,20 +179,40 @@ export function PerformanceTab() {
   const [conversions, setConversions] = useState<ConversionRow[]>([]);
   const [productsById, setProductsById] = useState<Record<string, ProductLite>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isTruncated, setIsTruncated] = useState(false);
+  const activeControllersRef = useRef<AbortController[]>([]);
 
   const { start, end } = useMemo(() => getWindowFromPreset(preset, fromDate, toDate), [preset, fromDate, toDate]);
 
   useEffect(() => {
     fetchAnalytics();
+
+    return () => {
+      // Evita requisição pendurada ao trocar de aba/rota.
+      activeControllersRef.current.forEach((controller) => controller.abort());
+      activeControllersRef.current = [];
+    };
   }, [preset, fromDate, toDate]);
 
   async function fetchAnalytics() {
+    // Cancela requisições anteriores quando o usuário muda filtro rápido.
+    activeControllersRef.current.forEach((controller) => controller.abort());
+    activeControllersRef.current = [];
+
     setLoading(true);
     setErrorMessage(null);
+    setIsTruncated(false);
 
     try {
       const startIso = start.toISOString();
       const endIso = end.toISOString();
+      const queryLimit = getQueryLimitByPreset(preset);
+      const warnings: string[] = [];
+
+      const eventsController = new AbortController();
+      const clicksController = new AbortController();
+      const conversionsController = new AbortController();
+      activeControllersRef.current.push(eventsController, clicksController, conversionsController);
 
       const eventsQuery = supabase
         .from('events')
@@ -166,7 +220,8 @@ export function PerformanceTab() {
         .gte('created_at', startIso)
         .lte('created_at', endIso)
         .order('created_at', { ascending: false })
-        .limit(20000);
+        .limit(queryLimit)
+        .abortSignal(eventsController.signal);
 
       const clicksQuery = supabase
         .from('clicks_tracking')
@@ -174,7 +229,8 @@ export function PerformanceTab() {
         .gte('created_at', startIso)
         .lte('created_at', endIso)
         .order('created_at', { ascending: false })
-        .limit(20000);
+        .limit(queryLimit)
+        .abortSignal(clicksController.signal);
 
       const conversionQuery = supabase
         .from('shopee_conversions')
@@ -182,12 +238,15 @@ export function PerformanceTab() {
         .gte('created_at', startIso)
         .lte('created_at', endIso)
         .order('created_at', { ascending: false })
-        .limit(20000);
+        .limit(queryLimit)
+        .abortSignal(conversionsController.signal);
 
       const [{ data: eventsData, error: eventsErr }, { data: clicksData, error: clicksErr }, { data: conversionsData, error: convErr }] =
-        await Promise.all([eventsQuery, clicksQuery, conversionQuery]);
-
-      const warnings: string[] = [];
+        await withTimeout(
+          Promise.all([eventsQuery, clicksQuery, conversionQuery]),
+          REQUEST_TIMEOUT_MS,
+          'Monitoramento demorou demais para responder. Tente um período menor.',
+        );
 
       let eventRows = ((eventsData as EventRow[]) || []) as EventRow[];
       let clickRows = (clicksData || []) as ClickRow[];
@@ -223,6 +282,16 @@ export function PerformanceTab() {
       setEvents(eventRows);
       setClicks(clickRows);
       setConversions(conversionRows);
+      const reachedLimit =
+        eventRows.length >= queryLimit || clickRows.length >= queryLimit || conversionRows.length >= queryLimit;
+      setIsTruncated(reachedLimit);
+      if (reachedLimit) {
+        warnings.push(
+          `Para manter o painel rápido, o monitoramento limita até ${queryLimit.toLocaleString(
+            'pt-BR',
+          )} registros por fonte neste período.`,
+        );
+      }
 
       const productIds = new Set<string>();
       eventRows.forEach((event) => {
@@ -232,14 +301,24 @@ export function PerformanceTab() {
         if (click.product_id) productIds.add(click.product_id);
       });
 
-      const ids = Array.from(productIds);
+      const ids = Array.from(productIds).slice(0, MAX_PRODUCT_LOOKUP_IDS);
+      if (productIds.size > MAX_PRODUCT_LOOKUP_IDS) {
+        warnings.push(
+          `Lookup de produtos limitado a ${MAX_PRODUCT_LOOKUP_IDS.toLocaleString(
+            'pt-BR',
+          )} IDs para evitar travamentos.`,
+        );
+      }
       const map: Record<string, ProductLite> = {};
       for (let index = 0; index < ids.length; index += 200) {
         const chunk = ids.slice(index, index + 200);
+        const productsController = new AbortController();
+        activeControllersRef.current.push(productsController);
         const { data: productsChunk, error: productsErr } = await supabase
           .from('products')
           .select('id,name,platform,category')
-          .in('id', chunk);
+          .in('id', chunk)
+          .abortSignal(productsController.signal);
 
         if (productsErr) {
           console.warn('[PerformanceTab] products lookup warning:', productsErr);
@@ -256,8 +335,13 @@ export function PerformanceTab() {
       }
     } catch (err: any) {
       console.error('[PerformanceTab] analytics error:', err);
-      setErrorMessage(err?.message || 'Erro ao carregar dados de analytics.');
+      if (String(err?.name || '') === 'AbortError') {
+        setErrorMessage('Consulta cancelada ao trocar de filtro/aba. Tente novamente.');
+      } else {
+        setErrorMessage(err?.message || 'Erro ao carregar dados de analytics.');
+      }
     } finally {
+      activeControllersRef.current = [];
       setLoading(false);
     }
   }
@@ -486,6 +570,11 @@ export function PerformanceTab() {
 
       {errorMessage && (
         <div className="ui-card p-4 border border-red-200 bg-red-50 text-sm text-red-700">{errorMessage}</div>
+      )}
+      {!errorMessage && isTruncated && (
+        <div className="ui-card p-3 border border-amber-200 bg-amber-50 text-xs text-amber-800">
+          Exibição parcial para manter o painel estável. Para precisão total, reduza o período.
+        </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
