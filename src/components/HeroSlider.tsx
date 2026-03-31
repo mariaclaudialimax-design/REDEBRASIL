@@ -26,8 +26,8 @@ export function HeroSlider() {
   const [direction, setDirection] = useState(0); // 1 = right, -1 = left
   
   const { data: allBanners } = useSWR<Banner[]>('/api/banners', fetcher, {
-    revalidateOnFocus: false,
-    dedupingInterval: 60000 
+    revalidateOnFocus: true,
+    dedupingInterval: 5000
   });
 
   const banners = allBanners?.filter(b => b.position === 'home_top') || [];

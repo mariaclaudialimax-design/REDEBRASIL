@@ -31,8 +31,8 @@ interface BannerRendererProps {
 export function BannerRenderer({ position, className = '', index = 0 }: BannerRendererProps) {
   // SWR puxa os banners cacheados no Edge
   const { data: allBanners } = useSWR<Banner[]>('/api/banners', fetcher, {
-    revalidateOnFocus: false,
-    dedupingInterval: 60000 // 1 min de cache no browser
+    revalidateOnFocus: true,
+    dedupingInterval: 5000
   });
 
   if (!allBanners || allBanners.length === 0) return null;

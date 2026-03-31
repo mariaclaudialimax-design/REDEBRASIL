@@ -5,25 +5,10 @@ export async function onRequestGet(context) {
   const url = new URL(request.url);
   const position = url.searchParams.get('position');
 
-  // 1. Tentar ler do CLOUDFLARE KV (Edge Cache Ultra Rápido)
-  if (env.PRODUCT_CACHE) {
-    const cacheKey = position && position !== 'null' ? `banners_${position}` : 'all_banners';
-    const cachedData = await env.PRODUCT_CACHE.get(cacheKey);
-    
-    if (cachedData) {
-      return new Response(cachedData, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Cache': 'HIT',
-          'Cache-Control': 'public, max-age=60, s-maxage=300'
-        }
-      });
-    }
-  }
-
-  // 2. Se não tiver no cache, busca do Supabase
+  // Fonte de verdade dos banners: Supabase.
+  // Evitamos KV para impedir desincronizacao entre painel e site ao vivo.
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+
   try {
     let query = supabase
       .from('banners')
@@ -39,20 +24,23 @@ export async function onRequestGet(context) {
     const { data: banners, error } = await query;
     if (error) throw error;
 
-    const responseJSON = JSON.stringify(banners || []);
-
-    // UPDATE: KV PUT removido para economizar cota (1k/dia). 
-    // O cache agora é gerido via Cache-Control headers abaixo.
-
-    return new Response(responseJSON, {
+    return new Response(JSON.stringify(banners || []), {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'X-Cache': 'MISS'
-      }
+        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        Pragma: 'no-cache',
+        Expires: '0',
+        'Surrogate-Control': 'no-store',
+      },
     });
-
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      },
+    });
   }
 }
