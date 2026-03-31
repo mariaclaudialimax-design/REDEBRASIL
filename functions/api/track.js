@@ -8,6 +8,7 @@ export async function onRequestPost(context) {
       event_type,
       event_source_url,
       gclid,
+      ga_client_id,
       fbp,
       fbc,
       user_agent,
@@ -137,17 +138,22 @@ export async function onRequestPost(context) {
           ? "purchase"
           : event_type === "view"
           ? "view_item"
+          : event_type === "lead"
+          ? "generate_lead"
           : "page_view";
 
       await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${gaMeasurementId}&api_secret=${gaApiSecret}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          client_id: gclid || crypto.randomUUID(),
+          client_id: ga_client_id || gclid || crypto.randomUUID(),
           events: [{
             name: gaEventName,
             params: {
               item_id: product_id,
+              item_name: body.product_name || undefined,
+              value: parseFloat(value) || undefined,
+              currency: currency || 'BRL',
               page_location: event_source_url || undefined
             }
           }]

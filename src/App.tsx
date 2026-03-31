@@ -13,7 +13,7 @@ import { MainLayout } from './components/MainLayout';
 import { BannerRenderer } from './components/BannerRenderer';
 import { HeroSlider } from './components/HeroSlider';
 import { useState, useEffect } from 'react';
-import { getSettings, initAdvancedTracking, trackPageView } from './lib/tracking';
+import { getSettings, initAdvancedTracking, trackPageView, trackWhatsAppClick } from './lib/tracking';
 
 function lazyWithReload<T extends ComponentType<any>>(
   importer: () => Promise<{ default: T }>,
@@ -107,9 +107,21 @@ function AppContent() {
           console.log('Pixel Initialized:', pixelId);
         }
         
-        if (window.gtag && gaId) {
-          window.gtag('config', gaId);
-          console.log('GA4 Initialized:', gaId);
+        if (gaId) {
+          const scriptId = 'ga4-loader';
+          const hasScript = document.getElementById(scriptId);
+          if (!hasScript) {
+            const script = document.createElement('script');
+            script.id = scriptId;
+            script.async = true;
+            script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
+            document.head.appendChild(script);
+          }
+          if (window.gtag) {
+            window.gtag('js', new Date());
+            window.gtag('config', gaId, { send_page_view: false });
+            console.log('GA4 Initialized:', gaId);
+          }
         }
       } catch (err) {
         console.error('Tracking init error:', err);
@@ -134,6 +146,7 @@ function AppContent() {
             href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq" 
             target="_blank" 
             rel="noopener noreferrer"
+            onClick={() => trackWhatsAppClick()}
             className="bg-[#1C1C1C] text-white py-3 md:py-3.5 px-4 flex items-center justify-center gap-3 md:gap-4 border-b border-white/5 relative z-[60] hover:bg-black transition-colors"
           >
              <div className="flex items-center gap-2 bg-[#25D366] px-2.5 py-1 rounded-lg text-[11px] md:text-xs font-black uppercase shrink-0">

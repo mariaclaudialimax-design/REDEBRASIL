@@ -10,6 +10,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { SITE_INFO, formatAddress } from '@/src/lib/site';
+import { trackWhatsAppClick } from '@/src/lib/tracking';
 
 export function Footer() {
   const address = formatAddress();
@@ -91,6 +92,7 @@ export function Footer() {
                   href="https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq"
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackWhatsAppClick()}
                   className="hover:text-[#2563EB] transition-colors text-emerald-600"
                 >
                   Grupo VIP WhatsApp

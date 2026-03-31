@@ -32,6 +32,17 @@ export function getFbp(): string {
   return fbp;
 }
 
+export function getGaClientId(): string | null {
+  const ga = getCookie('_ga');
+  if (!ga) return null;
+  // Formato comum: GA1.1.1234567890.1234567890 -> client_id = 1234567890.1234567890
+  const parts = ga.split('.');
+  if (parts.length >= 4) {
+    return `${parts[2]}.${parts[3]}`;
+  }
+  return null;
+}
+
 export async function getSettings() {
   const { data } = await supabase.from('settings').select('*').eq('id', 'global').single();
   return data;
@@ -48,6 +59,7 @@ export async function trackEvent(data: { product: any; event_type: 'view' | 'cli
   const gads_label = settings?.gads_label || import.meta.env.VITE_GADS_LABEL;
 
   const gclid = getCookie('gclid') || getUrlParam('gclid');
+  const ga_client_id = getGaClientId();
   const fbclid = getUrlParam('fbclid');
   let fbc = getCookie('_fbc');
 
@@ -154,6 +166,7 @@ export async function trackEvent(data: { product: any; event_type: 'view' | 'cli
         event_type: data.event_type,
         event_source_url: window.location.href,
         gclid,
+        ga_client_id,
         fbp,
         fbc,
         user_agent,
@@ -200,6 +213,7 @@ export async function trackPageView(url: string) {
   } = await supabase.auth.getUser();
 
   let fbc = getCookie('_fbc');
+  const ga_client_id = getGaClientId();
   const fbclid = getUrlParam('fbclid');
   if (fbclid) {
     fbc = generateFbc(fbclid);
@@ -229,6 +243,7 @@ export async function trackPageView(url: string) {
         event_type: 'page_view',
         event_source_url: window.location.href,
         gclid: getCookie('gclid') || getUrlParam('gclid'),
+        ga_client_id,
         fbp,
         fbc,
         user_agent: navigator.userAgent,
@@ -269,6 +284,7 @@ export async function trackWhatsAppClick() {
         product_name: 'WhatsApp Group',
         event_source_url: window.location.href,
         gclid: getCookie('gclid') || getUrlParam('gclid'),
+        ga_client_id: getGaClientId(),
         fbp: getFbp(),
         fbc: getCookie('_fbc'),
         user_agent: navigator.userAgent,

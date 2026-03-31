@@ -20,6 +20,7 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { trackWhatsAppClick } from '@/src/lib/tracking';
 
 interface NavbarProps {
   onSearch?: (query: string) => void;
@@ -396,7 +397,10 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                     )}
                     label="Grupo WhatsApp"
                     badge="VIP"
-                    onClick={() => window.open('https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq', '_blank')}
+                    onClick={() => {
+                      trackWhatsAppClick();
+                      window.open('https://chat.whatsapp.com/GimyoLUVSRC3mw0E0VIHmq', '_blank');
+                    }}
                   />
                   <MenuLink icon={<ShieldCheck size={20} />} label="Segurança" onClick={() => navigate('/politica-de-privacidade')} />
                 </div>
