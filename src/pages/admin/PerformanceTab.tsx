@@ -452,9 +452,6 @@ export function PerformanceTab() {
         });
       }
       setProductsById(map);
-      if (!shouldLoadDetailed) {
-        warnings.push('Modo leve ativo: use "Carregar análise detalhada" para ranking por produto, origem e localização.');
-      }
       if (warnings.length) {
         setWarningMessage(warnings.join(' '));
       }
@@ -797,6 +794,11 @@ export function PerformanceTab() {
             <button onClick={fetchAnalytics} className="ui-btn-secondary px-3 py-2 text-xs">
               Atualizar agora
             </button>
+            {!detailedMode && (
+              <span className="text-[11px] text-slate-500 px-2 py-1 rounded-md border border-[#e7e7e7] bg-[#f8f8f8]">
+                Modo leve ativo
+              </span>
+            )}
             {!detailedMode && (
               <button
                 onClick={() => {

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { shouldHardBlockByCountry, shouldSkipHeavyTracking } from '../_utils/request-guards.js';
 
 function readCookie(cookieHeader, name) {
   const match = String(cookieHeader || '').match(new RegExp(`(?:^|; )${name}=([^;]+)`));
@@ -86,6 +87,9 @@ async function generateShopeeShortLink(env, originUrl, traceId) {
 
 export async function onRequestGet(context) {
   const { request, env } = context;
+  if (shouldHardBlockByCountry({ request, env })) {
+    return new Response('Acesso indisponível para esta região.', { status: 403 });
+  }
   const url = new URL(request.url);
   const productId = url.searchParams.get('id');
 
@@ -121,29 +125,33 @@ export async function onRequestGet(context) {
 
     const traceId = `RB${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 
-    try {
-      await supabase.from('clicks_tracking').insert({
-        product_id: productId,
-        platform: product.platform || 'unknown',
-        fbp,
-        fbc,
-        ip_address: ip,
-        user_agent: ua,
-        shopee_subid: traceId,
-        city,
-        region,
-        postal_code: postalCode,
-        country,
-      });
-    } catch (trackErr) {
-      console.error('[Redirect] Tracking insert failed (non-fatal):', trackErr?.message || trackErr);
+    const skipHeavy = shouldSkipHeavyTracking({ request, env });
+
+    if (!skipHeavy) {
+      try {
+        await supabase.from('clicks_tracking').insert({
+          product_id: productId,
+          platform: product.platform || 'unknown',
+          fbp,
+          fbc,
+          ip_address: ip,
+          user_agent: ua,
+          shopee_subid: traceId,
+          city,
+          region,
+          postal_code: postalCode,
+          country,
+        });
+      } catch (trackErr) {
+        console.error('[Redirect] Tracking insert failed (non-fatal):', trackErr?.message || trackErr);
+      }
     }
 
     const originUrl = product.product_link || product.affiliate_url;
     let redirectUrl = product.affiliate_url || originUrl;
 
     const isShopee = String(product.platform || '').toLowerCase().includes('shopee');
-    if (isShopee) {
+    if (isShopee && !skipHeavy) {
       try {
         const shortLink = await generateShopeeShortLink(env, originUrl, traceId);
         if (shortLink) redirectUrl = shortLink;

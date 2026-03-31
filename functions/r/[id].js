@@ -1,7 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import { shouldHardBlockByCountry, shouldSkipHeavyTracking } from '../_utils/request-guards.js';
 
 export async function onRequestGet(context) {
   const { env, params, request } = context;
+  if (shouldHardBlockByCountry({ request, env })) {
+    return new Response('Acesso indisponível para esta região.', { status: 403 });
+  }
   const requestUrl = new URL(request.url);
   const rawId = String(params.id || '').trim();
   const productId = rawId.toLowerCase();
@@ -44,12 +48,13 @@ export async function onRequestGet(context) {
     // Fallback para links legados com ID curto (8 chars):
     // busca um lote recente e resolve por prefixo em memória.
     let shortMatch = null;
-    if (lookupToken.length >= 6 && lookupToken.length < 36) {
+    const skipHeavyLookup = shouldSkipHeavyTracking({ request, env });
+    if (!skipHeavyLookup && lookupToken.length >= 6 && lookupToken.length < 36) {
       const { data: recentProducts, error: recentError } = await supabase
         .from('products')
         .select('id')
         .order('created_at', { ascending: false })
-        .limit(10000);
+        .limit(3000);
 
       if (recentError) {
         console.error('[r/:id] short fallback lookup error:', recentError);

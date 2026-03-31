@@ -39,3 +39,14 @@ Endpoints novos:
 - `/api/analytics-rollup` (agrega métricas diárias)
 - `/api/analytics-alerts` (gera alertas automáticos)
 - `/api/admin-health` (saúde operacional para o painel)
+
+### Guardas de tráfego (SEO-safe)
+
+Variáveis opcionais para reduzir consumo sem bloquear indexação:
+
+- `TRACKING_BR_ONLY=true`
+  - mantém o site público globalmente
+  - ignora tracking pesado para tráfego não-BR e bots/preview
+- `BR_ONLY_HARD_BLOCK=true`
+  - bloqueia acesso fora do Brasil nas Functions sensíveis
+  - use com cautela (pode afetar ferramentas externas)

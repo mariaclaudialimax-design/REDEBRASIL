@@ -1,5 +1,21 @@
+import { shouldHardBlockByCountry, shouldSkipHeavyTracking } from '../_utils/request-guards.js';
+
 export async function onRequestPost(context) {
   try {
+    if (shouldHardBlockByCountry({ request: context.request, env: context.env })) {
+      return new Response(JSON.stringify({ success: false, blocked: true, reason: 'country_restricted' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (shouldSkipHeavyTracking({ request: context.request, env: context.env })) {
+      return new Response(JSON.stringify({ success: true, skipped: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const body = await context.request.json();
 
     const {

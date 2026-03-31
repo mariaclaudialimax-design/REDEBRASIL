@@ -20,6 +20,22 @@ interface ProductsTabProps {
   onImportHandled?: () => void;
 }
 
+const REQUEST_TIMEOUT_MS = 20000;
+
+function isAuthRelatedError(error: any) {
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    message.includes('jwt') ||
+    message.includes('auth') ||
+    message.includes('token') ||
+    message.includes('session')
+  );
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,23 +85,45 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     try {
       const from = (currentPage - 1) * pageSize;
       const to = from + pageSize - 1;
-      let query = supabase
-        .from('products')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
       const cleanSearch = debouncedSearchTerm;
-      if (cleanSearch) {
-        query = query.ilike('name', `%${cleanSearch}%`);
+
+      const runQuery = async () => {
+        let query = supabase
+          .from('products')
+          .select('*', { count: 'exact' })
+          .order('created_at', { ascending: false })
+          .range(from, to);
+
+        if (cleanSearch) {
+          query = query.ilike('name', `%${cleanSearch}%`);
+        }
+
+        return Promise.race([
+          query,
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('A consulta de produtos demorou demais.')), REQUEST_TIMEOUT_MS),
+          ),
+        ]) as any;
+      };
+
+      let response: any;
+      let lastError: any = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          response = await runQuery();
+          lastError = null;
+          break;
+        } catch (error: any) {
+          lastError = error;
+          if (isAuthRelatedError(error)) {
+            await supabase.auth.refreshSession().catch(() => null);
+          }
+          await wait(250 * (attempt + 1));
+        }
       }
 
-      const { data, error, count } = await Promise.race([
-        query,
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('A consulta de produtos demorou demais.')), 12000),
-        ),
-      ]) as any;
+      if (lastError) throw lastError;
+      const { data, error, count } = response;
       if (error) throw error;
       if (data) setProducts(data);
       setTotalCount(count || 0);

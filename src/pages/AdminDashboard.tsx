@@ -44,6 +44,13 @@ export function AdminDashboard() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const interval = window.setInterval(async () => {
+      await supabase.auth.refreshSession().catch(() => null);
+    }, 4 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   async function loadProfile(session: any) {
     const { data: profile } = await supabase
       .from('profiles')

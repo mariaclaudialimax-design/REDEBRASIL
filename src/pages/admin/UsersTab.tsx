@@ -4,6 +4,22 @@ import { Profile } from '@/src/types';
 import { Edit2, Loader2, Mail, Plus, Search, Shield, User, Users, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 
+const REQUEST_TIMEOUT_MS = 20000;
+
+function isAuthRelatedError(error: any) {
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    message.includes('jwt') ||
+    message.includes('auth') ||
+    message.includes('token') ||
+    message.includes('session')
+  );
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnly?: boolean }) {
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,12 +58,32 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnl
   async function fetchUsers() {
     setLoading(true);
     try {
-      const { data, error } = (await Promise.race([
-        supabase.from('profiles').select('*').order('updated_at', { ascending: false }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('A consulta da equipe demorou demais.')), 12000),
-        ),
-      ])) as any;
+      const runQuery = async () =>
+        (await Promise.race([
+          supabase.from('profiles').select('*').order('updated_at', { ascending: false }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('A consulta da equipe demorou demais.')), REQUEST_TIMEOUT_MS),
+          ),
+        ])) as any;
+
+      let response: any;
+      let lastError: any = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          response = await runQuery();
+          lastError = null;
+          break;
+        } catch (error: any) {
+          lastError = error;
+          if (isAuthRelatedError(error)) {
+            await supabase.auth.refreshSession().catch(() => null);
+          }
+          await wait(250 * (attempt + 1));
+        }
+      }
+
+      if (lastError) throw lastError;
+      const { data, error } = response;
       if (error) throw error;
       setUsers(data || []);
       setError(null);
