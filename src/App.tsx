@@ -93,6 +93,7 @@ function AppContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith('/admin');
   const isDashboardRoute = location.pathname === '/admin/dashboard';
 
   useEffect(() => {
@@ -132,14 +133,14 @@ function AppContent() {
 
   // Track PageView on route change via centralized tracking
   useEffect(() => {
-    if (!isDashboardRoute) {
+    if (!isAdminRoute) {
       trackPageView(location.pathname);
     }
-  }, [location.pathname, isDashboardRoute]);
+  }, [location.pathname, isAdminRoute]);
 
   return (
     <div className="min-h-screen flex flex-col">
-      {!isDashboardRoute && (
+      {!isAdminRoute && (
         <>
           {/* 📣 Barra Global WhatsApp (Pelando Style) */}
           <a 
@@ -194,7 +195,7 @@ function AppContent() {
         </RouteErrorBoundary>
       </main>
 
-      {!isDashboardRoute && (
+      {!isAdminRoute && (
         <div className="fixed bottom-0 left-0 right-0 z-[45] lg:hidden mb-2 px-4 pointer-events-none">
            <div className="pointer-events-auto shadow-2xl rounded-2xl overflow-hidden bg-white/50 backdrop-blur-md">
              <BannerRenderer position="mobile_bottom" className="aspect-[21/5] w-full" />
@@ -202,7 +203,7 @@ function AppContent() {
         </div>
       )}
 
-      <Footer />
+      {!isAdminRoute && <Footer />}
     </div>
   );
 }

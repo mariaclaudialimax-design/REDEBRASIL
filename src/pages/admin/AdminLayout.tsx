@@ -132,7 +132,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
         </div>
       </motion.aside>
 
-      <main className={`flex-grow min-h-screen w-full transition-all duration-300 ${isSidebarOpen ? 'lg:pl-[240px]' : 'lg:pl-[80px]'}`}>
+      <main className={`flex flex-col flex-grow min-h-screen w-full transition-all duration-300 ${isSidebarOpen ? 'lg:pl-[240px]' : 'lg:pl-[80px]'}`}>
         <header className="h-16 bg-white border-b border-[#e7e7e7] sticky top-0 z-50 px-4 md:px-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="h-9 w-9 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]">
@@ -191,7 +191,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
           </div>
         </header>
 
-        <div className="p-4 md:p-6 w-full max-w-[1920px] mx-auto">
+        <div className="flex-1 p-4 md:p-6 w-full max-w-[1920px] mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -204,6 +204,13 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
             </motion.div>
           </AnimatePresence>
         </div>
+
+        <footer className="border-t border-[#e7e7e7] bg-white/70 backdrop-blur px-4 md:px-6 py-3">
+          <div className="w-full max-w-[1920px] mx-auto flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between text-[11px] text-slate-500">
+            <span>Painel Rede Brasil Ofertas</span>
+            <span>Ambiente administrativo</span>
+          </div>
+        </footer>
       </main>
     </div>
   );
