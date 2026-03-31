@@ -74,6 +74,44 @@ export function AIKeysTab() {
         ai_eco_mode: !!aiSettings.ai_eco_mode,
       };
 
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      const response = await fetch('/api/ai-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fieldsToSave),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result?.error || 'Falha ao salvar automação IA.');
+      }
+
+      const nextSavedFromApi = {
+        ai_correct_titles: fieldsToSave.ai_correct_titles,
+        ai_auto_category: fieldsToSave.ai_auto_category,
+        ai_caption_jokes: fieldsToSave.ai_caption_jokes,
+        ai_eco_mode: fieldsToSave.ai_eco_mode,
+      };
+      setSavedAiSettings(nextSavedFromApi);
+      setAiSettings(nextSavedFromApi);
+
+      const missingColumnsFromApi = Array.isArray(result?.missing_columns) ? result.missing_columns : [];
+      if (missingColumnsFromApi.length > 0) {
+        const uniqueCols = Array.from(new Set(missingColumnsFromApi.map((v: string) => String(v))));
+        const sql = uniqueCols
+          .map((col) => `alter table public.settings add column if not exists ${col} boolean default false;`)
+          .join('\n');
+        alert(
+          `Algumas colunas ainda não existem no Supabase e não puderam ser salvas:\n- ${uniqueCols.join(
+            '\n- ',
+          )}\n\nRode este SQL no Supabase:\n${sql}`,
+        );
+      }
+      return;
+
       const nextSaved = { ...savedAiSettings };
       const missingColumns: string[] = [];
 
@@ -108,7 +146,11 @@ export function AIKeysTab() {
         );
       }
     } catch (error: any) {
-      alert(`Erro ao salvar automação IA: ${error?.message || 'Erro desconhecido'}`);
+      const message =
+        String(error?.name || '') === 'AbortError'
+          ? 'Timeout ao salvar automação IA. Tente novamente.'
+          : error?.message || 'Erro desconhecido';
+      alert(`Erro ao salvar automação IA: ${message}`);
     } finally {
       setSavingAISettings(false);
     }
