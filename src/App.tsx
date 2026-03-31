@@ -1,5 +1,6 @@
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
-import { Suspense, lazy } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy } from 'react';
+import type { ComponentType } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { Home } from './pages/Home';
 import { CategoryPage } from './pages/CategoryPage';
@@ -11,18 +12,73 @@ import { Footer } from './components/Footer';
 import { MainLayout } from './components/MainLayout';
 import { BannerRenderer } from './components/BannerRenderer';
 import { HeroSlider } from './components/HeroSlider';
-import { LogOut, LayoutDashboard, ShoppingBag, MessageCircle } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { getSettings, initAdvancedTracking, trackPageView } from './lib/tracking';
 
-const Coupons = lazy(() => import('./pages/Coupons').then((module) => ({ default: module.Coupons })));
-const Profile = lazy(() => import('./pages/Profile'));
-const AdminLogin = lazy(() => import('./pages/AdminLogin').then((module) => ({ default: module.AdminLogin })));
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
-const TermsOfUse = lazy(() => import('./pages/legal/TermsOfUse').then((module) => ({ default: module.TermsOfUse })));
-const PrivacyPolicy = lazy(() => import('./pages/legal/PrivacyPolicy').then((module) => ({ default: module.PrivacyPolicy })));
-const Disclaimer = lazy(() => import('./pages/legal/Disclaimer').then((module) => ({ default: module.Disclaimer })));
-const Contact = lazy(() => import('./pages/Contact').then((module) => ({ default: module.Contact })));
+function lazyWithReload<T extends ComponentType<any>>(
+  importer: () => Promise<{ default: T }>,
+  key: string,
+) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (error) {
+      if (typeof window !== 'undefined') {
+        const retryKey = `lazy-retry-${key}`;
+        const alreadyRetried = sessionStorage.getItem(retryKey);
+        if (!alreadyRetried) {
+          sessionStorage.setItem(retryKey, '1');
+          window.location.reload();
+        }
+      }
+      throw error;
+    }
+  });
+}
+
+class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('[RouteErrorBoundary] route render error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[60vh] flex items-center justify-center px-6">
+          <div className="max-w-md w-full rounded-2xl border border-slate-200 bg-white p-6 text-center">
+            <h2 className="text-lg font-semibold text-slate-900">Não foi possível carregar esta página</h2>
+            <p className="mt-2 text-sm text-slate-500">Atualize a página para tentar novamente.</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="mt-4 inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+            >
+              Recarregar
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const Coupons = lazyWithReload(() => import('./pages/Coupons').then((module) => ({ default: module.Coupons })), 'coupons');
+const Profile = lazyWithReload(() => import('./pages/Profile'), 'profile');
+const AdminLogin = lazyWithReload(() => import('./pages/AdminLogin').then((module) => ({ default: module.AdminLogin })), 'admin-login');
+const AdminDashboard = lazyWithReload(() => import('./pages/AdminDashboard').then((module) => ({ default: module.AdminDashboard })), 'admin-dashboard');
+const TermsOfUse = lazyWithReload(() => import('./pages/legal/TermsOfUse').then((module) => ({ default: module.TermsOfUse })), 'terms');
+const PrivacyPolicy = lazyWithReload(() => import('./pages/legal/PrivacyPolicy').then((module) => ({ default: module.PrivacyPolicy })), 'privacy');
+const Disclaimer = lazyWithReload(() => import('./pages/legal/Disclaimer').then((module) => ({ default: module.Disclaimer })), 'disclaimer');
+const Contact = lazyWithReload(() => import('./pages/Contact').then((module) => ({ default: module.Contact })), 'contact');
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -95,32 +151,34 @@ function AppContent() {
       )}
 
       <main className="flex-grow bg-[#F5F5F5]">
-        <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center text-slate-400 font-bold">Carregando...</div>}>
-          <Routes>
-            <Route path="/" element={
-              <MainLayout topContent={
-                <HeroSlider />
-              } showSidebar={false}>
-                <Home 
-                  searchQuery={searchQuery} 
-                  selectedPlatform={selectedPlatform}
-                  onPlatformSelect={setSelectedPlatform}
-                />
-              </MainLayout>
-            } />
-            <Route path="/cupons" element={<MainLayout showSidebar={false}><Coupons /></MainLayout>} />
-            <Route path="/perfil" element={<Profile />} />
-            <Route path="/admin" element={<AdminLogin />} />
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
-            <Route path="/termos-de-uso" element={<TermsOfUse />} />
-            <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
-            <Route path="/aviso-legal" element={<Disclaimer />} />
-            <Route path="/contato" element={<MainLayout showSidebar={false}><Contact /></MainLayout>} />
-            <Route path="/r/:id" element={<Redirect />} />
-            <Route path="/categoria/:categorySlug" element={<MainLayout showSidebar={false}><CategoryPage /></MainLayout>} />
-            <Route path="/:slug" element={<ProductDetail />} />
-          </Routes>
-        </Suspense>
+        <RouteErrorBoundary>
+          <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center text-slate-400 font-bold">Carregando...</div>}>
+            <Routes>
+              <Route path="/" element={
+                <MainLayout topContent={
+                  <HeroSlider />
+                } showSidebar={false}>
+                  <Home 
+                    searchQuery={searchQuery} 
+                    selectedPlatform={selectedPlatform}
+                    onPlatformSelect={setSelectedPlatform}
+                  />
+                </MainLayout>
+              } />
+              <Route path="/cupons" element={<MainLayout showSidebar={false}><Coupons /></MainLayout>} />
+              <Route path="/perfil" element={<Profile />} />
+              <Route path="/admin" element={<AdminLogin />} />
+              <Route path="/admin/dashboard" element={<AdminDashboard />} />
+              <Route path="/termos-de-uso" element={<TermsOfUse />} />
+              <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
+              <Route path="/aviso-legal" element={<Disclaimer />} />
+              <Route path="/contato" element={<MainLayout showSidebar={false}><Contact /></MainLayout>} />
+              <Route path="/r/:id" element={<Redirect />} />
+              <Route path="/categoria/:categorySlug" element={<MainLayout showSidebar={false}><CategoryPage /></MainLayout>} />
+              <Route path="/:slug" element={<ProductDetail />} />
+            </Routes>
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
 
       {!isDashboardRoute && (
