@@ -181,14 +181,9 @@ export async function onRequestPost(context) {
     let waResult = null;
     if (whatsapp_notify && env.EVOLUTION_API_URL && product) {
       const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
+      const shortId = String(product.id || '').slice(0, 10);
       // Sempre passar pelo nosso redirecionador para consolidar tracking.
-      const waParams = new URLSearchParams({
-        utm_source: 'whatsapp',
-        utm_medium: 'social',
-        utm_campaign: 'grupo_ofertas',
-        utm_content: String(product.id || ''),
-      });
-      const productLink = `${baseUrl}/r/${product.id}?${waParams.toString()}`;
+      const productLink = `${baseUrl}/r/${shortId}?src=wa`;
 
       // Monta a mensagem com estrutura fixa + IA como "tempero" super curto
       const message = (aiCaption ? `${aiCaption}\n\n` : '') +
@@ -244,13 +239,8 @@ export async function onRequestPost(context) {
 
     if (telegram_notify && settings?.telegram_bot_token && settings?.telegram_chat_id && product) {
       const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
-      const tgParams = new URLSearchParams({
-        utm_source: 'telegram',
-        utm_medium: 'social',
-        utm_campaign: 'canal_ofertas',
-        utm_content: String(product.id || ''),
-      });
-      const productLink = `${baseUrl}/r/${product.id}?${tgParams.toString()}`;
+      const shortId = String(product.id || '').slice(0, 10);
+      const productLink = `${baseUrl}/r/${shortId}?src=tg`;
 
       const tgMessage = `🔥 *${product.name.toUpperCase()}*\n\n` +
         `💰 *Por apenas: R$ ${product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +

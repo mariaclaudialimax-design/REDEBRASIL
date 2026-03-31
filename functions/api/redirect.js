@@ -37,6 +37,23 @@ function appendTrackingCookies(headers, url, fbp, fbc) {
     if (!value) continue;
     headers.append('Set-Cookie', `${key}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
   }
+
+  const src = String(url.searchParams.get('src') || '').toLowerCase();
+  if (!url.searchParams.get('utm_source')) {
+    if (src === 'wa') {
+      headers.append('Set-Cookie', `utm_source=whatsapp; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+      headers.append('Set-Cookie', `utm_medium=social; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+      headers.append('Set-Cookie', `utm_campaign=grupo_ofertas; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+    } else if (src === 'tg') {
+      headers.append('Set-Cookie', `utm_source=telegram; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+      headers.append('Set-Cookie', `utm_medium=social; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+      headers.append('Set-Cookie', `utm_campaign=canal_ofertas; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+    } else if (src === 'share') {
+      headers.append('Set-Cookie', `utm_source=compartilhamento; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+      headers.append('Set-Cookie', `utm_medium=social; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+      headers.append('Set-Cookie', `utm_campaign=share_link; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
+    }
+  }
 }
 
 async function generateShopeeShortLink(env, originUrl, traceId) {

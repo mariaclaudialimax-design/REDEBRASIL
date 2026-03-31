@@ -39,7 +39,7 @@ export async function onRequestGet(context) {
         .from('products')
         .select('id')
         .order('created_at', { ascending: false })
-        .limit(1500);
+        .limit(10000);
 
       if (recentError) {
         console.error('[r/:id] short fallback lookup error:', recentError);
