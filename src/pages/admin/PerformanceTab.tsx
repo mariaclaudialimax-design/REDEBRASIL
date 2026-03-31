@@ -49,6 +49,12 @@ type ConversionRow = {
   purchase_sent: boolean | null;
 };
 
+function isConversionEligible(conversion: ConversionRow) {
+  const status = `${String(conversion.checkout_status || '').toLowerCase()} ${String(conversion.order_status || '').toLowerCase()}`;
+  const positiveWords = ['completed', 'delivered', 'paid', 'finished', 'confirmed', 'success'];
+  return positiveWords.some((word) => status.includes(word));
+}
+
 type ProductLite = {
   id: string;
   name: string;
@@ -245,9 +251,12 @@ export function PerformanceTab() {
   }, [conversions]);
 
   const filteredConversions = useMemo(() => {
-    if (platformFilter === 'all') return conversions;
-    if (platformFilter !== 'shopee') return [];
-    return conversions;
+    if (platformFilter !== 'all' && platformFilter !== 'shopee') return [];
+    return conversions.filter((conversion) => {
+      // Compra contabilizada no relatório quando já foi reconciliada no Meta
+      // ou quando o status da Shopee indica compra finalizada.
+      return !!conversion.purchase_sent || isConversionEligible(conversion);
+    });
   }, [conversions, platformFilter]);
 
   const summary = useMemo(() => {
@@ -711,4 +720,3 @@ function BarCell({ value, max, color, title }: { value: number; max: number; col
 function EmptyLine() {
   return <div className="text-sm text-slate-500 py-6 text-center">Sem dados para este recorte.</div>;
 }
-
