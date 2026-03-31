@@ -24,17 +24,26 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const pageSize = 30;
 
   useEffect(() => {
     fetchProducts();
-  }, [currentPage, searchTerm]);
+  }, [currentPage, debouncedSearchTerm]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   useEffect(() => {
     if (importData) {
@@ -56,6 +65,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
   async function fetchProducts() {
     setLoading(true);
+    setErrorMessage(null);
     try {
       const from = (currentPage - 1) * pageSize;
       const to = from + pageSize - 1;
@@ -65,18 +75,25 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         .order('created_at', { ascending: false })
         .range(from, to);
 
-      const cleanSearch = searchTerm.trim();
+      const cleanSearch = debouncedSearchTerm;
       if (cleanSearch) {
         query = query.ilike('name', `%${cleanSearch}%`);
       }
 
-      const { data, error, count } = await query;
+      const { data, error, count } = await Promise.race([
+        query,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('A consulta de produtos demorou demais.')), 12000),
+        ),
+      ]) as any;
       if (error) throw error;
       if (data) setProducts(data);
       setTotalCount(count || 0);
     } catch (err: any) {
-      alert('Erro ao carregar produtos.');
       console.error(err);
+      setProducts([]);
+      setTotalCount(0);
+      setErrorMessage(err?.message || 'Erro ao carregar produtos.');
     } finally {
       setLoading(false);
     }
@@ -239,6 +256,14 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       </div>
 
       <div className="ui-card overflow-hidden">
+        {errorMessage && (
+          <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700 flex items-center justify-between gap-2">
+            <span>{errorMessage}</span>
+            <button onClick={fetchProducts} className="ui-btn-secondary px-2 py-1 text-[11px]">
+              Tentar novamente
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] text-left">
             <thead>

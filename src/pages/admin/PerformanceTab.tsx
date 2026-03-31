@@ -216,6 +216,7 @@ export function PerformanceTab() {
   const [toDate, setToDate] = useState('');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all');
+  const [detailedMode, setDetailedMode] = useState(false);
 
   const [events, setEvents] = useState<EventRow[]>([]);
   const [clicks, setClicks] = useState<ClickRow[]>([]);
@@ -225,6 +226,7 @@ export function PerformanceTab() {
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
   const [productsById, setProductsById] = useState<Record<string, ProductLite>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [isTruncated, setIsTruncated] = useState(false);
   const activeControllersRef = useRef<AbortController[]>([]);
   const periodOptions: DatePreset[] = ['24h', '7d', '30d', '90d', 'custom'];
@@ -240,6 +242,12 @@ export function PerformanceTab() {
       activeControllersRef.current = [];
     };
   }, [preset, fromDate, toDate]);
+
+  useEffect(() => {
+    if (sourceFilter !== 'all' || platformFilter !== 'all') {
+      setDetailedMode(true);
+    }
+  }, [sourceFilter, platformFilter]);
 
   useEffect(() => {
     fetchHealth();
@@ -263,46 +271,18 @@ export function PerformanceTab() {
 
     setLoading(true);
     setErrorMessage(null);
+    setWarningMessage(null);
     setIsTruncated(false);
 
     try {
       const startIso = start.toISOString();
       const endIso = end.toISOString();
-      const queryLimit = getQueryLimitByPreset(preset);
+      const queryLimit = detailedMode ? getQueryLimitByPreset(preset) : 0;
       const warnings: string[] = [];
+      const shouldLoadDetailed = detailedMode || sourceFilter !== 'all' || platformFilter !== 'all';
 
-      const eventsController = new AbortController();
-      const clicksController = new AbortController();
-      const conversionsController = new AbortController();
       const dailyController = new AbortController();
-      activeControllersRef.current.push(eventsController, clicksController, conversionsController, dailyController);
-
-      const eventsQuery = supabase
-        .from('events')
-        .select('event_type,product_id,event_source_url,gclid,fbp,fbc,value,created_at')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .order('created_at', { ascending: false })
-        .limit(queryLimit)
-        .abortSignal(eventsController.signal);
-
-      const clicksQuery = supabase
-        .from('clicks_tracking')
-        .select('product_id,platform,shopee_subid,city,region,country,created_at')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .order('created_at', { ascending: false })
-        .limit(queryLimit)
-        .abortSignal(clicksController.signal);
-
-      const conversionQuery = supabase
-        .from('shopee_conversions')
-        .select('order_id,actual_amount,commission_amount,sub_id1,product_name,checkout_time,created_at,checkout_status,order_status,purchase_sent')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .order('created_at', { ascending: false })
-        .limit(queryLimit)
-        .abortSignal(conversionsController.signal);
+      activeControllersRef.current.push(dailyController);
 
       const dailyQuery = supabase
         .from('analytics_daily')
@@ -313,17 +293,70 @@ export function PerformanceTab() {
         .limit(370)
         .abortSignal(dailyController.signal);
 
-      const [
-        { data: eventsData, error: eventsErr },
-        { data: clicksData, error: clicksErr },
-        { data: conversionsData, error: convErr },
-        { data: dailyData, error: dailyErr },
-      ] =
-        await withTimeout(
+      let eventsData: EventRow[] | null = [];
+      let clicksData: ClickRow[] | null = [];
+      let conversionsData: ConversionRow[] | null = [];
+      let eventsErr: any = null;
+      let clicksErr: any = null;
+      let convErr: any = null;
+      let dailyData: DailyRow[] | null = [];
+      let dailyErr: any = null;
+
+      if (shouldLoadDetailed) {
+        const eventsController = new AbortController();
+        const clicksController = new AbortController();
+        const conversionsController = new AbortController();
+        activeControllersRef.current.push(eventsController, clicksController, conversionsController);
+
+        const eventsQuery = supabase
+          .from('events')
+          .select('event_type,product_id,event_source_url,gclid,fbp,fbc,value,created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .order('created_at', { ascending: false })
+          .limit(queryLimit)
+          .abortSignal(eventsController.signal);
+
+        const clicksQuery = supabase
+          .from('clicks_tracking')
+          .select('product_id,platform,shopee_subid,city,region,country,created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .order('created_at', { ascending: false })
+          .limit(queryLimit)
+          .abortSignal(clicksController.signal);
+
+        const conversionQuery = supabase
+          .from('shopee_conversions')
+          .select('order_id,actual_amount,commission_amount,sub_id1,product_name,checkout_time,created_at,checkout_status,order_status,purchase_sent')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .order('created_at', { ascending: false })
+          .limit(queryLimit)
+          .abortSignal(conversionsController.signal);
+
+        const result = await withTimeout(
           Promise.all([eventsQuery, clicksQuery, conversionQuery, dailyQuery]),
           REQUEST_TIMEOUT_MS,
           'Monitoramento demorou demais para responder. Tente um período menor.',
         );
+        eventsData = result[0].data as EventRow[] | null;
+        eventsErr = result[0].error;
+        clicksData = result[1].data as ClickRow[] | null;
+        clicksErr = result[1].error;
+        conversionsData = result[2].data as ConversionRow[] | null;
+        convErr = result[2].error;
+        dailyData = result[3].data as DailyRow[] | null;
+        dailyErr = result[3].error;
+      } else {
+        const result = await withTimeout(
+          Promise.all([dailyQuery]),
+          REQUEST_TIMEOUT_MS,
+          'Monitoramento demorou demais para responder. Tente um período menor.',
+        );
+        dailyData = result[0].data as DailyRow[] | null;
+        dailyErr = result[0].error;
+      }
 
       let eventRows = ((eventsData as EventRow[]) || []) as EventRow[];
       let clickRows = (clicksData || []) as ClickRow[];
@@ -368,8 +401,9 @@ export function PerformanceTab() {
       setClicks(clickRows);
       setConversions(conversionRows);
       setDailyRows(dayRows);
-      const reachedLimit =
-        eventRows.length >= queryLimit || clickRows.length >= queryLimit || conversionRows.length >= queryLimit;
+      const reachedLimit = shouldLoadDetailed
+        ? eventRows.length >= queryLimit || clickRows.length >= queryLimit || conversionRows.length >= queryLimit
+        : false;
       setIsTruncated(reachedLimit);
       if (reachedLimit) {
         warnings.push(
@@ -380,15 +414,17 @@ export function PerformanceTab() {
       }
 
       const productIds = new Set<string>();
-      eventRows.forEach((event) => {
-        if (event.product_id) productIds.add(event.product_id);
-      });
-      clickRows.forEach((click) => {
-        if (click.product_id) productIds.add(click.product_id);
-      });
+      if (shouldLoadDetailed) {
+        eventRows.forEach((event) => {
+          if (event.product_id) productIds.add(event.product_id);
+        });
+        clickRows.forEach((click) => {
+          if (click.product_id) productIds.add(click.product_id);
+        });
+      }
 
-      const ids = Array.from(productIds).slice(0, MAX_PRODUCT_LOOKUP_IDS);
-      if (productIds.size > MAX_PRODUCT_LOOKUP_IDS) {
+      const ids = shouldLoadDetailed ? Array.from(productIds).slice(0, MAX_PRODUCT_LOOKUP_IDS) : [];
+      if (shouldLoadDetailed && productIds.size > MAX_PRODUCT_LOOKUP_IDS) {
         warnings.push(
           `Lookup de produtos limitado a ${MAX_PRODUCT_LOOKUP_IDS.toLocaleString(
             'pt-BR',
@@ -416,8 +452,11 @@ export function PerformanceTab() {
         });
       }
       setProductsById(map);
+      if (!shouldLoadDetailed) {
+        warnings.push('Modo leve ativo: use "Carregar análise detalhada" para ranking por produto, origem e localização.');
+      }
       if (warnings.length) {
-        setErrorMessage(warnings.join(' '));
+        setWarningMessage(warnings.join(' '));
       }
       fetchHealth();
     } catch (err: any) {
@@ -758,6 +797,17 @@ export function PerformanceTab() {
             <button onClick={fetchAnalytics} className="ui-btn-secondary px-3 py-2 text-xs">
               Atualizar agora
             </button>
+            {!detailedMode && (
+              <button
+                onClick={() => {
+                  setDetailedMode(true);
+                  setTimeout(() => fetchAnalytics(), 0);
+                }}
+                className="ui-btn-secondary px-3 py-2 text-xs"
+              >
+                Carregar análise detalhada
+              </button>
+            )}
             <button onClick={handleExportCsv} className="ui-btn-secondary px-3 py-2 text-xs">
               <FileDown size={12} />
               Exportar CSV
@@ -845,7 +895,7 @@ export function PerformanceTab() {
             </div>
           </div>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
-            <MetricLine label="Supabase" value={health?.supabase === 'ok' ? 'Online' : 'Checar'} />
+            <MetricLine label="Banco de Dados" value={health?.supabase === 'ok' ? 'Online' : 'Checar'} />
             <MetricLine label="Alertas abertos" value={String(health?.open_alerts ?? '-')} />
             <MetricLine
               label="Último rollup"
@@ -885,6 +935,9 @@ export function PerformanceTab() {
 
       {errorMessage && (
         <div className="ui-card p-4 border border-red-200 bg-red-50 text-sm text-red-700">{errorMessage}</div>
+      )}
+      {!errorMessage && warningMessage && (
+        <div className="ui-card p-4 border border-amber-200 bg-amber-50 text-sm text-amber-800">{warningMessage}</div>
       )}
       {!errorMessage && isTruncated && (
         <div className="ui-card p-3 border border-amber-200 bg-amber-50 text-xs text-amber-800">
@@ -1050,15 +1103,38 @@ function InputDate({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
+
+  function openPicker() {
+    const input = inputRef.current as HTMLInputElement & { showPicker?: () => void };
+    if (!input) return;
+    if (typeof input.showPicker === 'function') {
+      input.showPicker();
+      return;
+    }
+    input.focus();
+  }
+
   return (
     <div className="space-y-1">
       <label className="text-[10px] uppercase tracking-[0.12em] text-slate-500 font-semibold">{label}</label>
-      <input
-        type="date"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full rounded-md border border-[#e1e1e1] bg-white px-3 text-sm outline-none focus:border-[#d0d0d0]"
-      />
+      <div className="relative">
+        <input
+          ref={inputRef}
+          type="date"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-10 w-full rounded-md border border-[#e1e1e1] bg-white px-3 pr-10 text-sm outline-none focus:border-[#d0d0d0]"
+        />
+        <button
+          type="button"
+          onClick={openPicker}
+          className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md border border-[#e7e7e7] bg-[#f7f7f7] text-slate-500 hover:bg-white"
+          title="Selecionar data"
+        >
+          <CalendarDays size={13} className="mx-auto" />
+        </button>
+      </div>
     </div>
   );
 }

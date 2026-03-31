@@ -40,12 +40,21 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnl
   }, [selfOnly, currentUser]);
 
   async function fetchUsers() {
+    setLoading(true);
     try {
-      const { data, error } = await supabase.from('profiles').select('*').order('updated_at', { ascending: false });
+      const { data, error } = (await Promise.race([
+        supabase.from('profiles').select('*').order('updated_at', { ascending: false }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('A consulta da equipe demorou demais.')), 12000),
+        ),
+      ])) as any;
       if (error) throw error;
       setUsers(data || []);
+      setError(null);
     } catch (err) {
       console.error('Error fetching users:', err);
+      setUsers([]);
+      setError(err instanceof Error ? err.message : 'Erro ao carregar equipe.');
     } finally {
       setLoading(false);
     }
@@ -185,6 +194,14 @@ export function UsersTab({ currentUser, selfOnly }: { currentUser?: any; selfOnl
       </div>
 
       <div className="ui-card overflow-hidden">
+        {error && (
+          <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700 flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button onClick={fetchUsers} className="ui-btn-secondary px-2 py-1 text-[11px]">
+              Recarregar
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left">
             <thead>
