@@ -19,7 +19,15 @@ export function AIKeysTab() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [search, setSearch] = useState('');
   const [newKey, setNewKey] = useState({ provider: 'gemini', key_value: '', quota_limit: 1500 });
+  const [savingKey, setSavingKey] = useState(false);
+  const [savingAISettings, setSavingAISettings] = useState(false);
   const [aiSettings, setAiSettings] = useState<any>({
+    ai_correct_titles: true,
+    ai_auto_category: true,
+    ai_caption_jokes: false,
+    ai_eco_mode: true,
+  });
+  const [savedAiSettings, setSavedAiSettings] = useState<any>({
     ai_correct_titles: true,
     ai_auto_category: true,
     ai_caption_jokes: false,
@@ -34,18 +42,49 @@ export function AIKeysTab() {
   async function fetchAISettings() {
     const { data } = await supabase.from('settings').select('*').eq('id', 'global').single();
     if (data) {
-      setAiSettings({
+      const next = {
         ai_correct_titles: data.ai_correct_titles ?? true,
         ai_auto_category: data.ai_auto_category ?? true,
         ai_caption_jokes: data.ai_caption_jokes ?? false,
         ai_eco_mode: data.ai_eco_mode ?? true,
-      });
+      };
+      setAiSettings(next);
+      setSavedAiSettings(next);
     }
   }
 
-  async function updateAISetting(field: string, value: boolean) {
+  function updateAISetting(field: string, value: boolean) {
     setAiSettings((prev: any) => ({ ...prev, [field]: value }));
-    await supabase.from('settings').update({ [field]: value }).eq('id', 'global');
+  }
+
+  const hasPendingAISettingsChanges =
+    JSON.stringify(aiSettings) !== JSON.stringify(savedAiSettings);
+
+  async function handleSaveAISettings() {
+    setSavingAISettings(true);
+    try {
+      const payload = {
+        id: 'global',
+        ai_correct_titles: !!aiSettings.ai_correct_titles,
+        ai_auto_category: !!aiSettings.ai_auto_category,
+        ai_caption_jokes: !!aiSettings.ai_caption_jokes,
+        ai_eco_mode: !!aiSettings.ai_eco_mode,
+      };
+
+      const { error } = await supabase.from('settings').upsert(payload);
+      if (error) throw error;
+
+      setSavedAiSettings({
+        ai_correct_titles: payload.ai_correct_titles,
+        ai_auto_category: payload.ai_auto_category,
+        ai_caption_jokes: payload.ai_caption_jokes,
+        ai_eco_mode: payload.ai_eco_mode,
+      });
+    } catch (error: any) {
+      alert(`Erro ao salvar automação IA: ${error?.message || 'Erro desconhecido'}`);
+    } finally {
+      setSavingAISettings(false);
+    }
   }
 
   async function fetchKeys() {
@@ -57,15 +96,36 @@ export function AIKeysTab() {
 
   async function handleAddKey(e: React.FormEvent) {
     e.preventDefault();
-    if (!newKey.key_value) return;
-    const { error } = await supabase.from('ai_keys').insert([newKey]);
-    if (error) {
-      alert('Erro ao adicionar chave: ' + error.message);
+    if (!newKey.key_value?.trim()) {
+      alert('Informe o valor da chave IA.');
       return;
     }
-    setShowAddModal(false);
-    setNewKey({ provider: 'gemini', key_value: '', quota_limit: 1500 });
-    fetchKeys();
+
+    setSavingKey(true);
+    try {
+      const response = await fetch('/api/ai-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: newKey.provider,
+          key_value: newKey.key_value.trim(),
+          quota_limit: newKey.quota_limit,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result?.error || 'Falha ao salvar chave IA.');
+      }
+
+      setShowAddModal(false);
+      setNewKey({ provider: 'gemini', key_value: '', quota_limit: 1500 });
+      fetchKeys();
+    } catch (error: any) {
+      alert('Erro ao adicionar chave: ' + (error?.message || 'Erro desconhecido'));
+    } finally {
+      setSavingKey(false);
+    }
   }
 
   async function toggleStatus(id: string, currentStatus: string) {
@@ -123,6 +183,23 @@ export function AIKeysTab() {
       </div>
 
       <div className="ui-card p-4 space-y-3">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <button
+            onClick={handleSaveAISettings}
+            disabled={!hasPendingAISettingsChanges || savingAISettings}
+            className="ui-btn-secondary px-3 py-2 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {savingAISettings ? (
+              <>
+                <Loader2 size={12} className="animate-spin" /> Salvando...
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={12} /> Salvar alterações
+              </>
+            )}
+          </button>
+        </div>
         <h3 className="text-sm font-semibold text-slate-900">Automação IA</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           <ToggleRow label="Corrigir títulos" field="ai_correct_titles" aiSettings={aiSettings} onToggle={updateAISetting} />
@@ -237,8 +314,8 @@ export function AIKeysTab() {
                     className="w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-3 py-2 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white min-h-[90px]"
                   />
                 </div>
-                <button type="submit" className="ui-btn-primary w-full px-4 py-2.5 text-sm hover:bg-slate-800">
-                  <Key size={16} /> Salvar chave
+                <button type="submit" disabled={savingKey} className="ui-btn-primary w-full px-4 py-2.5 text-sm hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed">
+                  {savingKey ? <Loader2 size={16} className="animate-spin" /> : <Key size={16} />} {savingKey ? 'Salvando...' : 'Salvar chave'}
                 </button>
               </form>
             </motion.div>
