@@ -33,6 +33,7 @@ export function AIKeysTab() {
     ai_caption_jokes: false,
     ai_eco_mode: true,
   });
+  const [keysError, setKeysError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchKeys();
@@ -63,23 +64,49 @@ export function AIKeysTab() {
   async function handleSaveAISettings() {
     setSavingAISettings(true);
     try {
-      const payload = {
-        id: 'global',
+      // Garante registro base
+      await supabase.from('settings').upsert({ id: 'global' });
+
+      const fieldsToSave = {
         ai_correct_titles: !!aiSettings.ai_correct_titles,
         ai_auto_category: !!aiSettings.ai_auto_category,
         ai_caption_jokes: !!aiSettings.ai_caption_jokes,
         ai_eco_mode: !!aiSettings.ai_eco_mode,
       };
 
-      const { error } = await supabase.from('settings').upsert(payload);
-      if (error) throw error;
+      const nextSaved = { ...savedAiSettings };
+      const missingColumns: string[] = [];
 
-      setSavedAiSettings({
-        ai_correct_titles: payload.ai_correct_titles,
-        ai_auto_category: payload.ai_auto_category,
-        ai_caption_jokes: payload.ai_caption_jokes,
-        ai_eco_mode: payload.ai_eco_mode,
-      });
+      for (const [field, value] of Object.entries(fieldsToSave)) {
+        const { error } = await supabase.from('settings').update({ [field]: value }).eq('id', 'global');
+
+        if (error) {
+          const message = String(error.message || '');
+          const missingMatch = message.match(/Could not find the '([^']+)' column/);
+          if (missingMatch?.[1]) {
+            missingColumns.push(missingMatch[1]);
+            continue;
+          }
+          throw error;
+        }
+
+        (nextSaved as any)[field] = value;
+      }
+
+      setSavedAiSettings(nextSaved);
+      setAiSettings(nextSaved);
+
+      if (missingColumns.length > 0) {
+        const uniqueCols = Array.from(new Set(missingColumns));
+        const sql = uniqueCols
+          .map((col) => `alter table public.settings add column if not exists ${col} boolean default false;`)
+          .join('\n');
+        alert(
+          `Algumas colunas ainda não existem no Supabase e não puderam ser salvas:\n- ${uniqueCols.join(
+            '\n- ',
+          )}\n\nRode este SQL no Supabase:\n${sql}`,
+        );
+      }
     } catch (error: any) {
       alert(`Erro ao salvar automação IA: ${error?.message || 'Erro desconhecido'}`);
     } finally {
@@ -89,9 +116,16 @@ export function AIKeysTab() {
 
   async function fetchKeys() {
     setLoading(true);
-    const { data, error } = await supabase.from('ai_keys').select('*').order('created_at', { ascending: false });
-    if (!error && data) setKeys(data as AIKey[]);
-    setLoading(false);
+    setKeysError(null);
+    try {
+      const { data, error } = await supabase.from('ai_keys').select('*').order('created_at', { ascending: false });
+      if (error) throw error;
+      if (data) setKeys(data as AIKey[]);
+    } catch (error: any) {
+      setKeysError(error?.message || 'Falha ao carregar chaves de IA.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleAddKey(e: React.FormEvent) {
@@ -103,13 +137,19 @@ export function AIKeysTab() {
 
     setSavingKey(true);
     try {
+      const draftKey = {
+        provider: newKey.provider,
+        key_value: newKey.key_value.trim(),
+        quota_limit: newKey.quota_limit,
+      };
+
       const response = await fetch('/api/ai-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          provider: newKey.provider,
-          key_value: newKey.key_value.trim(),
-          quota_limit: newKey.quota_limit,
+          provider: draftKey.provider,
+          key_value: draftKey.key_value,
+          quota_limit: draftKey.quota_limit,
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -118,9 +158,25 @@ export function AIKeysTab() {
         throw new Error(result?.error || 'Falha ao salvar chave IA.');
       }
 
+      // Atualização imediata da tabela sem depender de refresh da página.
+      const createdKey = {
+        id: result?.key?.id || crypto.randomUUID(),
+        provider: result?.key?.provider || draftKey.provider,
+        key_value: draftKey.key_value,
+        status: result?.key?.status || 'active',
+        usage_count: result?.key?.usage_count || 0,
+        quota_limit: result?.key?.quota_limit || draftKey.quota_limit,
+      } as AIKey;
+      setKeys((prev) => [createdKey, ...prev]);
+      setSearch('');
+
       setShowAddModal(false);
       setNewKey({ provider: 'gemini', key_value: '', quota_limit: 1500 });
-      fetchKeys();
+      // Sincroniza com banco para evitar qualquer divergência de estado local.
+      await fetchKeys();
+      setTimeout(() => {
+        fetchKeys();
+      }, 500);
     } catch (error: any) {
       alert('Erro ao adicionar chave: ' + (error?.message || 'Erro desconhecido'));
     } finally {
@@ -165,6 +221,12 @@ export function AIKeysTab() {
         <StatCard label="Ativas" value={stats.active} />
         <StatCard label="Cota estourada" value={stats.quota_hit} />
       </div>
+
+      {keysError && (
+        <div className="ui-card p-3 border border-red-200 bg-red-50 text-xs text-red-700">
+          {keysError}
+        </div>
+      )}
 
       <div className="ui-card p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="relative w-full md:w-96">

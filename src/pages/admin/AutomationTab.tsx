@@ -5,6 +5,7 @@ import { Check, Loader2, Save, Zap } from 'lucide-react';
 export function AutomationTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [settings, setSettings] = useState({
     active: false,
     interval: 10,
@@ -19,17 +20,24 @@ export function AutomationTab() {
 
   async function fetchSettings() {
     setLoading(true);
-    const { data } = await supabase.from('automation_settings').select('*').eq('id', 'shopee_bot').single();
-    if (data) {
-      setSettings({
-        active: data.is_active,
-        interval: data.interval_min,
-        min_commission: data.min_commission,
-        post_whatsapp: data.post_whatsapp,
-        post_telegram: data.post_telegram,
-      });
+    setErrorMessage(null);
+    try {
+      const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'shopee_bot').single();
+      if (error) throw error;
+      if (data) {
+        setSettings({
+          active: data.is_active,
+          interval: data.interval_min,
+          min_commission: data.min_commission,
+          post_whatsapp: data.post_whatsapp,
+          post_telegram: data.post_telegram,
+        });
+      }
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Falha ao carregar automação.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   async function handleSave() {
@@ -60,6 +68,11 @@ export function AutomationTab() {
 
   return (
     <div className="space-y-4 max-w-4xl">
+      {errorMessage && (
+        <div className="ui-card p-3 border border-red-200 bg-red-50 text-xs text-red-700">
+          {errorMessage}
+        </div>
+      )}
       <div className="ui-card p-4 flex items-start justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">

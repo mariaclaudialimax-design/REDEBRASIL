@@ -24,14 +24,17 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const pageSize = 30;
 
   useEffect(() => {
     fetchProducts();
-  }, []);
+  }, [currentPage, searchTerm]);
 
   useEffect(() => {
     if (importData) {
@@ -54,9 +57,23 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   async function fetchProducts() {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+      const from = (currentPage - 1) * pageSize;
+      const to = from + pageSize - 1;
+      let query = supabase
+        .from('products')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(from, to);
+
+      const cleanSearch = searchTerm.trim();
+      if (cleanSearch) {
+        query = query.ilike('name', `%${cleanSearch}%`);
+      }
+
+      const { data, error, count } = await query;
       if (error) throw error;
       if (data) setProducts(data);
+      setTotalCount(count || 0);
     } catch (err: any) {
       alert('Erro ao carregar produtos.');
       console.error(err);
@@ -163,6 +180,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
       setIsModalOpen(false);
       setEditingProduct(null);
+      setCurrentPage(1);
       await fetchProducts();
     } catch (err: any) {
       alert('Erro ao salvar produto: ' + (err.message || 'Erro desconhecido'));
@@ -183,7 +201,8 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     }
   }
 
-  const filteredProducts = products.filter((p) => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const filteredProducts = products;
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -193,7 +212,10 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Buscar produtos..."
             className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] pl-9 pr-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white"
           />
@@ -287,6 +309,30 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="border-t border-[#efefef] px-5 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-xs text-slate-500">
+            Mostrando {filteredProducts.length} de {totalCount} produtos
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+              disabled={currentPage <= 1 || loading}
+              className="ui-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Anterior
+            </button>
+            <span className="text-xs text-slate-600">
+              Página {currentPage} de {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+              disabled={currentPage >= totalPages || loading}
+              className="ui-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Próxima
+            </button>
+          </div>
         </div>
         {loading && !isModalOpen && (
           <div className="py-24 flex justify-center">
