@@ -241,7 +241,7 @@ export function ProductDetail() {
                         <div className="fixed inset-0 z-[-1]" onClick={() => setShowShareMenu(false)} />
                         <button
                           onClick={() => {
-                            const text = `${product.name} - R$ ${product.price.toLocaleString('pt-BR')}\n${window.location.origin}/r/${product.id.substring(0, 8)}`;
+                            const text = `${product.name} - R$ ${product.price.toLocaleString('pt-BR')}\n${window.location.origin}/r/${product.id}`;
                             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                             setShowShareMenu(false);
                           }}
@@ -251,7 +251,7 @@ export function ProductDetail() {
                         </button>
                         <button
                           onClick={() => {
-                            navigator.clipboard.writeText(`${window.location.origin}/r/${product.id.substring(0, 8)}`);
+                            navigator.clipboard.writeText(`${window.location.origin}/r/${product.id}`);
                             setShowShareMenu(false);
                           }}
                           className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f6f6f6]"

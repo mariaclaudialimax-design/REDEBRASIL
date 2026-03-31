@@ -17,21 +17,42 @@ export function Redirect() {
     async function loadProduct() {
       if (!id) return;
 
+      const normalizedId = String(id).trim().toLowerCase();
+
       const { data, error } = await supabase
         .from('products')
         .select('id,affiliate_url,product_link,name,price,coupon_code,platform')
-        .or(`id.eq.${id},id.ilike.${id}%`)
+        .eq('id', normalizedId)
         .single();
 
-      if (error || !data) {
+      let resolvedProduct = data;
+
+      if ((error || !data) && normalizedId.length >= 6 && normalizedId.length < 36) {
+        const { data: recentProducts } = await supabase
+          .from('products')
+          .select('id,affiliate_url,product_link,name,price,coupon_code,platform')
+          .order('created_at', { ascending: false })
+          .limit(800);
+
+        if (Array.isArray(recentProducts)) {
+          resolvedProduct =
+            recentProducts.find((item) =>
+              String(item.id || '')
+                .toLowerCase()
+                .startsWith(normalizedId)
+            ) || null;
+        }
+      }
+
+      if (!resolvedProduct) {
         setError(true);
         setTimeout(() => navigate('/'), 2500);
         return;
       }
 
-      setProduct(data);
-      setCountdown(data.coupon_code ? 5 : 2);
-      setRedirectUrl(`/api/redirect?id=${data.id}`);
+      setProduct(resolvedProduct);
+      setCountdown(resolvedProduct.coupon_code ? 5 : 2);
+      setRedirectUrl(`/api/redirect?id=${resolvedProduct.id}`);
     }
 
     loadProduct();
