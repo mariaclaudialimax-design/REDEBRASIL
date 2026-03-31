@@ -177,11 +177,22 @@ export function PerformanceTab() {
       const [{ data: eventsData, error: eventsErr }, { data: clicksData, error: clicksErr }, { data: conversionsData, error: convErr }] =
         await Promise.all([eventsQuery, clicksQuery, conversionQuery]);
 
-      if (eventsErr) throw eventsErr;
+      const warnings: string[] = [];
+      if (eventsErr) {
+        const isMissingEventsTable =
+          String((eventsErr as any)?.message || '').includes("Could not find the table 'public.events'") ||
+          String((eventsErr as any)?.code || '') === 'PGRST205';
+
+        if (isMissingEventsTable) {
+          warnings.push('Tabela "events" não encontrada no ambiente atual. Métricas de page view/view/click usarão fallback parcial.');
+        } else {
+          throw eventsErr;
+        }
+      }
       if (clicksErr) throw clicksErr;
       if (convErr) throw convErr;
 
-      const eventRows = (eventsData || []) as EventRow[];
+      const eventRows = ((eventsData as EventRow[]) || []) as EventRow[];
       const clickRows = (clicksData || []) as ClickRow[];
       const conversionRows = (conversionsData || []) as ConversionRow[];
 
@@ -211,6 +222,9 @@ export function PerformanceTab() {
         });
       }
       setProductsById(map);
+      if (warnings.length) {
+        setErrorMessage(warnings.join(' '));
+      }
     } catch (err: any) {
       console.error('[PerformanceTab] analytics error:', err);
       setErrorMessage(err?.message || 'Erro ao carregar dados de analytics.');
