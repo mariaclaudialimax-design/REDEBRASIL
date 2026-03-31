@@ -49,7 +49,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
 
         <div className="min-w-0 flex-1">
           <Link to={productPath} className="block">
-            <h3 className="line-clamp-2 text-[14px] md:text-[15px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-blue-700">
+            <h3 className="line-clamp-2 capitalize text-[14px] md:text-[15px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-blue-700">
               {product.name}
             </h3>
           </Link>

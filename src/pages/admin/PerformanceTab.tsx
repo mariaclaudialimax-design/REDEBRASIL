@@ -187,6 +187,69 @@ function csvRow(values: unknown[]) {
   return values.map(csvEscape).join(';');
 }
 
+function getSupabaseEdgeBaseUrl() {
+  const explicit = String((import.meta as any).env?.VITE_SUPABASE_FUNCTIONS_URL || '').trim();
+  if (explicit) return explicit.replace(/\/$/, '');
+  const supabaseUrl = String((import.meta as any).env?.VITE_SUPABASE_URL || '').trim();
+  if (!supabaseUrl) return '';
+  try {
+    const parsed = new URL(supabaseUrl);
+    const host = parsed.host;
+    if (!host.endsWith('.supabase.co')) return '';
+    const projectRef = host.replace('.supabase.co', '');
+    return `https://${projectRef}.functions.supabase.co`;
+  } catch {
+    return '';
+  }
+}
+
+async function fetchAdminJsonWithFallback(pathAndQuery: string, signal?: AbortSignal) {
+  const normalizedPath = pathAndQuery.startsWith('/') ? pathAndQuery : `/${pathAndQuery}`;
+  const cloudflareUrl = `/api${normalizedPath}`;
+  const edgeBase = getSupabaseEdgeBaseUrl();
+  const edgeUrl = edgeBase ? `${edgeBase}${normalizedPath}` : '';
+
+  const tryParse = async (response: Response) => {
+    const payload = await response.json().catch(() => ({}));
+    return { response, payload };
+  };
+
+  try {
+    const cfResponse = await fetch(cloudflareUrl, { cache: 'no-store', signal });
+    const { response, payload } = await tryParse(cfResponse);
+    if (response.ok && payload?.success !== false) {
+      return payload;
+    }
+    if (!edgeUrl) {
+      throw new Error(payload?.error || `Falha em ${cloudflareUrl}`);
+    }
+  } catch (firstErr) {
+    if (!edgeUrl) {
+      throw firstErr;
+    }
+  }
+
+  const session = await supabase.auth.getSession();
+  const accessToken = session?.data?.session?.access_token || '';
+  const edgeHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (accessToken) edgeHeaders.Authorization = `Bearer ${accessToken}`;
+  const anonKey = String((import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '');
+  if (anonKey) edgeHeaders.apikey = anonKey;
+
+  const edgeResponse = await fetch(edgeUrl, {
+    cache: 'no-store',
+    signal,
+    headers: edgeHeaders,
+  });
+  const { response, payload } = await tryParse(edgeResponse);
+  if (response.ok && payload?.success !== false) {
+    return payload;
+  }
+  throw new Error(payload?.error || `Falha ao carregar ${normalizedPath} em Cloudflare e Supabase Edge.`);
+}
+
 const MAX_PRODUCT_LOOKUP_IDS = 1500;
 const REQUEST_TIMEOUT_MS = 12000;
 
@@ -244,7 +307,7 @@ export function PerformanceTab() {
   const [toDate, setToDate] = useState('');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all');
-  const [detailedMode, setDetailedMode] = useState(false);
+  const [detailedMode, setDetailedMode] = useState(true);
 
   const [events, setEvents] = useState<EventRow[]>([]);
   const [clicks, setClicks] = useState<ClickRow[]>([]);
@@ -359,23 +422,15 @@ export function PerformanceTab() {
         const conversionsController = new AbortController();
         activeControllersRef.current.push(eventsController, clicksController, conversionsController);
 
-        const eventsQuery = supabase
-          .from('events')
-          .select('event_type,product_id,event_source_url,gclid,fbp,fbc,value,created_at')
-          .gte('created_at', startIso)
-          .lte('created_at', endIso)
-          .order('created_at', { ascending: false })
-          .limit(queryLimit)
-          .abortSignal(eventsController.signal);
+        const eventsQuery = fetchAdminJsonWithFallback(
+          `/admin-events?from=${encodeURIComponent(startIso)}&to=${encodeURIComponent(endIso)}&limit=${queryLimit}`,
+          eventsController.signal,
+        );
 
-        const clicksQuery = supabase
-          .from('clicks_tracking')
-          .select('product_id,platform,shopee_subid,city,region,country,created_at')
-          .gte('created_at', startIso)
-          .lte('created_at', endIso)
-          .order('created_at', { ascending: false })
-          .limit(queryLimit)
-          .abortSignal(clicksController.signal);
+        const clicksQuery = fetchAdminJsonWithFallback(
+          `/admin-clicks?from=${encodeURIComponent(startIso)}&to=${encodeURIComponent(endIso)}&limit=${queryLimit}`,
+          clicksController.signal,
+        );
 
         const conversionQuery = supabase
           .from('shopee_conversions')
@@ -394,10 +449,12 @@ export function PerformanceTab() {
             activeControllersRef.current.forEach((controller) => controller.abort());
           },
         );
-        eventsData = result[0].data as EventRow[] | null;
-        eventsErr = result[0].error;
-        clicksData = result[1].data as ClickRow[] | null;
-        clicksErr = result[1].error;
+        const eventsPayload = (result[0] || {}) as any;
+        const clicksPayload = (result[1] || {}) as any;
+        eventsData = (eventsPayload?.data || []) as EventRow[];
+        clicksData = (clicksPayload?.data || []) as ClickRow[];
+        eventsErr = eventsPayload?.success === false ? { message: eventsPayload?.error || 'Falha ao carregar events.' } : null;
+        clicksErr = clicksPayload?.success === false ? { message: clicksPayload?.error || 'Falha ao carregar clicks_tracking.' } : null;
         conversionsData = result[2].data as ConversionRow[] | null;
         convErr = result[2].error;
         dailyData = result[3].data as DailyRow[] | null;
@@ -469,14 +526,7 @@ export function PerformanceTab() {
             ? startIso
             : new Date(`${todayKey}T00:00:00`).toISOString();
 
-        const [
-          pageViewsResp,
-          viewContentResp,
-          ctaResp,
-          leadResp,
-          redirectsResp,
-          purchaseResp,
-        ] = await withTimeout(
+        const [pageViewsResp, viewContentResp, ctaResp, leadResp, redirectsResp, purchaseResp] = await withTimeout(
           Promise.all([
             supabase
               .from('events')
@@ -506,12 +556,10 @@ export function PerformanceTab() {
               .gte('created_at', fallbackStartIso)
               .lte('created_at', endIso)
               .abortSignal(fallbackController.signal),
-            supabase
-              .from('clicks_tracking')
-              .select('product_id', { count: 'exact', head: true })
-              .gte('created_at', fallbackStartIso)
-              .lte('created_at', endIso)
-              .abortSignal(fallbackController.signal),
+            fetchAdminJsonWithFallback(
+              `/admin-clicks?from=${encodeURIComponent(fallbackStartIso)}&to=${encodeURIComponent(endIso)}&count_only=1`,
+              fallbackController.signal,
+            ),
             supabase
               .from('shopee_conversions')
               .select('actual_amount,commission_amount', { count: 'exact' })
@@ -532,7 +580,11 @@ export function PerformanceTab() {
         const viewContent = Number(viewContentResp.count || 0);
         const ctaClicks = Number(ctaResp.count || 0);
         const leads = Number(leadResp.count || 0);
-        const redirectClicks = Number(redirectsResp.count || 0);
+        const redirectsPayload = (redirectsResp || {}) as any;
+        const redirectClicks = redirectsPayload?.success === false ? 0 : Number(redirectsPayload?.count || 0);
+        if (redirectsPayload?.success === false) {
+          warnings.push('Não foi possível carregar contagem de redirects em tempo real.');
+        }
         const purchaseRows = (purchaseResp.data || []) as Array<{ actual_amount: number | null; commission_amount: number | null }>;
         const purchases = Number(purchaseResp.count || purchaseRows.length || 0);
         const revenue = purchaseRows.reduce((sum, row) => sum + Number(row.actual_amount || 0), 0);
@@ -839,11 +891,18 @@ export function PerformanceTab() {
 
   const topProducts = useMemo(() => {
     const clicksByProduct = new Map<string, number>();
+    const viewsByProduct = new Map<string, number>();
     filteredEvents
       .filter((event) => event.event_type === 'click' && event.product_id)
       .forEach((event) => {
         const productId = event.product_id as string;
         clicksByProduct.set(productId, (clicksByProduct.get(productId) || 0) + 1);
+      });
+    filteredEvents
+      .filter((event) => event.event_type === 'view' && event.product_id)
+      .forEach((event) => {
+        const productId = event.product_id as string;
+        viewsByProduct.set(productId, (viewsByProduct.get(productId) || 0) + 1);
       });
 
     const purchasesByProduct = new Map<string, number>();
@@ -854,14 +913,30 @@ export function PerformanceTab() {
       purchasesByProduct.set(click.product_id, (purchasesByProduct.get(click.product_id) || 0) + 1);
     });
 
-    return Array.from(clicksByProduct.entries())
-      .map(([productId, totalClicks]) => ({
+    const productIds = new Set<string>([
+      ...Array.from(clicksByProduct.keys()),
+      ...Array.from(viewsByProduct.keys()),
+      ...Array.from(purchasesByProduct.keys()),
+    ]);
+
+    return Array.from(productIds.values())
+      .map((productId) => {
+        const totalClicks = clicksByProduct.get(productId) || 0;
+        const totalViews = viewsByProduct.get(productId) || 0;
+        const totalEngagement = totalClicks > 0 ? totalClicks : totalViews;
+        return {
         productId,
+        totalViews,
         totalClicks,
+        totalEngagement,
         totalPurchases: purchasesByProduct.get(productId) || 0,
         product: productsById[productId],
-      }))
-      .sort((a, b) => b.totalClicks - a.totalClicks)
+      };
+      })
+      .sort((a, b) => {
+        if (b.totalEngagement !== a.totalEngagement) return b.totalEngagement - a.totalEngagement;
+        return b.totalPurchases - a.totalPurchases;
+      })
       .slice(0, 12);
   }, [filteredEvents, filteredClicks, conversionBySubId, productsById]);
 
@@ -921,14 +996,14 @@ export function PerformanceTab() {
     lines.push('');
 
     lines.push(csvRow(['Top produtos']));
-    lines.push(csvRow(['Produto', 'Plataforma', 'Cliques CTA', 'Compras atribuídas', 'Taxa']));
+    lines.push(csvRow(['Produto', 'Plataforma', 'CTA/Visitas', 'Compras atribuídas', 'Taxa']));
     topProducts.forEach((row) => {
-      const rate = row.totalClicks > 0 ? (row.totalPurchases / row.totalClicks) * 100 : 0;
+      const rate = row.totalEngagement > 0 ? (row.totalPurchases / row.totalEngagement) * 100 : 0;
       lines.push(
         csvRow([
           row.product?.name || row.productId,
           row.product?.platform || '-',
-          row.totalClicks,
+          `${row.totalClicks}/${row.totalViews}`,
           row.totalPurchases,
           formatPercent(rate),
         ]),
@@ -978,22 +1053,6 @@ export function PerformanceTab() {
             <button onClick={fetchAnalytics} className="ui-btn-secondary px-3 py-2 text-xs">
               Atualizar agora
             </button>
-            {!detailedMode && (
-              <span className="text-[11px] text-slate-500 px-2 py-1 rounded-md border border-[#e7e7e7] bg-[#f8f8f8]">
-                Modo leve ativo
-              </span>
-            )}
-            {!detailedMode && (
-              <button
-                onClick={() => {
-                  setDetailedMode(true);
-                  setTimeout(() => fetchAnalytics(), 0);
-                }}
-                className="ui-btn-secondary px-3 py-2 text-xs"
-              >
-                Carregar análise detalhada
-              </button>
-            )}
             <button onClick={handleExportCsv} className="ui-btn-secondary px-3 py-2 text-xs">
               <FileDown size={12} />
               Exportar CSV
@@ -1226,7 +1285,7 @@ export function PerformanceTab() {
               <tr className="border-b border-[#efefef] bg-[#fafafa]">
                 <th className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-slate-400 font-semibold">Produto</th>
                 <th className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-slate-400 font-semibold">Plataforma</th>
-                <th className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-slate-400 font-semibold">Cliques CTA</th>
+                <th className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-slate-400 font-semibold">CTA/Visitas</th>
                 <th className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-slate-400 font-semibold">Compras atribuídas</th>
                 <th className="px-4 py-3 text-[10px] uppercase tracking-[0.14em] text-slate-400 font-semibold">Taxa</th>
               </tr>
@@ -1240,14 +1299,16 @@ export function PerformanceTab() {
                 </tr>
               ) : (
                 topProducts.map((row) => {
-                  const rate = row.totalClicks > 0 ? (row.totalPurchases / row.totalClicks) * 100 : 0;
+                  const rate = row.totalEngagement > 0 ? (row.totalPurchases / row.totalEngagement) * 100 : 0;
                   return (
                     <tr key={row.productId} className="hover:bg-[#fafafa]">
                       <td className="px-4 py-3 text-sm text-slate-900 font-semibold max-w-[440px] truncate">
                         {row.product?.name || row.productId}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600 capitalize">{row.product?.platform || '-'}</td>
-                      <td className="px-4 py-3 text-sm text-slate-900">{row.totalClicks.toLocaleString('pt-BR')}</td>
+                      <td className="px-4 py-3 text-sm text-slate-900">
+                        {row.totalClicks.toLocaleString('pt-BR')} / {row.totalViews.toLocaleString('pt-BR')}
+                      </td>
                       <td className="px-4 py-3 text-sm text-slate-900">{row.totalPurchases.toLocaleString('pt-BR')}</td>
                       <td className="px-4 py-3 text-sm text-slate-900">{rate.toFixed(2)}%</td>
                     </tr>

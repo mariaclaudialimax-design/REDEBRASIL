@@ -16,6 +16,26 @@ export function getUrlParam(param: string): string | null {
   return new URLSearchParams(window.location.search).get(param);
 }
 
+function getAttributionParam(param: string): string | null {
+  return getUrlParam(param) || getCookie(param);
+}
+
+function buildTrackedUrl(): string {
+  try {
+    const current = new URL(window.location.href);
+    const paramsToCarry = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid'];
+    paramsToCarry.forEach((key) => {
+      if (!current.searchParams.get(key)) {
+        const value = getAttributionParam(key);
+        if (value) current.searchParams.set(key, value);
+      }
+    });
+    return current.toString();
+  } catch {
+    return window.location.href;
+  }
+}
+
 export function generateFbc(fbclid: string): string {
   const timestamp = Date.now();
   return `fb.1.${timestamp}.${fbclid}`;
@@ -156,6 +176,7 @@ export async function trackEvent(data: { product: any; event_type: 'view' | 'cli
   }
 
   try {
+    const trackedUrl = buildTrackedUrl();
     await fetch('/api/track', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -164,7 +185,7 @@ export async function trackEvent(data: { product: any; event_type: 'view' | 'cli
         product_id: product?.id,
         product_name: product?.name,
         event_type: data.event_type,
-        event_source_url: window.location.href,
+        event_source_url: trackedUrl,
         gclid,
         ga_client_id,
         fbp,
@@ -235,13 +256,14 @@ export async function trackPageView(url: string) {
   }
 
   try {
+    const trackedUrl = buildTrackedUrl();
     await fetch('/api/track', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         event_id,
         event_type: 'page_view',
-        event_source_url: window.location.href,
+        event_source_url: trackedUrl,
         gclid: getCookie('gclid') || getUrlParam('gclid'),
         ga_client_id,
         fbp,
@@ -275,6 +297,7 @@ export async function trackWhatsAppClick() {
   }
 
   try {
+    const trackedUrl = buildTrackedUrl();
     await fetch('/api/track', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -282,7 +305,7 @@ export async function trackWhatsAppClick() {
         event_id,
         event_type: 'lead',
         product_name: 'WhatsApp Group',
-        event_source_url: window.location.href,
+        event_source_url: trackedUrl,
         gclid: getCookie('gclid') || getUrlParam('gclid'),
         ga_client_id: getGaClientId(),
         fbp: getFbp(),

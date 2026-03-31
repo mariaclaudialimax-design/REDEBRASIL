@@ -302,7 +302,7 @@ function SpotlightDealCard({ product }: { product: Product }) {
             <Flame size={12} className="text-[var(--color-cta)]" />
             Oferta em destaque
           </div>
-          <h3 className="line-clamp-3 text-[1.4rem] md:text-[1.95rem] leading-[1.02] font-semibold tracking-tight text-slate-900">
+          <h3 className="line-clamp-3 capitalize text-[1.4rem] md:text-[1.95rem] leading-[1.02] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
           <div className="flex items-center gap-1.5">
@@ -337,7 +337,7 @@ function QuickDealCard({ product }: { product: Product }) {
         <img src={product.image_url} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="line-clamp-2 text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-blue-600">
+        <h3 className="line-clamp-2 capitalize text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-blue-600">
           {product.name}
         </h3>
         <div className="mt-0.5 flex items-center gap-1.5">

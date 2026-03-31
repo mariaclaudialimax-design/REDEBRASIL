@@ -71,18 +71,40 @@ export async function onRequestPost(context) {
     const gaApiSecret = settings.ga_api_secret || context.env.GA4_API_SECRET;
 
     // 1. Salvar no Supabase
-    await fetch(`${context.env.SUPABASE_URL}/rest/v1/events`, {
-      method: "POST",
-      headers: {
-        "apikey": context.env.SUPABASE_SERVICE_KEY,
-        "Authorization": `Bearer ${context.env.SUPABASE_SERVICE_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        product_id, event_type, gclid, fbp, fbc, user_agent, ip, city, region, country,
-        user_id: external_id, email, value, currency, event_id
-      })
-    });
+    async function insertEvent(payload) {
+      const response = await fetch(`${context.env.SUPABASE_URL}/rest/v1/events`, {
+        method: "POST",
+        headers: {
+          "apikey": context.env.SUPABASE_SERVICE_KEY,
+          "Authorization": `Bearer ${context.env.SUPABASE_SERVICE_KEY}`,
+          "Content-Type": "application/json",
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify(payload)
+      });
+      if (response.ok) return true;
+      const errorText = await response.text().catch(() => "");
+      return { ok: false, errorText };
+    }
+
+    const basePayload = {
+      product_id, event_type, gclid, fbp, fbc, user_agent, ip, city, region, country,
+      user_id: external_id, email, value, currency, event_id
+    };
+
+    const fullPayload = {
+      ...basePayload,
+      event_source_url: event_source_url || null,
+      ga_client_id: ga_client_id || null,
+    };
+
+    const insertResult = await insertEvent(fullPayload);
+    if (insertResult !== true) {
+      const fallbackResult = await insertEvent(basePayload);
+      if (fallbackResult !== true) {
+        console.error('[track] failed to persist event:', insertResult.errorText || fallbackResult.errorText || 'unknown');
+      }
+    }
 
     // Helper function for SHA-256
     async function hash(string) {
