@@ -39,6 +39,14 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function shortGroupSuffix(groupJid) {
+  return String(groupJid || '')
+    .replace(/@g\.us$/i, '')
+    .replace(/[^a-z0-9]+/gi, '')
+    .slice(-6)
+    .toLowerCase();
+}
+
 function arrayBufferToBase64(arrayBuffer) {
   let binary = '';
   const bytes = new Uint8Array(arrayBuffer);
@@ -543,9 +551,28 @@ export async function replaceWhatsappParticipants(env, groupJid, participants, s
 
 export async function updateWhatsappGroupRecord(env, groupJid, changes) {
   const supabase = getSupabaseAdmin(env);
+  const requestedSlug = changes.slug || slugify(changes.public_title || changes.subject);
+  let resolvedSlug = requestedSlug || null;
+
+  if (resolvedSlug) {
+    const { data: conflictingGroups, error: slugError } = await supabase
+      .from('whatsapp_groups')
+      .select('group_jid')
+      .eq('slug', resolvedSlug)
+      .neq('group_jid', groupJid)
+      .limit(1);
+
+    if (slugError) throw slugError;
+
+    if (conflictingGroups?.length) {
+      const suffix = shortGroupSuffix(groupJid);
+      resolvedSlug = slugify(`${resolvedSlug}-${suffix}`) || `${resolvedSlug}-${suffix}`;
+    }
+  }
+
   const payload = {
     subject: changes.subject,
-    slug: changes.slug || slugify(changes.public_title || changes.subject),
+    slug: resolvedSlug,
     public_title: changes.public_title ?? changes.subject,
     public_description: changes.public_description ?? changes.description ?? null,
     description: changes.description ?? null,

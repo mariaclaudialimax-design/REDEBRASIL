@@ -164,44 +164,56 @@ export async function onRequestPost(context) {
 
       for (const preset of presets) {
         const subject = String(preset.subject || '').trim();
-        if (!subject) continue;
-
-        const { data: existing } = await supabase
-          .from('whatsapp_groups')
-          .select('group_jid, subject')
-          .eq('subject', subject)
-          .not('group_jid', 'ilike', 'preset-%')
-          .limit(1);
-
-        if (existing?.length) {
-          created.push({ subject, skipped: true, reason: 'already_exists', group_jid: existing[0].group_jid });
+        if (!subject) {
+          created.push({ subject: '', skipped: true, reason: 'missing_subject' });
           continue;
         }
 
-        const remoteGroup = await createEvolutionGroup(env, {
-          subject,
-          description: preset.description || preset.public_description || '',
-          participants: collectBootstrapParticipants([], env),
-        });
+        try {
+          const { data: existing } = await supabase
+            .from('whatsapp_groups')
+            .select('group_jid, subject')
+            .eq('subject', subject)
+            .not('group_jid', 'ilike', 'preset-%')
+            .limit(1);
 
-        await upsertWhatsappGroups(env, [remoteGroup]);
-        await tryPromoteBootstrapAdmin(env, remoteGroup.group_jid);
+          if (existing?.length) {
+            created.push({ subject, skipped: true, reason: 'already_exists', group_jid: existing[0].group_jid });
+            continue;
+          }
 
-        const inviteCode = await fetchEvolutionInviteCode(env, remoteGroup.group_jid).catch(() => '');
-        const inviteLink = inviteCode ? `https://chat.whatsapp.com/${inviteCode}` : null;
+          const remoteGroup = await createEvolutionGroup(env, {
+            subject,
+            description: preset.description || preset.public_description || '',
+            participants: collectBootstrapParticipants([], env),
+          });
 
-        await updateWhatsappGroupRecord(env, remoteGroup.group_jid, {
-          ...preset,
-          invite_link: inviteLink,
-          is_archived: false,
-        });
+          await upsertWhatsappGroups(env, [remoteGroup]);
+          await tryPromoteBootstrapAdmin(env, remoteGroup.group_jid);
 
-        const pictureSource = preset.logo_url || `${String(env.PUBLIC_SITE_URL || env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '')}/logo.png`;
-        await updateEvolutionGroupPicture(env, remoteGroup.group_jid, pictureSource).catch((error) => {
-          console.warn('Failed to update group picture:', remoteGroup.group_jid, error?.message || error);
-        });
+          const inviteCode = await fetchEvolutionInviteCode(env, remoteGroup.group_jid).catch(() => '');
+          const inviteLink = inviteCode ? `https://chat.whatsapp.com/${inviteCode}` : null;
 
-        created.push({ subject, skipped: false, group_jid: remoteGroup.group_jid, invite_link: inviteLink });
+          await updateWhatsappGroupRecord(env, remoteGroup.group_jid, {
+            ...preset,
+            invite_link: inviteLink,
+            is_archived: false,
+          });
+
+          const pictureSource = preset.logo_url || `${String(env.PUBLIC_SITE_URL || env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '')}/logo.png`;
+          await updateEvolutionGroupPicture(env, remoteGroup.group_jid, pictureSource).catch((error) => {
+            console.warn('Failed to update group picture:', remoteGroup.group_jid, error?.message || error);
+          });
+
+          created.push({ subject, skipped: false, group_jid: remoteGroup.group_jid, invite_link: inviteLink });
+        } catch (presetError) {
+          created.push({
+            subject,
+            skipped: true,
+            reason: 'failed',
+            error: presetError?.message || 'Falha ao criar grupo',
+          });
+        }
       }
 
       await logWhatsappAction(env, {
