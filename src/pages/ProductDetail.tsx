@@ -164,28 +164,6 @@ export function ProductDetail() {
     };
   }, [product]);
 
-  const productSchema = useMemo(() => {
-    if (!product || !seoData) return null;
-
-    return {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: product.name,
-      image: [seoData.image],
-      description: seoData.description,
-      sku: product.id,
-      brand: seoData.storeName ? { '@type': 'Brand', name: seoData.storeName } : undefined,
-      offers: {
-        '@type': 'Offer',
-        url: seoData.url,
-        priceCurrency: 'BRL',
-        price: product.price.toFixed(2),
-        availability: 'https://schema.org/InStock',
-        itemCondition: 'https://schema.org/NewCondition',
-      },
-    };
-  }, [product, seoData]);
-
   function handleBuyClick() {
     if (!product) return;
     trackEvent({ product, event_type: 'click' });
@@ -225,7 +203,6 @@ export function ProductDetail() {
           <meta name="twitter:title" content={seoData.title} />
           <meta name="twitter:description" content={seoData.description} />
           <meta name="twitter:image" content={seoData.image} />
-          {productSchema && <script type="application/ld+json">{JSON.stringify(productSchema)}</script>}
         </Helmet>
       )}
 
