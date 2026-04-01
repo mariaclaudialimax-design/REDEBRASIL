@@ -153,14 +153,14 @@ export function ProductDetail() {
 
   if (loading || !product) {
     return (
-      <div className="min-h-screen bg-[#f7f7f7] flex items-center justify-center">
-        <div className="h-10 w-10 rounded-full border-4 border-[#ececec] border-t-blue-600 animate-spin" />
+      <div className="min-h-screen bg-[#f9f9f9] flex items-center justify-center">
+        <div className="h-10 w-10 rounded-full border-4 border-[#ece8df] border-t-blue-600 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f7f7]">
+    <div className="min-h-screen bg-[#f9f9f9]">
       {seoData && (
         <Helmet>
           <title>{seoData.title}</title>
@@ -184,7 +184,7 @@ export function ProductDetail() {
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-3 md:py-6">
         <div className="grid grid-cols-1 lg:grid-cols-[1.02fr_0.98fr] gap-4 lg:gap-6">
           <div className="ui-card p-4 md:p-5 lg:sticky lg:top-24 h-fit">
-            <div className="rounded-md border border-[#ececec] bg-[#f3f3f3] min-h-[260px] md:min-h-[520px] flex items-center justify-center p-4">
+            <div className="rounded-md border border-[#ece8df] bg-[#fdfbf6] min-h-[260px] md:min-h-[520px] flex items-center justify-center p-4">
               <img src={product.image_url} alt={product.name} className="max-h-[520px] w-full object-contain" />
             </div>
           </div>
@@ -220,7 +220,7 @@ export function ProductDetail() {
                 <div className="relative">
                   <button
                     onClick={() => setShowShareMenu((prev) => !prev)}
-                    className="ui-btn-secondary px-3 py-2 text-xs hover:bg-[#f5f5f5]"
+                    className="ui-btn-secondary px-3 py-2 text-xs hover:bg-[#f8f6f1]"
                   >
                     <Share2 size={14} />
                     Compartilhar
@@ -231,7 +231,7 @@ export function ProductDetail() {
                         initial={{ opacity: 0, y: 8, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                        className="absolute z-[70] mt-2 w-44 rounded-md border border-[#e7e7e7] bg-white p-1 shadow-sm"
+                        className="absolute z-[70] mt-2 w-44 rounded-md border border-[#ece8df] bg-white p-1 shadow-sm"
                       >
                         <div className="fixed inset-0 z-[-1]" onClick={() => setShowShareMenu(false)} />
                         <button
@@ -240,7 +240,7 @@ export function ProductDetail() {
                             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                             setShowShareMenu(false);
                           }}
-                          className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f6f6f6]"
+                          className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f8f6f1]"
                         >
                           WhatsApp
                         </button>
@@ -249,7 +249,7 @@ export function ProductDetail() {
                             navigator.clipboard.writeText(`${window.location.origin}/r/s${product.id.slice(0, 10)}`);
                             setShowShareMenu(false);
                           }}
-                          className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f6f6f6]"
+                          className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f8f6f1]"
                         >
                           Copiar link
                         </button>

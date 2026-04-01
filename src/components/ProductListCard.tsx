@@ -74,7 +74,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-[#efefef] pt-3">
+      <div className="mt-3 flex items-center justify-between border-t border-[#efebe2] pt-3">
         <div className="relative">
           <button
             onClick={(e) => {
@@ -82,7 +82,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
               e.stopPropagation();
               setShowShareMenu((prev) => !prev);
             }}
-            className="ui-chip h-8 w-8 p-0 rounded-md hover:bg-[#f6f6f6]"
+            className="ui-chip h-8 w-8 p-0 rounded-md hover:bg-[#f8f6f1]"
             aria-label="Compartilhar oferta"
           >
             <Share2 size={14} />
@@ -96,7 +96,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
                   initial={{ opacity: 0, y: 8, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                  className="absolute bottom-full left-0 z-[70] mb-2 w-44 rounded-md border border-[#e7e7e7] bg-white p-1 shadow-sm"
+                  className="absolute bottom-full left-0 z-[70] mb-2 w-44 rounded-md border border-[#ece8df] bg-white p-1 shadow-sm"
                 >
                   <button
                     onClick={(e) => {
@@ -114,7 +114,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
                       );
                       setShowShareMenu(false);
                     }}
-                    className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f6f6f6]"
+                    className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f8f6f1]"
                   >
                     WhatsApp
                   </button>
@@ -125,7 +125,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
                       navigator.clipboard.writeText(shareUrl);
                       setShowShareMenu(false);
                     }}
-                    className="mt-1 w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f6f6f6]"
+                    className="mt-1 w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f8f6f1]"
                   >
                     Copiar link
                   </button>
