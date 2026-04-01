@@ -55,7 +55,9 @@ const CATEGORY_RULES = [
     terms: [
       'casa', 'cozinha', 'decor', 'decoração', 'decoracao', 'quarto', 'banheiro',
       'organizador', 'utensil', 'mesa', 'cadeira', 'cortina', 'tapete', 'lumin',
-      'ventilador', 'ar condicionado', 'air fryer', 'panela', 'jogo de cama'
+      'ventilador', 'ar condicionado', 'air fryer', 'panela', 'jogo de cama',
+      'seladora', 'embalagem', 'hermetico', 'marmita', 'suporte', 'porta',
+      'prateleira', 'almofada', 'travesseiro', 'lenÃ§ol', 'lencol'
     ],
   },
   {
@@ -71,7 +73,9 @@ const CATEGORY_RULES = [
     terms: [
       'beleza', 'saude', 'saúde', 'skincare', 'pele', 'cabelo', 'shampoo',
       'condicionador', 'perfume', 'maquiagem', 'creme', 'protetor solar', 'barba',
-      'escova', 'hidrat', 'bem estar', 'bem-estar'
+      'escova', 'hidrat', 'bem estar', 'bem-estar', 'suplemento', 'vitamina',
+      'anti pulga', 'antipulga', 'carrapato', 'pet', 'petshop', 'veterin',
+      'cachorro', 'gato'
     ],
   },
   {
@@ -106,7 +110,10 @@ const CATEGORY_RULES = [
     category: 'Alimentos e Bebidas',
     terms: [
       'café', 'cafe', 'chá', 'cha', 'bebida', 'vinho', 'cerveja', 'chocolate',
-      'snack', 'snacks', 'aliment', 'comida', 'gourmet', 'doce', 'salgad'
+      'snack', 'snacks', 'aliment', 'comida', 'gourmet', 'doce', 'salgad',
+      'sal', 'aÃ§ucar', 'acucar', 'arroz', 'feijao', 'feijÃ£o', 'macarrao', 'massa',
+      'tempero', 'molho', 'azeite', 'oleo', 'Ã³leo', 'vinagre', 'suco', 'refrigerante',
+      'integral', 'moi', 'moido', 'moÃ­do', 'grao', 'grÃ£o', 'cereal'
     ],
   },
 ];
@@ -119,6 +126,25 @@ function normalizeText(value) {
     .replace(/[^\w\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function termMatches(text, term) {
+  const normalizedText = ` ${normalizeText(text)} `;
+  const normalizedTerm = normalizeText(term);
+  if (!normalizedTerm) return false;
+
+  // Frases compostas podem usar busca direta.
+  if (normalizedTerm.includes(' ')) {
+    return normalizedText.includes(` ${normalizedTerm} `) || normalizedText.includes(normalizedTerm);
+  }
+
+  // Termos curtos devem casar por palavra inteira para evitar falso positivo.
+  if (normalizedTerm.length <= 4) {
+    return normalizedText.includes(` ${normalizedTerm} `);
+  }
+
+  // Termos longos aceitam prefixo/pedaço para capturar variações.
+  return normalizedText.includes(` ${normalizedTerm} `) || normalizedText.includes(normalizedTerm);
 }
 
 export function normalizeCategory(value) {
@@ -140,11 +166,11 @@ export function normalizeCategory(value) {
 }
 
 export function inferCategoryFromText(value) {
-  const text = normalizeText(value);
+  const text = value;
   if (!text) return null;
 
   for (const rule of CATEGORY_RULES) {
-    if (rule.terms.some((term) => text.includes(normalizeText(term)))) {
+    if (rule.terms.some((term) => termMatches(text, term))) {
       return rule.category;
     }
   }
@@ -152,8 +178,14 @@ export function inferCategoryFromText(value) {
   return null;
 }
 
+export function inferCategoryFromProduct(product = {}) {
+  return inferCategoryFromText(
+    `${product.name || ''} ${product.description || ''} ${product.platform || ''}`
+  );
+}
+
 export function inferCategoryWithScore(value) {
-  const text = normalizeText(value);
+  const text = value;
   if (!text) {
     return { category: null, score: 0, hits: 0 };
   }
@@ -162,7 +194,7 @@ export function inferCategoryWithScore(value) {
 
   for (const rule of CATEGORY_RULES) {
     const hits = rule.terms.reduce((count, term) => {
-      return text.includes(normalizeText(term)) ? count + 1 : count;
+      return termMatches(text, term) ? count + 1 : count;
     }, 0);
 
     if (!winner || hits > winner.hits) {
@@ -185,9 +217,7 @@ export function resolveCategory(product = {}) {
   const normalized = normalizeCategory(product.category);
   if (normalized) return normalized;
 
-  const inferred = inferCategoryFromText(
-    `${product.name || ''} ${product.description || ''} ${product.platform || ''}`
-  );
+  const inferred = inferCategoryFromProduct(product);
 
   return inferred || CATEGORY_DEFAULT;
 }

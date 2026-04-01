@@ -63,6 +63,27 @@ export function getGaClientId(): string | null {
   return null;
 }
 
+async function postTrackPayload(payload: Record<string, any>, preferBeacon = false) {
+  const body = JSON.stringify(payload);
+
+  if (preferBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    try {
+      const blob = new Blob([body], { type: 'application/json' });
+      const queued = navigator.sendBeacon('/api/track', blob);
+      if (queued) return;
+    } catch {
+      // fallback below
+    }
+  }
+
+  await fetch('/api/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: preferBeacon,
+  });
+}
+
 export async function getSettings() {
   const { data } = await supabase.from('settings').select('*').eq('id', 'global').single();
   return data;
@@ -91,6 +112,35 @@ export async function trackEvent(data: { product: any; event_type: 'view' | 'cli
   const fbp = getFbp();
   const user_agent = navigator.userAgent;
   const product = data.product;
+  const trackedUrl = buildTrackedUrl();
+
+  const basePayload = {
+    event_id,
+    product_id: product?.id,
+    product_name: product?.name,
+    event_type: data.event_type,
+    event_source_url: trackedUrl,
+    gclid,
+    ga_client_id,
+    fbp,
+    fbc,
+    user_agent,
+    value: product?.price,
+    currency: 'BRL',
+    email: user?.email,
+    external_id: user?.id,
+    user_data: {
+      client_ip_address: null,
+      client_user_agent: user_agent,
+      em: user?.email ? user.email.toLowerCase().trim() : null,
+      fn: user?.user_metadata?.full_name?.split(' ')[0] || null,
+    },
+  };
+
+  if (data.event_type === 'click') {
+    // Garante rastreio mesmo com navegação imediata para /api/redirect.
+    postTrackPayload(basePayload, true).catch((err) => console.error('Tracking error:', err));
+  }
 
   if (window.fbq && (settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID)) {
     if (user?.email) {
@@ -175,36 +225,12 @@ export async function trackEvent(data: { product: any; event_type: 'view' | 'cli
     }
   }
 
-  try {
-    const trackedUrl = buildTrackedUrl();
-    await fetch('/api/track', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        event_id,
-        product_id: product?.id,
-        product_name: product?.name,
-        event_type: data.event_type,
-        event_source_url: trackedUrl,
-        gclid,
-        ga_client_id,
-        fbp,
-        fbc,
-        user_agent,
-        value: product?.price,
-        currency: 'BRL',
-        email: user?.email,
-        external_id: user?.id,
-        user_data: {
-          client_ip_address: null,
-          client_user_agent: user_agent,
-          em: user?.email ? user.email.toLowerCase().trim() : null,
-          fn: user?.user_metadata?.full_name?.split(' ')[0] || null,
-        },
-      }),
-    });
-  } catch (err) {
-    console.error('Tracking error:', err);
+  if (data.event_type === 'view') {
+    try {
+      await postTrackPayload(basePayload, false);
+    } catch (err) {
+      console.error('Tracking error:', err);
+    }
   }
 }
 

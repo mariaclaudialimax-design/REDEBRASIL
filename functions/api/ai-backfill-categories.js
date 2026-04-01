@@ -3,7 +3,7 @@ import {
   CATEGORY_PROMPT,
   CATEGORY_DEFAULT,
   normalizeCategory,
-  resolveCategory,
+  inferCategoryFromProduct,
   needsCategoryBackfill,
   isLikelyMisclassified,
 } from './category-utils.js';
@@ -35,7 +35,7 @@ export async function onRequestPost(context) {
     const targets = batch.filter((product) => {
       if (force || scanMode === 'all') return true;
       if (scanMode === 'audit') {
-        return needsCategoryBackfill(product.category) || isLikelyMisclassified(product, 2);
+        return needsCategoryBackfill(product.category) || isLikelyMisclassified(product, 1);
       }
       return needsCategoryBackfill(product.category);
     });
@@ -73,8 +73,8 @@ export async function onRequestPost(context) {
 
     for (const product of targets) {
       try {
-        const inferredCategory = resolveCategory(product);
-        const likelyMismatch = isLikelyMisclassified(product, 2);
+        const inferredCategory = inferCategoryFromProduct(product) || CATEGORY_DEFAULT;
+        const likelyMismatch = isLikelyMisclassified(product, 1);
         if (likelyMismatch) mismatches += 1;
 
         let nextCategory = inferredCategory;

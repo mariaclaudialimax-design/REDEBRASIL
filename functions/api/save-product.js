@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
+import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct } from './category-utils.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -154,7 +154,10 @@ export async function onRequestPost(context) {
 
     const { cleanTitle, aiCategory } = await getAIEnhancements(productData.name, productData.price);
     productData.name = cleanTitle;
-    productData.category = aiCategory || resolveCategory(productData);
+    productData.category =
+      aiCategory ||
+      inferCategoryFromProduct(productData) ||
+      CATEGORY_DEFAULT;
 
     // Gerar caption em tempo real (sempre respeita configurações atuais)
     const { data: currentSettings } = await supabase.from('settings').select('*').eq('id', 'global').single();

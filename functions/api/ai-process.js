@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
+import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 
 export async function onRequestPost(context) {
@@ -21,7 +21,10 @@ export async function onRequestPost(context) {
     if (!force) {
       const { data: cached } = await supabase.from('ai_cache').select('*').eq('input_hash', inputHash).single();
       if (cached) {
-        const cachedCategory = normalizeCategory(cached.ai_category) || resolveCategory(product);
+        const cachedCategory =
+          normalizeCategory(cached.ai_category) ||
+          inferCategoryFromProduct(product) ||
+          CATEGORY_DEFAULT;
         // Aplica o cache ao produto se necessário
           await supabase.from('products').update({ 
             name: cached.clean_title, 
@@ -44,7 +47,8 @@ export async function onRequestPost(context) {
     }
 
     let cleanTitle = product.name;
-    let aiCategory = product.category;
+    let aiCategory = normalizeCategory(product.category) || null;
+    const inferredCategory = inferCategoryFromProduct(product) || CATEGORY_DEFAULT;
     let success = false;
 
     for (const keyObj of dbKeys) {
@@ -67,10 +71,13 @@ export async function onRequestPost(context) {
           const aiData = await res.json();
           const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
           cleanTitle = parsed.title || cleanTitle;
-          aiCategory = normalizeCategory(parsed.category) || aiCategory;
+          aiCategory = normalizeCategory(parsed.category) || aiCategory || inferredCategory;
 
           // Atualizar produto
-          await supabase.from('products').update({ name: cleanTitle, category: aiCategory || resolveCategory(product) }).eq('id', productId);
+          await supabase
+            .from('products')
+            .update({ name: cleanTitle, category: aiCategory || inferredCategory })
+            .eq('id', productId);
           await bumpProductsCacheVersion(env);
 
           // Salvar cache
@@ -101,7 +108,7 @@ export async function onRequestPost(context) {
       return new Response(JSON.stringify({ error: 'IA falhou em processar' }), { status: 500 });
     }
 
-    return new Response(JSON.stringify({ success: true, product: { name: cleanTitle, category: aiCategory || resolveCategory(product) } }), {
+        return new Response(JSON.stringify({ success: true, product: { name: cleanTitle, category: aiCategory || inferredCategory } }), {
       headers: { 'Content-Type': 'application/json' }
     });
 

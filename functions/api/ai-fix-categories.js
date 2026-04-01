@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CATEGORY_PROMPT, normalizeCategory, resolveCategory } from './category-utils.js';
+import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 
 // Endpoint otimizado: corrige APENAS a categoria de um produto.
@@ -46,7 +46,10 @@ export async function onRequestPost(context) {
         if (res.ok) {
           const aiData = await res.json();
           const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
-          const newCategory = normalizeCategory(parsed.category) || resolveCategory(product);
+          const newCategory =
+            normalizeCategory(parsed.category) ||
+            inferCategoryFromProduct(product) ||
+            CATEGORY_DEFAULT;
 
           // Atualizar produto
           await supabase.from('products').update({ category: newCategory }).eq('id', productId);
