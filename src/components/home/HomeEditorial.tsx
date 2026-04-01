@@ -366,9 +366,9 @@ function SpotlightDealCard({ product }: { product: Product }) {
           <h3 className="line-clamp-3 capitalize text-[1.16rem] md:text-[1.7rem] leading-[1.05] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
-          <div className="flex items-center gap-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Vendido por</div>
-            <div className="text-sm font-semibold capitalize text-slate-900">{product.platform}</div>
+          <div className="flex items-baseline gap-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] leading-none text-slate-400">Vendido por</div>
+            <div className="text-sm font-semibold leading-none capitalize text-slate-900">{product.platform}</div>
           </div>
           <div className="flex items-end gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">R$</span>
