@@ -49,8 +49,8 @@ export function HomeEditorial({
   }, [products, searchQuery]);
 
   const spotlight = visibleProducts[0];
-  const quickPicks = isFilteredMode ? [] : visibleProducts.slice(1, 5);
-  const feedProducts = isFilteredMode ? visibleProducts.slice(1) : visibleProducts.slice(4);
+  const quickPicks = isFilteredMode ? [] : visibleProducts.slice(1, 3);
+  const feedProducts = isFilteredMode ? visibleProducts.slice(1) : visibleProducts.slice(2);
 
   const tabs = [
     { label: 'Quentes', href: '#quentes-agora' },
@@ -62,20 +62,20 @@ export function HomeEditorial({
   return (
     <div className="w-full space-y-6 md:space-y-8">
       <section className="ui-card">
-        <div className="grid gap-4 px-3 py-4 md:px-5 md:py-5 xl:grid-cols-[1.08fr_0.92fr]">
-          <div className="order-2 space-y-3 xl:order-1">
+        <div className="grid gap-3 px-3 py-4 md:px-5 md:py-4 xl:grid-cols-[0.96fr_1.04fr]">
+          <div className="order-2 space-y-2.5 xl:order-1">
             <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
               <Sparkles size={14} className="text-[var(--color-cta)]" />
               Radar de ofertas
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-[1.7rem] md:text-[3.2rem] xl:text-[3.5rem] leading-[0.93] font-semibold tracking-tight text-slate-950">
+              <h1 className="text-[1.7rem] md:text-[2.9rem] xl:text-[3.05rem] leading-[0.93] font-semibold tracking-tight text-slate-950">
                 Ofertas reais.
                 <br />
                 Clique e compre.
               </h1>
-              <p className="max-w-xl text-[13px] md:text-[15px] leading-relaxed text-slate-600">
+              <p className="max-w-[42ch] text-[13px] md:text-[15px] leading-relaxed text-slate-600">
                 Achados com preço baixo para você economizar sem perder tempo.
               </p>
             </div>
@@ -110,7 +110,7 @@ export function HomeEditorial({
             </div>
 
             {availablePlatforms.length > 0 && (
-              <div id="lojas-em-alta" className="space-y-2">
+              <div id="lojas-em-alta" className="space-y-1.5">
                 <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
                   Lojas em alta
                 </div>
@@ -143,7 +143,7 @@ export function HomeEditorial({
             )}
           </div>
 
-          <div className="order-1 space-y-3 xl:order-2" id="quentes-agora">
+          <div className="order-1 space-y-2.5 xl:order-2" id="quentes-agora">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-cta-dark)]">
@@ -166,11 +166,11 @@ export function HomeEditorial({
                 </div>
               </div>
             ) : spotlight ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <SpotlightDealCard product={spotlight} />
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {quickPicks.map((product, idx) => (
-                    <div key={product.id} className={idx > 1 ? 'hidden md:block' : ''}>
+                    <div key={product.id}>
                       <QuickDealCard product={product} />
                     </div>
                   ))}
@@ -287,8 +287,8 @@ function getProductPath(product: Product) {
 function SpotlightDealCard({ product }: { product: Product }) {
   return (
     <Link to={getProductPath(product)} className="ui-card block overflow-hidden transition-colors hover:border-[#d8d8d8]">
-      <div className="p-3 md:grid md:grid-cols-[1fr_1fr] md:gap-4 md:p-4">
-        <div className="mb-3 flex min-h-[170px] items-center justify-center rounded-md border border-[#ececec] bg-[#f6f6f6] p-3 md:mb-0 md:min-h-[220px]">
+      <div className="p-3 md:grid md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
+        <div className="mb-2.5 flex min-h-[158px] items-center justify-center rounded-md border border-[#ececec] bg-[#f6f6f6] p-2.5 md:mb-0 md:min-h-[186px]">
           <img
             src={product.image_url}
             alt={product.name}
@@ -297,12 +297,12 @@ function SpotlightDealCard({ product }: { product: Product }) {
           />
         </div>
 
-        <div className="min-w-0 space-y-2.5">
+        <div className="min-w-0 space-y-2">
           <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]">
             <Flame size={12} className="text-[var(--color-cta)]" />
             Oferta em destaque
           </div>
-          <h3 className="line-clamp-3 capitalize text-[1.4rem] md:text-[1.95rem] leading-[1.02] font-semibold tracking-tight text-slate-900">
+          <h3 className="line-clamp-3 capitalize text-[1.28rem] md:text-[1.7rem] leading-[1.03] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
           <div className="flex items-center gap-1.5">
@@ -313,7 +313,7 @@ function SpotlightDealCard({ product }: { product: Product }) {
           </div>
           <div className="flex items-end gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">R$</span>
-            <span className="text-[2.1rem] md:text-[2.5rem] leading-none font-semibold tracking-tight text-blue-700">
+            <span className="text-[1.9rem] md:text-[2.2rem] leading-none font-semibold tracking-tight text-blue-700">
               {formatPrice(product.price)}
             </span>
           </div>
