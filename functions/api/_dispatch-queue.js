@@ -9,6 +9,8 @@ import {
 
 const DEFAULT_RETRY_MINUTES = 5;
 const MAX_QUEUE_BATCH = 200;
+const AUTO_BACKFILL_PRODUCTS_PER_GROUP = 1;
+const AUTO_BACKFILL_LOOKBACK = 160;
 
 function toIsoNow() {
   return new Date().toISOString();
@@ -222,6 +224,103 @@ async function updateQueueRow(env, rowId, changes) {
   if (error) throw error;
 }
 
+async function ensureAutomaticBackfill(env, targets) {
+  const supabase = getSupabaseAdmin(env);
+  const baseUrl = String(env.APP_URL || env.PUBLIC_SITE_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
+  const segmentTargets = (targets || []).filter((target) =>
+    target.group_jid &&
+    target.group_type !== 'general' &&
+    target.category_slug &&
+    target.category_slug !== 'geral' &&
+    target.category_slug !== 'general',
+  );
+
+  if (!segmentTargets.length) return [];
+
+  const targetIds = segmentTargets.map((target) => target.group_jid);
+
+  const { data: queueRows, error: queueError } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .select('group_jid, product_id, status')
+    .in('group_jid', targetIds)
+    .eq('channel', 'whatsapp')
+    .in('status', ['pending', 'processing'])
+    .order('created_at', { ascending: false })
+    .limit(400);
+
+  if (queueError) throw queueError;
+
+  const queuedByGroup = new Map();
+  for (const row of queueRows || []) {
+    const key = row.group_jid;
+    if (!queuedByGroup.has(key)) {
+      queuedByGroup.set(key, new Set());
+    }
+    queuedByGroup.get(key).add(String(row.product_id));
+  }
+
+  const groupsNeedingBackfill = segmentTargets.filter((target) => !queuedByGroup.get(target.group_jid)?.size);
+  if (!groupsNeedingBackfill.length) return [];
+
+  const { data: recentProducts, error: productsError } = await supabase
+    .from('products')
+    .select('id,slug,name,price,old_price,coupon_code,image_url,category,created_at')
+    .order('created_at', { ascending: false })
+    .limit(AUTO_BACKFILL_LOOKBACK);
+
+  if (productsError) throw productsError;
+
+  const { data: recentLogs, error: logsError } = await supabase
+    .from('whatsapp_dispatch_logs')
+    .select('group_jid, product_id')
+    .eq('channel', 'whatsapp')
+    .in('group_jid', groupsNeedingBackfill.map((target) => target.group_jid))
+    .order('sent_at', { ascending: false })
+    .limit(500);
+
+  if (logsError) throw logsError;
+
+  const sentByGroup = new Map();
+  for (const row of recentLogs || []) {
+    const key = row.group_jid;
+    if (!sentByGroup.has(key)) {
+      sentByGroup.set(key, new Set());
+    }
+    sentByGroup.get(key).add(String(row.product_id));
+  }
+
+  const queueItems = [];
+
+  for (const target of groupsNeedingBackfill) {
+    const queuedIds = queuedByGroup.get(target.group_jid) || new Set();
+    const sentIds = sentByGroup.get(target.group_jid) || new Set();
+
+    const candidates = (recentProducts || [])
+      .filter((product) => normalizeCategorySlug(product.category) === target.category_slug)
+      .filter((product) => !queuedIds.has(String(product.id)))
+      .filter((product) => !sentIds.has(String(product.id)))
+      .slice(0, AUTO_BACKFILL_PRODUCTS_PER_GROUP);
+
+    for (const product of candidates) {
+      queueItems.push(
+        ...buildDispatchQueueItems({
+          product,
+          baseUrl,
+          categorySlug: product.category,
+          aiCaption: null,
+          whatsappTargets: [target],
+          telegramTargets: [],
+          fallbackWhatsappGroupId: null,
+          fallbackTelegramChatId: null,
+        }),
+      );
+    }
+  }
+
+  if (!queueItems.length) return [];
+  return enqueueDispatchQueueItems(env, queueItems);
+}
+
 function pickUniqueTargets(rows) {
   const seen = new Set();
   const selected = [];
@@ -312,6 +411,7 @@ export async function runDispatchQueue(env, options = {}) {
   const settingsClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   const { data: settings } = await settingsClient.from('settings').select('*').eq('id', 'global').single();
   const targets = await getActiveWhatsappTargets(env);
+  await ensureAutomaticBackfill(env, targets);
   const targetMap = new Map(targets.map((target) => [target.group_jid, target]));
   const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit));
 
