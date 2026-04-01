@@ -267,6 +267,7 @@ export async function evolutionRequest(env, candidates, label) {
 
 export async function fetchEvolutionGroups(env) {
   const payload = await evolutionRequest(env, [
+    { method: 'GET', path: '/group/fetchAllGroups/{instance}?getParticipants=true' },
     { method: 'GET', path: '/group/fetchAllGroups/{instance}' },
     { method: 'POST', path: '/group/fetchAllGroups/{instance}', body: {} },
   ], 'listagem de grupos');
@@ -276,12 +277,27 @@ export async function fetchEvolutionGroups(env) {
 
 export async function fetchEvolutionParticipants(env, groupJid) {
   const encoded = encodeURIComponent(groupJid);
-  const payload = await evolutionRequest(env, [
-    { method: 'GET', path: `/group/findParticipants/{instance}?groupJid=${encoded}` },
-    { method: 'POST', path: '/group/findParticipants/{instance}', body: { groupJid } },
-  ], 'leitura de participantes');
+  try {
+    const payload = await evolutionRequest(env, [
+      { method: 'GET', path: `/group/findParticipants/{instance}?groupJid=${encoded}` },
+      { method: 'POST', path: '/group/findParticipants/{instance}', body: { groupJid } },
+      { method: 'GET', path: `/group/findGroupInfos/{instance}?groupJid=${encoded}` },
+    ], 'leitura de participantes');
 
-  return extractParticipants(payload);
+    const participants = extractParticipants(payload);
+    if (participants.length) return participants;
+  } catch (error) {
+    console.warn('Primary participant route failed, falling back to fetchAllGroups:', error?.message || error);
+  }
+
+  const groupsPayload = await evolutionRequest(env, [
+    { method: 'GET', path: '/group/fetchAllGroups/{instance}?getParticipants=true' },
+    { method: 'GET', path: '/group/fetchAllGroups/{instance}' },
+  ], 'fallback de participantes');
+
+  const groups = extractGroups(groupsPayload);
+  const match = groups.find((group) => group.group_jid === groupJid);
+  return extractParticipants(match?.metadata?.participants || []);
 }
 
 export async function createEvolutionGroup(env, { subject, description, participants }) {
