@@ -119,12 +119,12 @@ async function getProductBySlug(env, slug) {
 }
 
 class ReplaceTextHandler {
-  constructor(text) {
-    this.text = text;
+  constructor(replacementText) {
+    this.replacementText = replacementText;
   }
 
   text(text) {
-    text.replace(this.text);
+    text.replace(this.replacementText);
   }
 }
 
