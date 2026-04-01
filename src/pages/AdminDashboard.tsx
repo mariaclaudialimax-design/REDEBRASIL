@@ -13,6 +13,7 @@ import { PerformanceTab } from './admin/PerformanceTab';
 import { BannersTab } from './admin/BannersTab';
 import { AIKeysTab } from './admin/AIKeysTab';
 import { EmailAudienceTab } from './admin/EmailAudienceTab';
+import { WhatsAppGroupsTab } from './admin/WhatsAppGroupsTab';
 
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('performance');
@@ -110,6 +111,7 @@ export function AdminDashboard() {
       {activeTab === 'banners' && <BannersTab key={`banners-${tabRenderKey}`} />}
       {activeTab === 'coupons' && <CouponsTab key={`coupons-${tabRenderKey}`} />}
       {activeTab === 'email' && <EmailAudienceTab key={`email-${tabRenderKey}`} />}
+      {activeTab === 'whatsapp' && <WhatsAppGroupsTab key={`whatsapp-${tabRenderKey}`} />}
       {activeTab === 'automation' && <AutomationTab key={`automation-${tabRenderKey}`} />}
       {activeTab === 'ai_keys' && <AIKeysTab key={`ai_keys-${tabRenderKey}`} />}
       {activeTab === 'users' && <UsersTab key={`users-${tabRenderKey}`} currentUser={user} />}

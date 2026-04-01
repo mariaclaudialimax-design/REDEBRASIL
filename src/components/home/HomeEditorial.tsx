@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock3, Flame, Sparkles, Ticket } from 'lucide-react';
+import { ArrowRight, Clock3, Flame, Sparkles, Ticket, MessageCircle } from 'lucide-react';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 
@@ -63,13 +63,14 @@ export function HomeEditorial({
     { label: 'Lojas', href: '#lojas-em-alta' },
     { label: 'Novidades', href: '#feed-ofertas' },
   ];
+  const whatsappGroupUrl = 'https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t';
 
   return (
     <div className="w-full space-y-6 md:space-y-8">
       {!isSearchMode && (
-      <section className="ui-card">
+      <section className="ui-card ui-hero-hybrid overflow-hidden">
         <div className="md:hidden space-y-4 px-3 py-4">
-          <div className="space-y-3 rounded-xl border border-[#ece7dc] bg-[#fffdf8] p-3.5">
+          <div className="space-y-3 rounded-xl border border-[#ece7dc] bg-white/90 p-3.5 shadow-[0_12px_30px_rgba(16,33,63,0.06)]">
             <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
               <Sparkles size={14} className="text-[var(--color-cta)]" />
               Seleção do dia
@@ -91,6 +92,9 @@ export function HomeEditorial({
               Ver cupons do dia
               <Ticket size={14} />
             </Link>
+            <span className="inline-flex items-center rounded-full bg-[var(--color-primary-soft)] px-4 py-2 text-[11px] font-semibold text-[var(--color-primary-deep)]">
+              Cupons, ofertas e avisos em tempo real
+            </span>
           </div>
 
           {availablePlatforms.length > 0 && (
@@ -171,6 +175,14 @@ export function HomeEditorial({
                 Produtos em alta, selecionados todo dia para você economizar sem perder tempo.
               </p>
             </div>
+
+            <Link
+              to="/cupons"
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--color-primary-deep)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white w-fit"
+            >
+              Ver cupons do dia
+              <Ticket size={14} />
+            </Link>
 
             <div className="hidden md:flex gap-2 overflow-x-auto pb-1 no-scrollbar">
               {tabs.map((tab) => (
@@ -259,6 +271,42 @@ export function HomeEditorial({
           </div>
         </div>
       </section>
+      )}
+
+      {!isSearchMode && !selectedPlatform && (
+        <section className="ui-community-strip px-5 py-4 md:px-6 md:py-5 text-white">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-3">
+              <div className="ui-community-pill inline-flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
+                <MessageCircle size={13} />
+                Comunidade no WhatsApp
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-white">
+                  Receba alertas de ofertas antes delas esfriarem.
+                </h2>
+                <p className="max-w-[62ch] text-sm md:text-[15px] leading-relaxed text-white/82">
+                  Cupons, promoções relâmpago e links rápidos enviados direto na comunidade da RedeBrasil Ofertas.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-[11px] font-medium text-white/78">
+                <span className="ui-community-pill px-3 py-1.5">Cupons em tempo real</span>
+                <span className="ui-community-pill px-3 py-1.5">Promoções relâmpago</span>
+                <span className="ui-community-pill px-3 py-1.5">Avisos rápidos</span>
+              </div>
+            </div>
+
+            <a
+              href={whatsappGroupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[var(--color-primary-deep)] shadow-[0_12px_30px_rgba(10,26,68,0.24)]"
+            >
+              Entrar no grupo
+              <ArrowRight size={16} />
+            </a>
+          </div>
+        </section>
       )}
 
       {!isSearchMode && !selectedPlatform && !loading && featuredCoupons.length > 0 && (

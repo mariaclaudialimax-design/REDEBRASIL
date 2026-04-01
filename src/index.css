@@ -9,6 +9,10 @@
      Suggested ratio: 70% neutrals / 20% blue / 10% amber */
   --color-primary: #2563eb;
   --color-primary-dark: #1d4ed8;
+  --color-primary-deep: #10213f;
+  --color-primary-soft: #e8f1ff;
+  --color-brand-green: #0f8a49;
+  --color-brand-green-dark: #0b6c39;
   --color-cta: #ff6a00;
   --color-cta-dark: #e85e00;
   --color-promo: #ffc400;
@@ -139,6 +143,43 @@ body,
     border: 1px solid var(--color-promo-border);
     background-color: var(--color-promo-soft);
     color: #8a5b00;
+  }
+
+  .ui-hero-hybrid {
+    background:
+      radial-gradient(circle at 14% 14%, rgba(255, 196, 0, 0.1), transparent 16%),
+      radial-gradient(circle at 88% 18%, rgba(23, 111, 183, 0.07), transparent 18%),
+      linear-gradient(135deg, #fffefb 0%, #ffffff 62%, #f8fbff 100%);
+    border: 1px solid #ece7dc;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+  }
+
+  .ui-community-card {
+    background:
+      radial-gradient(circle at 0% 0%, rgba(255, 196, 0, 0.22), transparent 28%),
+      radial-gradient(circle at 100% 100%, rgba(23, 111, 183, 0.2), transparent 32%),
+      linear-gradient(135deg, #0d2356 0%, #176fb7 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    box-shadow: 0 18px 40px rgba(16, 33, 63, 0.18);
+  }
+
+  .ui-community-strip {
+    background:
+      radial-gradient(circle at 0% 50%, rgba(255, 196, 0, 0.14), transparent 22%),
+      radial-gradient(circle at 100% 50%, rgba(23, 111, 183, 0.18), transparent 28%),
+      linear-gradient(135deg, #10213f 0%, #163768 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    box-shadow: 0 14px 34px rgba(16, 33, 63, 0.14);
+  }
+
+  .ui-community-pill {
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(10px);
   }
 }
 

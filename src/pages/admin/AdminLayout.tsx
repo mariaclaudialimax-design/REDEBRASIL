@@ -9,6 +9,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  MessageCircle,
   Settings as SettingsIcon,
   ShoppingBag,
   Sparkles,
@@ -38,6 +39,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
     { id: 'banners', label: 'Banners', icon: Image },
     { id: 'coupons', label: 'Cupons', icon: Tag },
     { id: 'email', label: 'E-mail', icon: Mail },
+    { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
     { id: 'users', label: 'Equipe', icon: Users },
     { id: 'settings', label: 'Sistema', icon: SettingsIcon },
   ];
