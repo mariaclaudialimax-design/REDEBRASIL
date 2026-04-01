@@ -720,6 +720,7 @@ export async function getLatestDispatchLog(env, { groupJid, channel }) {
     .from('whatsapp_dispatch_logs')
     .select('*')
     .eq('channel', channel)
+    .eq('status', 'sent')
     .order('sent_at', { ascending: false })
     .limit(1);
 

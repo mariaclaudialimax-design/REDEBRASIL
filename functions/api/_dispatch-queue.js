@@ -188,13 +188,17 @@ export async function enqueueDispatchQueueItems(env, items) {
 
 async function loadPendingQueueRows(env, limit = 100) {
   const supabase = getSupabaseAdmin(env);
+  const scanLimit = Math.min(
+    MAX_QUEUE_BATCH,
+    Math.max(Math.max(1, Number(limit) || 50) * 10, 50),
+  );
   const { data, error } = await supabase
     .from('whatsapp_dispatch_queue')
     .select('*')
     .eq('status', 'pending')
     .lte('available_after', toIsoNow())
     .order('created_at', { ascending: true })
-    .limit(Math.min(MAX_QUEUE_BATCH, Math.max(1, Number(limit) || 50)));
+    .limit(scanLimit);
 
   if (error) throw error;
   return data || [];
@@ -227,6 +231,43 @@ async function updateQueueRow(env, rowId, changes) {
     .eq('id', rowId);
 
   if (error) throw error;
+}
+
+async function cancelInactiveWhatsappQueueRows(env, activeTargets) {
+  const supabase = getSupabaseAdmin(env);
+  const activeGroupIds = new Set((activeTargets || []).map((target) => target.group_jid).filter(Boolean));
+
+  const { data, error } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .select('id, group_jid, payload')
+    .eq('channel', 'whatsapp')
+    .in('status', ['pending', 'processing'])
+    .order('created_at', { ascending: true })
+    .limit(MAX_QUEUE_BATCH * 5);
+
+  if (error) throw error;
+
+  const staleIds = (data || [])
+    .filter((row) => {
+      const resolvedGroupJid = row.group_jid || row.payload?.group_jid || null;
+      return !resolvedGroupJid || !activeGroupIds.has(resolvedGroupJid);
+    })
+    .map((row) => row.id);
+
+  if (!staleIds.length) {
+    return 0;
+  }
+
+  const { error: updateError } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .update({
+      status: 'cancelled',
+      error_message: 'Destino inativo ou legado removido do roteamento.',
+    })
+    .in('id', staleIds);
+
+  if (updateError) throw updateError;
+  return staleIds.length;
 }
 
 async function ensureAutomaticBackfill(env, targets) {
@@ -416,9 +457,10 @@ export async function runDispatchQueue(env, options = {}) {
   const settingsClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   const { data: settings } = await settingsClient.from('settings').select('*').eq('id', 'global').single();
   const targets = await getActiveWhatsappTargets(env);
+  const cancelledStale = await cancelInactiveWhatsappQueueRows(env, targets);
   await ensureAutomaticBackfill(env, targets);
   const targetMap = new Map(targets.map((target) => [target.group_jid, target]));
-  const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit));
+  const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit)).slice(0, limit);
 
   const summary = {
     scanned: pendingRows.length,
@@ -426,6 +468,7 @@ export async function runDispatchQueue(env, options = {}) {
     delayed: 0,
     failed: 0,
     cancelled: 0,
+    cancelled_stale: cancelledStale,
     processed: [],
   };
 
