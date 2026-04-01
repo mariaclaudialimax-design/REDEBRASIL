@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct } from './category-utils.js';
+import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct, inferCategoryWithScore } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 
 // Endpoint otimizado: corrige APENAS a categoria de um produto.
@@ -12,7 +12,7 @@ export async function onRequestPost(context) {
     const { productId } = await request.json();
 
     const { data: product, error: pErr } = await supabase
-      .from('products').select('id, name, category').eq('id', productId).single();
+      .from('products').select('id, name, description, platform, category').eq('id', productId).single();
 
     if (pErr || !product) {
       return json({ error: 'Produto não encontrado' }, 404);
@@ -27,7 +27,24 @@ export async function onRequestPost(context) {
     }
 
     // Prompt ultra-enxuto para economizar tokens
-    const prompt = `JSON {"category":"..."} apenas. Categorias válidas: ${CATEGORY_PROMPT}. Produto: ${product.name}`;
+    const titleInference = inferCategoryWithScore(product.name || '');
+    const fullInference = inferCategoryWithScore(`${product.name || ''} ${product.description || ''} ${product.platform || ''}`);
+    const heuristicCategory =
+      normalizeCategory((titleInference.hits >= fullInference.hits ? titleInference.category : fullInference.category)) ||
+      inferCategoryFromProduct(product) ||
+      CATEGORY_DEFAULT;
+
+    const prompt = [
+      'JSON {"category":"..."} apenas.',
+      `Categorias válidas: ${CATEGORY_PROMPT}`,
+      `Categoria atual: ${product.category || 'sem categoria'}`,
+      `Melhor palpite heurístico: ${heuristicCategory}`,
+      `Produto: ${product.name}`,
+      product.description ? `Descrição: ${product.description}` : null,
+      'Utensílios, facas, panelas e itens de cozinha = Casa e Decoração.',
+      'Roupas de academia, dry fit e fitness = Esportes e Lazer.',
+      'Capacete bluetooth e acessórios de moto/carro = Automotivo.',
+    ].filter(Boolean).join(' ');
 
     for (const keyObj of dbKeys) {
       try {
@@ -48,7 +65,7 @@ export async function onRequestPost(context) {
           const parsed = JSON.parse(aiData.candidates[0].content.parts[0].text);
           const newCategory =
             normalizeCategory(parsed.category) ||
-            inferCategoryFromProduct(product) ||
+            heuristicCategory ||
             CATEGORY_DEFAULT;
 
           // Atualizar produto

@@ -14,11 +14,23 @@ function platformPatterns(input) {
   return map[value] || `%${value}%`;
 }
 
+function normalizeCategoryValue(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' e ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-+/g, '-');
+}
+
 export async function onRequestGet(context) {
   const { env, request } = context;
   const url = new URL(request.url);
   
   const platform = url.searchParams.get('platform');
+  const category = String(url.searchParams.get('category') || '').trim();
   const search = String(url.searchParams.get('search') || '').trim();
   const limit = Math.min(parseInt(url.searchParams.get('limit') || '20'), 100);
   const page = Math.max(parseInt(url.searchParams.get('page') || '1'), 1);
@@ -30,8 +42,13 @@ export async function onRequestGet(context) {
     let query = supabase
       .from('products')
       .select(selectFields)
-      .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+      .order('created_at', { ascending: false });
+
+    if (!category) {
+      query = query.range(offset, offset + limit - 1);
+    } else {
+      query = query.range(0, Math.max(limit * 25, 100) - 1);
+    }
 
     if (platform && platform !== 'null') {
       const pattern = platformPatterns(platform);
@@ -48,7 +65,13 @@ export async function onRequestGet(context) {
     const { data, error } = await query;
     if (error) throw error;
 
-    return new Response(JSON.stringify({ data, total: data?.length || 0, from_cache: false }), {
+    const filteredData = category
+      ? (data || [])
+          .filter((item) => normalizeCategoryValue(item.category) === category)
+          .slice(offset, offset + limit)
+      : (data || []);
+
+    return new Response(JSON.stringify({ data: filteredData, total: filteredData.length, from_cache: false }), {
       status: 200,
       headers: {
         'Content-Type': 'application/json',

@@ -310,15 +310,6 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
             <Search size={20} />
           </button>
 
-          <Link
-            to="/contato"
-            className="hidden md:flex w-10 h-10 items-center justify-center rounded-full border border-gray-100 text-slate-600 hover:bg-gray-50 transition-colors"
-            aria-label="Contato"
-            title="Contato"
-          >
-            <MessageCircle size={19} />
-          </Link>
-
           <div className="relative hidden md:block">
             <button
               onClick={() => {

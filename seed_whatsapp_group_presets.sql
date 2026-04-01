@@ -17,7 +17,7 @@ insert into public.whatsapp_groups (
 )
 values
   ('preset-geral@g.us', 'Rede Brasil Ofertas - Geral', 'rede-brasil-ofertas-geral', 'Grupo de Ofertas Geral', 'Receba ofertas de varias categorias com links, cupons e alertas rapidos.', '/logo.png', 'geral', 'general', 1, true, true, true, true, 10, 10),
-  ('preset-fitness@g.us', 'Rede Brasil Ofertas - Fitness', 'rede-brasil-ofertas-fitness', 'Grupo de Ofertas Fitness', 'Suplementos, academia, treino, esportes e oportunidades para quem acompanha o nicho fitness.', '/logo.png', 'fitness', 'segment', 2, true, true, true, true, 10, 10),
+  ('preset-fitness@g.us', 'Rede Brasil Ofertas - Fitness', 'rede-brasil-ofertas-fitness', 'Grupo de Ofertas Fitness', 'Suplementos, academia, treino, esportes e oportunidades para quem acompanha o nicho fitness.', '/logo.png', 'esportes-e-lazer', 'segment', 2, true, true, true, true, 10, 10),
   ('preset-casa@g.us', 'Rede Brasil Ofertas - Casa', 'rede-brasil-ofertas-casa', 'Grupo de Ofertas Casa', 'Casa, decoracao, cozinha, organizacao e itens de utilidade para o dia a dia.', '/logo.png', 'casa-e-decoracao', 'segment', 3, true, true, true, true, 10, 10),
   ('preset-eletro@g.us', 'Rede Brasil Ofertas - Eletro', 'rede-brasil-ofertas-eletro', 'Grupo de Ofertas Eletro', 'Eletronicos, gadgets, acessorios e oportunidades de tecnologia em alta.', '/logo.png', 'eletronicos', 'segment', 4, true, true, true, true, 10, 10),
   ('preset-auto@g.us', 'Rede Brasil Ofertas - Auto', 'rede-brasil-ofertas-auto', 'Grupo de Ofertas Auto', 'Acessorios e ofertas para carro, moto e utilidades automotivas.', '/logo.png', 'automotivo', 'segment', 5, true, true, true, true, 10, 10),

@@ -159,9 +159,14 @@ export async function onRequestPost(context) {
     const { productData, id, whatsapp_notify, telegram_notify } = await request.json();
     await captureRemoteImageIfNeeded(env, supabase, productData);
 
+    const nativeCategory = normalizeCategory(productData.category);
     const { cleanTitle, aiCategory } = await getAIEnhancements(supabase, productData.name, productData.price);
     productData.name = cleanTitle;
-    productData.category = aiCategory || inferCategoryFromProduct(productData) || CATEGORY_DEFAULT;
+    productData.category =
+      nativeCategory ||
+      aiCategory ||
+      inferCategoryFromProduct(productData) ||
+      CATEGORY_DEFAULT;
 
     const { data: currentSettings } = await supabase.from('settings').select('*').eq('id', 'global').single();
     const { data: activeKeys } = await supabase.from('ai_keys').select('*').eq('status', 'active').order('last_used_at', { ascending: true });

@@ -17,6 +17,8 @@ import {
   upsertWhatsappGroups,
 } from './_whatsapp-admin.js';
 
+const DEFAULT_BOOTSTRAP_NUMBER = '5582996932611';
+
 function parseTags(value) {
   if (Array.isArray(value)) {
     return value.map((entry) => String(entry || '').trim()).filter(Boolean);
@@ -57,6 +59,23 @@ function normalizeEditorPayload(body) {
     tags: parseTags(body.tags),
     notes: String(body.notes || '').trim(),
   };
+}
+
+function collectBootstrapParticipants(input, env) {
+  const configured = String(env.WHATSAPP_GROUP_BOOTSTRAP_NUMBER || DEFAULT_BOOTSTRAP_NUMBER).trim();
+  const baseList = Array.isArray(input) ? input : [];
+  return Array.from(new Set([...baseList, configured].filter(Boolean)));
+}
+
+async function tryPromoteBootstrapAdmin(env, groupJid) {
+  const configured = String(env.WHATSAPP_GROUP_BOOTSTRAP_NUMBER || DEFAULT_BOOTSTRAP_NUMBER).trim();
+  if (!configured) return;
+
+  try {
+    await updateEvolutionParticipants(env, groupJid, [configured], 'promote');
+  } catch (error) {
+    console.warn('Failed to promote bootstrap admin:', groupJid, error?.message || error);
+  }
 }
 
 export async function onRequestPost(context) {
@@ -101,7 +120,7 @@ export async function onRequestPost(context) {
 
     if (action === 'create_group') {
       const editor = normalizeEditorPayload(body);
-      const participants = Array.isArray(body.participants) ? body.participants : [];
+      const participants = collectBootstrapParticipants(body.participants, env);
 
       if (!editor.subject) throw new Error('Informe o nome do grupo.');
 
@@ -113,6 +132,7 @@ export async function onRequestPost(context) {
 
       const [savedGroup] = await upsertWhatsappGroups(env, [remoteGroup]);
       await updateWhatsappGroupRecord(env, remoteGroup.group_jid, editor);
+      await tryPromoteBootstrapAdmin(env, remoteGroup.group_jid);
 
       if (participants.length) {
         const participantList = await fetchEvolutionParticipants(env, remoteGroup.group_jid).catch(() => []);
@@ -161,10 +181,11 @@ export async function onRequestPost(context) {
         const remoteGroup = await createEvolutionGroup(env, {
           subject,
           description: preset.description || preset.public_description || '',
-          participants: [],
+          participants: collectBootstrapParticipants([], env),
         });
 
         await upsertWhatsappGroups(env, [remoteGroup]);
+        await tryPromoteBootstrapAdmin(env, remoteGroup.group_jid);
 
         const inviteCode = await fetchEvolutionInviteCode(env, remoteGroup.group_jid).catch(() => '');
         const inviteLink = inviteCode ? `https://chat.whatsapp.com/${inviteCode}` : null;

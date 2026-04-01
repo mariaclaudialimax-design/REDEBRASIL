@@ -4,6 +4,7 @@ import {
   CATEGORY_DEFAULT,
   normalizeCategory,
   inferCategoryFromProduct,
+  inferCategoryWithScore,
   needsCategoryBackfill,
   isLikelyMisclassified,
 } from './category-utils.js';
@@ -73,7 +74,12 @@ export async function onRequestPost(context) {
 
     for (const product of targets) {
       try {
-        const inferredCategory = inferCategoryFromProduct(product) || CATEGORY_DEFAULT;
+        const titleInference = inferCategoryWithScore(product.name || '');
+        const fullInference = inferCategoryWithScore(
+          `${product.name || ''} ${product.description || ''} ${product.platform || ''}`
+        );
+        const bestInference = (titleInference.hits >= fullInference.hits ? titleInference : fullInference);
+        const inferredCategory = normalizeCategory(bestInference.category) || inferCategoryFromProduct(product) || CATEGORY_DEFAULT;
         const likelyMismatch = isLikelyMisclassified(product, 1);
         if (likelyMismatch) mismatches += 1;
 
@@ -82,13 +88,13 @@ export async function onRequestPost(context) {
           force ||
           forceAi ||
           scanMode === 'all' ||
-          likelyMismatch ||
-          inferredCategory === CATEGORY_DEFAULT ||
+          (likelyMismatch && bestInference.hits < 2) ||
+          (!bestInference.category) ||
           needsCategoryBackfill(product.category);
 
         if (shouldUseAI) {
           aiCalls += 1;
-          nextCategory = await categorizeWithAI(product, aiKeys, supabase) || inferredCategory;
+          nextCategory = await categorizeWithAI(product, aiKeys, supabase, inferredCategory) || inferredCategory;
         }
 
         nextCategory = normalizeCategory(nextCategory) || inferredCategory || CATEGORY_DEFAULT;
@@ -140,7 +146,7 @@ export async function onRequestPost(context) {
   }
 }
 
-async function categorizeWithAI(product, aiKeys, supabase) {
+async function categorizeWithAI(product, aiKeys, supabase, heuristicCategory) {
   if (!aiKeys.length) return null;
 
   const currentCategory = normalizeCategory(product.category) || 'sem categoria valida';
@@ -148,9 +154,14 @@ async function categorizeWithAI(product, aiKeys, supabase) {
     'Responda apenas JSON {"category":"..."}',
     `Categorias validas: ${CATEGORY_PROMPT}`,
     `Categoria atual: ${currentCategory}`,
+    heuristicCategory ? `Melhor palpite heuristico: ${heuristicCategory}` : null,
     `Produto: ${product.name}`,
     product.description ? `Descricao: ${product.description}` : null,
-    'Corrija a categoria se a atual estiver errada.',
+    'Escolha a categoria funcional do produto.',
+    'Exemplos: utensilios, facas, tabua, espatula, panela e itens de cozinha = Casa e Decoração.',
+    'Roupas de academia, dry fit, meia fitness, regata esportiva = Esportes e Lazer.',
+    'Capacete bluetooth, intercomunicador de moto e acessorios de carro/moto = Automotivo.',
+    'Eletronicos apenas para gadgets, audio, acessorios USB, memoria, telas e aparelhos.',
   ]
     .filter(Boolean)
     .join('. ');

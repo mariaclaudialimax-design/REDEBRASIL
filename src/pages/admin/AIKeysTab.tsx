@@ -650,7 +650,7 @@ function AIReconcilePanel() {
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Auditoria retroativa IA</h3>
-          <p className="text-xs text-slate-500">Processa produtos antigos para corrigir títulos e categorias</p>
+          <p className="text-xs text-slate-500">Processa produtos antigos com heurística reforçada e Gemini para corrigir títulos e categorias</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => runBatch('categories')} disabled={isProcessing} className="ui-btn-secondary px-3 py-2 text-xs border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">

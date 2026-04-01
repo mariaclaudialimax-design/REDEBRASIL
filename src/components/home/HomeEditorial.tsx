@@ -9,6 +9,9 @@ interface HomeEditorialProps {
   products: Product[];
   loading: boolean;
   loadingMore: boolean;
+  feedPage: number;
+  showcaseProducts?: Record<string, Product[]>;
+  showcaseLoading?: Record<string, boolean>;
   searchQuery: string;
   featuredCoupons: any[];
   availablePlatforms: { name: string; icon: string }[];
@@ -22,10 +25,30 @@ const money = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 2,
 });
 
+const CATEGORY_SHOWCASE = [
+  { key: 'eletronicos', title: 'Eletrônicos em alta', subtitle: 'Tecnologia e gadgets que estão rodando bem hoje.', layout: 'highlight' },
+  { key: 'casa-e-decoracao', title: 'Casa e decoração', subtitle: 'Achados úteis e visuais para o dia a dia.', layout: 'grid' },
+  { key: 'esportes-e-lazer', title: 'Fitness e esporte', subtitle: 'Itens de treino, bem-estar e rotina ativa.', layout: 'list' },
+];
+
+function normalizeCategoryValue(value?: string | null) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' e ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-+/g, '-');
+}
+
 export function HomeEditorial({
   products,
   loading,
   loadingMore,
+  feedPage,
+  showcaseProducts,
+  showcaseLoading,
   searchQuery,
   featuredCoupons,
   availablePlatforms,
@@ -52,11 +75,57 @@ export function HomeEditorial({
 
   const spotlight = visibleProducts[0];
   const quickPicks = isFilteredMode ? [] : visibleProducts.slice(1, 3);
-  const feedProducts = isSearchMode
-    ? visibleProducts
-    : isFilteredMode
-      ? visibleProducts.slice(1)
-      : visibleProducts.slice(2);
+  const heroUsedIds = useMemo(() => {
+    return new Set([spotlight, ...quickPicks].filter(Boolean).map((item) => item.id));
+  }, [quickPicks, spotlight]);
+  const categorySections = useMemo(() => {
+    if (isFilteredMode) return [];
+
+    const reservedIds = new Set(Array.from(heroUsedIds));
+    const sections: Array<{ key: string; title: string; subtitle: string; layout: string; items: Product[] }> = [];
+
+    for (const section of CATEGORY_SHOWCASE) {
+      const dedicatedItems = (showcaseProducts?.[section.key] || []).filter((product) => !reservedIds.has(product.id));
+      const fallbackItems = visibleProducts.filter((product) => !reservedIds.has(product.id));
+      const shouldWaitForDedicated = Boolean(showcaseLoading?.[section.key]) && dedicatedItems.length === 0;
+      if (shouldWaitForDedicated) continue;
+      const sourceItems = Array.from(
+        new Map([...dedicatedItems, ...fallbackItems].map((product) => [product.id, product])).values()
+      );
+
+      const items = sourceItems
+        .filter((product) => normalizeCategoryValue(product.category) === section.key)
+        .slice(0, 4);
+
+      if (!items.length) continue;
+
+      items.forEach((item) => reservedIds.add(item.id));
+      sections.push({ ...section, items });
+    }
+
+    return sections;
+  }, [heroUsedIds, isFilteredMode, showcaseLoading, showcaseProducts, visibleProducts]);
+
+  const showcaseUsedIds = useMemo(() => {
+    return new Set(categorySections.flatMap((section) => section.items.map((item) => item.id)));
+  }, [categorySections]);
+
+  const feedProducts = useMemo(() => {
+    const base = isSearchMode
+      ? visibleProducts
+      : isFilteredMode
+        ? visibleProducts
+        : visibleProducts;
+
+    if (isFilteredMode) return base;
+    return base.filter((product) => !heroUsedIds.has(product.id) && !showcaseUsedIds.has(product.id));
+  }, [heroUsedIds, isFilteredMode, isSearchMode, showcaseUsedIds, visibleProducts]);
+
+  const visibleFeedProducts = useMemo(() => {
+    if (isSearchMode || isFilteredMode) return feedProducts;
+    const progressiveLimit = Math.max(8, feedPage * 8);
+    return feedProducts.slice(0, progressiveLimit);
+  }, [feedPage, feedProducts, isFilteredMode, isSearchMode]);
 
   const tabs = [
     { label: 'Destaques', href: '#quentes-agora' },
@@ -351,6 +420,62 @@ export function HomeEditorial({
         </section>
       )}
 
+      {!isSearchMode && !selectedPlatform && !loading && categorySections.length > 0 && (
+        <section className="space-y-5">
+          {categorySections.map((section) => (
+            <div key={section.key} className="ui-card px-4 py-5 md:px-6 md:py-6">
+              <div className="mb-4 flex items-end justify-between gap-4">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
+                    Categoria
+                  </div>
+                  <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
+                    {section.title}
+                  </h2>
+                  <div className="mt-1 text-xs text-slate-500">{section.subtitle}</div>
+                </div>
+              </div>
+
+              {section.layout === 'highlight' && section.items[0] ? (
+                section.items.length > 1 ? (
+                  <div className="grid items-stretch gap-3 xl:grid-cols-[1.12fr_0.88fr]">
+                    <SpotlightDealCard product={section.items[0]} showBadge={false} />
+                    <div className="grid h-full gap-3 self-stretch xl:grid-rows-3">
+                      {section.items.slice(1).map((product) => (
+                        <QuickDealCard key={product.id} product={product} />
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <SpotlightDealCard product={section.items[0]} showBadge={false} />
+                )
+              ) : null}
+
+              {section.layout === 'grid' ? (
+                <div className="grid gap-4 xl:grid-cols-2">
+                  {section.items.map((product, index) => (
+                    <div
+                      key={product.id}
+                      className={section.items.length % 2 === 1 && index === section.items.length - 1 ? 'xl:col-span-2' : ''}
+                    >
+                      <ProductListCard product={product} ctaLabel="Ver oferta" />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {section.layout === 'list' ? (
+                <div className="grid gap-3">
+                  {section.items.map((product) => (
+                    <QuickDealCard key={product.id} product={product} />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </section>
+      )}
+
       <section className="space-y-5" id="feed-ofertas">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -361,7 +486,7 @@ export function HomeEditorial({
               {isSearchMode ? `Resultados para "${searchQuery.trim()}"` : 'Ofertas de hoje'}
             </h2>
             <div className="mt-1 text-xs text-slate-500">
-              {isSearchMode ? `${feedProducts.length} resultados encontrados` : `${feedProducts.length} ofertas carregadas`}
+              {isSearchMode ? `${feedProducts.length} resultados encontrados` : `${visibleFeedProducts.length} ofertas carregadas`}
             </div>
           </div>
           <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-500">
@@ -378,7 +503,7 @@ export function HomeEditorial({
           </div>
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
-            {feedProducts.map((product) => (
+            {visibleFeedProducts.map((product) => (
               <ProductListCard key={product.id} product={product} ctaLabel="Ver oferta" />
             ))}
           </div>
@@ -405,7 +530,7 @@ function getProductPath(product: Product) {
   return `/${product.slug || product.id}`;
 }
 
-function SpotlightDealCard({ product }: { product: Product }) {
+function SpotlightDealCard({ product, showBadge = true }: { product: Product; showBadge?: boolean }) {
   return (
     <Link to={getProductPath(product)} className="ui-card block overflow-hidden transition-colors hover:border-[#d8d8d8]">
       <div className="p-3.5 md:grid md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
@@ -419,10 +544,12 @@ function SpotlightDealCard({ product }: { product: Product }) {
         </div>
 
         <div className="min-w-0 space-y-2.5">
-          <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]">
-            <Flame size={12} className="text-[var(--color-cta)]" />
-            Destaque do momento
-          </div>
+          {showBadge && (
+            <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]">
+              <Flame size={12} className="text-[var(--color-cta)]" />
+              Destaque do momento
+            </div>
+          )}
           <h3 className="line-clamp-3 capitalize text-[1.16rem] md:text-[1.7rem] leading-[1.05] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
@@ -436,7 +563,7 @@ function SpotlightDealCard({ product }: { product: Product }) {
               {formatPrice(product.price)}
             </span>
           </div>
-          <div className="ui-btn-primary w-fit flex-nowrap px-4 py-2 text-xs uppercase tracking-[0.12em]">
+          <div className="ui-btn-primary w-fit flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]">
             <span className="leading-none">Ver oferta</span>
             <ArrowRight size={14} className="block shrink-0" />
           </div>
@@ -450,19 +577,29 @@ function QuickDealCard({ product }: { product: Product }) {
   return (
     <Link
       to={getProductPath(product)}
-      className="ui-card group flex items-center gap-2.5 p-2.5 transition-colors hover:border-[#d9d9d9] hover:bg-[#fafafa]"
+      className="ui-card group flex h-full min-h-[88px] items-center gap-2.5 p-2.5 transition-colors hover:border-[#d9d9d9] hover:bg-[#fafafa]"
     >
       <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white p-0.5">
-        <img src={product.image_url} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
+        <img src={product.image_url} alt={product.name} className="h-full w-full object-contain" loading="eager" />
       </div>
       <div className="min-w-0 flex-1">
         <h3 className="line-clamp-2 capitalize text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-blue-600">
           {product.name}
         </h3>
-        <div className="mt-0.5 flex items-center gap-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
-          <span className="text-[1.3rem] leading-none font-semibold tracking-tight text-blue-600">
-            {formatPrice(product.price)}
+        <div className="mt-1 flex items-baseline gap-1.5">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400">Vendido por</span>
+          <span className="text-[12px] font-semibold leading-none capitalize text-slate-900">{product.platform}</span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
+            <span className="text-[1.3rem] leading-none font-semibold tracking-tight text-blue-600">
+              {formatPrice(product.price)}
+            </span>
+          </div>
+          <span className="ui-btn-primary inline-flex flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]">
+            Ver oferta
+            <ArrowRight size={14} className="block shrink-0" />
           </span>
         </div>
       </div>

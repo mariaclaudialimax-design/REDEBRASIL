@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { runDispatchQueue } from './_dispatch-queue.js';
+import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 
 // Robot Miner: Busca, filtra e publica ofertas da Shopee automaticamente.
 // Gatilho: Cron a cada X minutos via shopee-cron Worker.
@@ -79,6 +80,7 @@ export async function onRequestPost(context) {
     }
 
     const rawProducts = shopeeData.data?.productOfferV2?.nodes || [];
+    const categoryNodes = await fetchShopeeCategoryList(appId, secret);
 
     if (rawProducts.length === 0) {
       await supabase.from('automation_settings').update({ current_page: 1 }).eq('id', 'shopee_bot');
@@ -147,6 +149,7 @@ export async function onRequestPost(context) {
       affiliate_url: selectedProduct.productLink,
       product_link: selectedProduct.productLink,
       platform: 'shopee',
+      category: resolveShopeeNativeCategory(selectedProduct.productCatIds, categoryNodes),
       description: 'Oferta importada automaticamente pelo Robô Rede Brasil.',
       bullet_points: []
     };
@@ -188,6 +191,69 @@ export async function onRequestPost(context) {
     console.error('[AutoBot Error]', err);
     return jsonResponse({ error: err.message }, 500);
   }
+}
+
+async function fetchShopeeCategoryList(appId, secret) {
+  const query = `
+    query {
+      categoryList {
+        nodes {
+          categoryId
+          categoryName
+          parentId
+        }
+      }
+    }
+  `;
+  const body = JSON.stringify({ query, variables: {} });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const msgUint8 = new TextEncoder().encode(appId + timestamp + body + secret);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+  const sig = Array.from(new Uint8Array(hashBuffer)).map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  const response = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${sig}`
+    },
+    body,
+  });
+
+  const data = await response.json();
+  if (data?.errors) {
+    console.warn('[AutoBot] Falha ao buscar categorias da Shopee:', data.errors[0]?.message || data.errors);
+    return [];
+  }
+
+  return data?.data?.categoryList?.nodes || [];
+}
+
+function resolveShopeeNativeCategory(productCatIds, categoryNodes) {
+  if (!Array.isArray(productCatIds) || !productCatIds.length || !Array.isArray(categoryNodes) || !categoryNodes.length) {
+    return null;
+  }
+
+  const byId = new Map(categoryNodes.map((node) => [String(node.categoryId), node]));
+  const candidateIds = productCatIds.map((id) => String(id)).reverse();
+
+  for (const categoryId of candidateIds) {
+    const lineage = [];
+    let current = byId.get(categoryId);
+    let safety = 0;
+
+    while (current && safety < 10) {
+      lineage.unshift(current.categoryName);
+      current = current.parentId ? byId.get(String(current.parentId)) : null;
+      safety += 1;
+    }
+
+    const pathText = lineage.join(' > ');
+    const resolved = normalizeCategory(pathText) || inferCategoryFromText(pathText);
+    if (resolved) return resolved;
+  }
+
+  return null;
 }
 
 function parseShopeePrice(raw) {

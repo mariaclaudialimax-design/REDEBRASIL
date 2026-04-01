@@ -245,8 +245,24 @@ function uniqueBy(list, selector) {
   return Array.from(map.values());
 }
 
+const CATEGORY_SLUG_ALIASES = new Map([
+  ['fitness', 'esportes-e-lazer'],
+  ['esportes', 'esportes-e-lazer'],
+  ['casa', 'casa-e-decoracao'],
+  ['decoracao', 'casa-e-decoracao'],
+  ['eletro', 'eletronicos'],
+  ['eletronico', 'eletronicos'],
+  ['eletronicos', 'eletronicos'],
+  ['auto', 'automotivo'],
+  ['baby', 'bebes'],
+  ['elas', 'moda-e-acessorios'],
+  ['beleza', 'beleza-e-saude'],
+  ['geral', 'geral'],
+  ['general', 'geral'],
+]);
+
 export function normalizeCategorySlug(value) {
-  return String(value || '')
+  const normalized = String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -254,6 +270,8 @@ export function normalizeCategorySlug(value) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/-+/g, '-');
+
+  return CATEGORY_SLUG_ALIASES.get(normalized) || normalized;
 }
 
 async function parseJsonSafe(response) {
@@ -535,7 +553,7 @@ export async function updateWhatsappGroupRecord(env, groupJid, changes) {
     telegram_chat_id: changes.telegram_chat_id ?? null,
     logo_url: changes.logo_url ?? null,
     cover_url: changes.cover_url ?? null,
-    category_slug: changes.category_slug ?? null,
+    category_slug: normalizeCategorySlug(changes.category_slug) || null,
     group_type: changes.group_type ?? 'general',
     display_order: Number.isFinite(Number(changes.display_order)) ? Number(changes.display_order) : 100,
     capacity_limit: changes.capacity_limit ? Number(changes.capacity_limit) : null,
