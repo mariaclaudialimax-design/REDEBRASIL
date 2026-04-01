@@ -187,6 +187,12 @@ function csvRow(values: unknown[]) {
   return values.map(csvEscape).join(';');
 }
 
+function formatRateDisplay(value: number, digits = 1) {
+  if (!Number.isFinite(value) || value <= 0) return `0.${'0'.repeat(digits)}%`;
+  if (value > 100) return `${(value / 100).toFixed(2)}x`;
+  return `${value.toFixed(digits)}%`;
+}
+
 function getSupabaseEdgeBaseUrl() {
   const explicit = String((import.meta as any).env?.VITE_SUPABASE_FUNCTIONS_URL || '').trim();
   if (explicit) return explicit.replace(/\/$/, '');
@@ -1206,9 +1212,9 @@ export function PerformanceTab() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <KpiCard label="Page Views" value={summary.pageViews.toLocaleString('pt-BR')} icon={Users} sub={`${summary.uniqueUsers.toLocaleString('pt-BR')} usuários únicos`} />
-        <KpiCard label="Cliques no CTA" value={summary.ctaClicks.toLocaleString('pt-BR')} icon={MousePointerClick} sub={`CTR: ${summary.ctr.toFixed(1)}%`} />
-        <KpiCard label="Cliques no Redirect" value={summary.redirectClicks.toLocaleString('pt-BR')} icon={TrendingUp} sub={`Passagem CTA > Redirect: ${summary.clickToRedirectRate.toFixed(1)}%`} />
-        <KpiCard label="Compras Shopee" value={summary.purchases.toLocaleString('pt-BR')} icon={ShoppingBag} sub={`Redirect > Compra: ${summary.redirectToPurchaseRate.toFixed(2)}%`} />
+        <KpiCard label="Cliques no CTA" value={summary.ctaClicks.toLocaleString('pt-BR')} icon={MousePointerClick} sub={`CTR: ${formatRateDisplay(summary.ctr, 1)}`} />
+        <KpiCard label="Cliques no Redirect" value={summary.redirectClicks.toLocaleString('pt-BR')} icon={TrendingUp} sub={`Relação CTA > Redirect: ${formatRateDisplay(summary.clickToRedirectRate, 1)}`} />
+        <KpiCard label="Compras Shopee" value={summary.purchases.toLocaleString('pt-BR')} icon={ShoppingBag} sub={`Redirect > Compra: ${formatRateDisplay(summary.redirectToPurchaseRate, 2)}`} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">

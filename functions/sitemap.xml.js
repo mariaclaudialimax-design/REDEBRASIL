@@ -11,7 +11,7 @@ export async function onRequestGet(context) {
     // 1. Buscar todos os slugs de produtos
     const { data: products } = await supabase
       .from('products')
-      .select('slug, updated_at, price, old_price')
+      .select('slug, updated_at, created_at, price, old_price')
       .order('updated_at', { ascending: false });
 
     // 2. Montar XML do Sitemap
@@ -26,6 +26,21 @@ export async function onRequestGet(context) {
         <loc>${siteUrl}/cupons</loc>
         <changefreq>daily</changefreq>
         <priority>0.8</priority>
+    </url>
+    <url>
+        <loc>${siteUrl}/contato</loc>
+        <changefreq>weekly</changefreq>
+        <priority>0.5</priority>
+    </url>
+    <url>
+        <loc>${siteUrl}/termos-de-uso</loc>
+        <changefreq>monthly</changefreq>
+        <priority>0.2</priority>
+    </url>
+    <url>
+        <loc>${siteUrl}/politica-de-privacidade</loc>
+        <changefreq>monthly</changefreq>
+        <priority>0.2</priority>
     </url>`;
 
     CATEGORY_OPTIONS.forEach((category) => {
@@ -52,10 +67,12 @@ export async function onRequestGet(context) {
       products.forEach(p => {
         const discount = p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
         const priority = discount >= 40 ? '0.9' : discount >= 20 ? '0.8' : '0.7';
+        const lastmodBase = p.updated_at || p.created_at;
+        if (!p.slug || !lastmodBase) return;
         xml += `
     <url>
         <loc>${siteUrl}/${p.slug}</loc>
-        <lastmod>${new Date(p.updated_at).toISOString().split('T')[0]}</lastmod>
+        <lastmod>${new Date(lastmodBase).toISOString().split('T')[0]}</lastmod>
         <changefreq>daily</changefreq>
         <priority>${priority}</priority>
     </url>`;
@@ -67,8 +84,8 @@ export async function onRequestGet(context) {
 
     return new Response(xml, {
       headers: {
-        'Content-Type': 'application/xml',
-        'Cache-Control': 'public, max-age=3600'
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=300, s-maxage=300'
       }
     });
 
