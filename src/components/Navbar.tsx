@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { trackWhatsAppClick } from '@/src/lib/tracking';
+import { AuthModal } from '@/src/components/AuthModal';
 
 interface NavbarProps {
   onSearch?: (query: string) => void;
@@ -76,11 +77,14 @@ const MenuLink = ({
 
 export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalInitialStep, setAuthModalInitialStep] = useState<'initial' | 'email-entry'>('initial');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
   const [searchValue, setSearchValue] = useState('');
+  const lastEmittedSearchRef = useRef<string | null>(null);
   const [user, setUser] = useState<any>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -90,11 +94,32 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (onSearch) {
-      onSearch(searchValue);
+      const trimmed = searchValue.trim();
+      onSearch(trimmed);
+      lastEmittedSearchRef.current = trimmed;
       if (location.pathname !== '/') navigate('/');
       setIsSearchOpen(false);
     }
   };
+
+  const handleSearchChange = (nextValue: string) => {
+    setSearchValue(nextValue);
+  };
+
+  useEffect(() => {
+    if (!onSearch) return;
+    const trimmed = searchValue.trim();
+    if (lastEmittedSearchRef.current === trimmed) return;
+
+    const delay = trimmed ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      onSearch(trimmed);
+      lastEmittedSearchRef.current = trimmed;
+      if (location.pathname !== '/') navigate('/');
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [searchValue, onSearch, location.pathname, navigate]);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => setUser(user));
@@ -113,8 +138,18 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
   useEffect(() => {
     if (!isMenuOpen) return;
 
-    const previousOverflow = document.body.style.overflow;
+    const scrollY = window.scrollY;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousBodyPosition = document.body.style.position;
+    const previousBodyTop = document.body.style.top;
+    const previousBodyWidth = document.body.style.width;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
 
     const onPointerDown = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node;
@@ -132,7 +167,12 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
     document.addEventListener('keydown', onKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      document.body.style.position = previousBodyPosition;
+      document.body.style.top = previousBodyTop;
+      document.body.style.width = previousBodyWidth;
+      window.scrollTo(0, scrollY);
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('touchstart', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
@@ -140,6 +180,11 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
   }, [isMenuOpen]);
 
   const handlePlatformClick = (platform: string | null) => {
+    if (!platform && onSearch) {
+      setSearchValue('');
+      onSearch('');
+      lastEmittedSearchRef.current = '';
+    }
     if (location.pathname !== '/') {
       navigate('/', { state: { platform } });
     } else if (onPlatformSelect) {
@@ -160,14 +205,19 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
     navigate('/');
   };
 
+  const openAuthModal = (step: 'initial' | 'email-entry' = 'initial') => {
+    setAuthModalInitialStep(step);
+    setIsMenuOpen(false);
+    setIsAuthModalOpen(true);
+  };
+
   return (
     <header className="sticky top-0 z-50 w-full overflow-x-clip bg-white backdrop-blur-xl border-b border-gray-200 shadow-[0_4px_15px_-3px_rgba(0,0,0,0.05)] font-sans">
       <div className="max-w-[1400px] mx-auto w-full min-w-0 px-4 md:px-8 h-18 flex items-center justify-between gap-2 md:gap-4">
-        <Link to="/" onClick={() => handlePlatformClick(null)} className="flex min-w-0 items-center gap-2 md:gap-3 group shrink">
-          <img src="/logo-mark.svg" alt="Rede Brasil Ofertas" className="w-10 h-10 rounded-xl shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform" />
+        <Link to="/" onClick={() => handlePlatformClick(null)} className="flex min-w-0 items-center group shrink">
           <div className="min-w-0 flex flex-col justify-center">
             <span className="brand-wordmark-title truncate">
-              Rede<span className="brand-wordmark-emphasis">Brasil</span>
+              <span className="brand-wordmark-prefix">Rede</span><span className="brand-wordmark-emphasis">Brasil</span>
             </span>
             <span className="brand-wordmark-subtitle truncate">Ofertas</span>
           </div>
@@ -180,7 +230,7 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                 type="text"
                 placeholder="O que você está procurando hoje?"
                 value={searchValue}
-                onChange={(e) => setSearchValue(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 className="w-full h-11 pl-12 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-400/50 focus:border-blue-400 transition-all group-hover:bg-white"
               />
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-amber-500 transition-colors" size={18} />
@@ -195,6 +245,7 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
               title="Categorias"
             >
               <LayoutGrid size={18} className="text-blue-600" />
+              <span className="hidden lg:inline">Categorias</span>
               <ChevronDown size={16} className={`transition-transform ${isCategoriesOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -358,7 +409,7 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                   type="text"
                   placeholder="Buscar ofertas..."
                   value={searchValue}
-                  onChange={(e) => setSearchValue(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   className="w-full h-12 pl-12 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-yellow-400"
                 />
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
@@ -384,9 +435,9 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 h-screen w-full max-w-[340px] bg-white z-[70] shadow-2xl flex flex-col"
+              className="fixed right-0 top-0 h-[100dvh] max-h-[100dvh] w-full max-w-[340px] bg-white z-[70] shadow-2xl flex flex-col overflow-hidden"
             >
-              <div className="flex-grow overflow-y-auto no-scrollbar p-4 space-y-6 pt-4">
+              <div className="min-h-0 flex-grow overflow-y-auto no-scrollbar p-4 space-y-6 pt-4 pb-[calc(env(safe-area-inset-bottom)+3rem)]">
                 <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 relative">
                   <button
                     onClick={() => setIsMenuOpen(false)}
@@ -412,10 +463,18 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                   </div>
                   {!user && (
                     <button
-                      onClick={() => navigate('/login')}
+                      onClick={() => openAuthModal('initial')}
                       className="w-full bg-white border border-slate-200 py-2.5 rounded-md text-xs font-black text-blue-600 hover:bg-blue-50 transition-all shadow-sm"
                     >
                       Entrar na conta
+                    </button>
+                  )}
+                  {!user && (
+                    <button
+                      onClick={() => openAuthModal('email-entry')}
+                      className="mt-3 w-full text-center text-[11px] font-bold text-slate-500 hover:text-blue-600 transition-colors"
+                    >
+                      Cadastre-se
                     </button>
                   )}
                 </div>
@@ -428,6 +487,11 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                 </div>
 
                 <div className="space-y-1 pt-4 border-t border-gray-50">
+                  <div className="px-2 pb-2">
+                    <div className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                      Categorias
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-2 px-2">
                     {PRODUCT_CATEGORIES.map((category) => (
                       <button
@@ -470,9 +534,21 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
                   />
                   <MenuLink icon={<ShieldCheck size={20} />} label="Segurança" onClick={() => navigate('/politica-de-privacidade')} />
                 </div>
+                <div className="mt-2 rounded-xl border-t border-gray-100 bg-slate-50/50 p-2 pt-4">
+                  {user ? (
+                    <MenuLink icon={<LogOut size={20} />} label="Sair da conta" variant="danger" onClick={handleLogout} />
+                  ) : (
+                    <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 px-2 uppercase tracking-widest">
+                      <span>Versão 2.4.0</span>
+                      <span className="flex items-center gap-1">
+                        <ShieldCheck size={12} /> 100% Verificado
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <div className="p-6 border-t border-gray-50 bg-slate-50/50">
+              <div className="hidden border-t border-gray-50 bg-slate-50/50 p-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem+1rem)]">
                 {user ? (
                   <MenuLink icon={<LogOut size={20} />} label="Sair da conta" variant="danger" onClick={handleLogout} />
                 ) : (
@@ -488,6 +564,11 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
           </>
         )}
       </AnimatePresence>
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        initialStep={authModalInitialStep}
+        onClose={() => setIsAuthModalOpen(false)}
+      />
     </header>
   );
 }

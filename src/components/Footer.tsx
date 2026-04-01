@@ -20,11 +20,10 @@ export function Footer() {
       <div className="max-w-7xl mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 mb-12">
           <div className="space-y-5">
-            <Link to="/" className="flex items-center gap-3">
-              <img src="/logo-mark.svg" alt="Rede Brasil Ofertas" className="w-10 h-10 rounded-md" />
+            <Link to="/" className="flex items-center">
               <div className="flex flex-col justify-center">
                 <span className="brand-wordmark-title">
-                  Rede<span className="brand-wordmark-emphasis">Brasil</span>
+                  <span className="brand-wordmark-prefix">Rede</span><span className="brand-wordmark-emphasis">Brasil</span>
                 </span>
                 <span className="brand-wordmark-subtitle">Ofertas</span>
               </div>

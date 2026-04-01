@@ -57,26 +57,38 @@ body,
 }
 
 .brand-wordmark-title {
-  font-size: 1.05rem;
+  font-size: 1.42rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  letter-spacing: -0.045em;
+  line-height: 0.93;
   color: #0f172a;
+  white-space: nowrap;
+}
+
+.brand-wordmark-prefix {
+  font-weight: 700;
+  color: #243244;
+  letter-spacing: -0.05em;
 }
 
 .brand-wordmark-emphasis {
-  color: #2563eb;
+  display: inline-block;
+  margin-left: 0.015em;
+  font-weight: 900;
+  color: #176fb7;
+  letter-spacing: -0.065em;
+  transform: translateY(0.01em);
 }
 
 .brand-wordmark-subtitle {
-  margin-top: 0.22rem;
-  margin-left: 0.1rem;
+  margin-top: 0.16rem;
   font-size: 0.58rem;
   font-weight: 700;
   letter-spacing: 0.34em;
   line-height: 1;
-  color: #94a3b8;
+  color: #93a4ba;
   text-transform: uppercase;
+  text-align: center;
 }
 
 @layer components {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { X, Mail, Apple, Chrome, ChevronLeft, Eye, EyeOff, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -6,11 +6,12 @@ import { motion, AnimatePresence } from 'motion/react';
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialStep?: AuthStep;
 }
 
 type AuthStep = 'initial' | 'email-entry' | 'register' | 'login' | 'confirmation-sent';
 
-export function AuthModal({ isOpen, onClose }: AuthModalProps) {
+export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModalProps) {
   const [step, setStep] = useState<AuthStep>('initial');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,6 +34,18 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     resetState();
     onClose();
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setStep(initialStep);
+    setEmail('');
+    setPassword('');
+    setConfirmPassword('');
+    setShowPassword(false);
+    setLoading(false);
+    setError(null);
+    setAgreed(false);
+  }, [isOpen, initialStep]);
 
   const handleGoogleLogin = () => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
