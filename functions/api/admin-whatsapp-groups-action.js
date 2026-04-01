@@ -1,4 +1,5 @@
 import {
+  normalizeCategorySlug,
   createEvolutionGroup,
   fetchEvolutionGroups,
   fetchEvolutionParticipants,
@@ -16,6 +17,7 @@ import {
   updateWhatsappGroupRecord,
   upsertWhatsappGroups,
 } from './_whatsapp-admin.js';
+import { buildDispatchQueueItems, enqueueDispatchQueueItems, runDispatchQueue } from './_dispatch-queue.js';
 
 const DEFAULT_BOOTSTRAP_NUMBER = '5582996932611';
 
@@ -65,6 +67,12 @@ function collectBootstrapParticipants(input, env) {
   const configured = String(env.WHATSAPP_GROUP_BOOTSTRAP_NUMBER || DEFAULT_BOOTSTRAP_NUMBER).trim();
   const baseList = Array.isArray(input) ? input : [];
   return Array.from(new Set([...baseList, configured].filter(Boolean)));
+}
+
+function clampBackfillLimit(value, fallback = 20) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.max(1, Math.min(100, Math.round(numeric)));
 }
 
 async function tryPromoteBootstrapAdmin(env, groupJid) {
@@ -231,10 +239,23 @@ export async function onRequestPost(context) {
       if (!groupJid) throw new Error('group_jid é obrigatório.');
 
       const editor = normalizeEditorPayload(body);
-      await updateEvolutionGroup(env, groupJid, {
-        subject: editor.subject,
-        description: editor.description,
-      });
+      const { data: currentGroup, error: currentGroupError } = await supabase
+        .from('whatsapp_groups')
+        .select('group_jid, subject, description')
+        .eq('group_jid', groupJid)
+        .single();
+
+      if (currentGroupError) throw currentGroupError;
+
+      const subjectChanged = String(currentGroup?.subject || '').trim() !== String(editor.subject || '').trim();
+      const descriptionChanged = String(currentGroup?.description || '').trim() !== String(editor.description || '').trim();
+
+      if (subjectChanged || descriptionChanged) {
+        await updateEvolutionGroup(env, groupJid, {
+          subject: subjectChanged ? editor.subject : undefined,
+          description: descriptionChanged ? editor.description : undefined,
+        });
+      }
 
       const updated = await updateWhatsappGroupRecord(env, groupJid, editor);
 
@@ -394,6 +415,116 @@ export async function onRequestPost(context) {
       });
 
       return json({ ok: true, response });
+    }
+
+    if (action === 'enqueue_group_backfill') {
+      const groupJid = String(body.group_jid || '');
+      const backfillLimit = clampBackfillLimit(body.limit, 20);
+      const processNow = body.process_now !== false;
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
+
+      const { data: group, error: groupError } = await supabase
+        .from('whatsapp_groups')
+        .select('*')
+        .eq('group_jid', groupJid)
+        .single();
+
+      if (groupError) throw groupError;
+      if (!group) throw new Error('Grupo não encontrado.');
+      if (!group.is_active || group.is_archived) {
+        throw new Error('Esse grupo não está ativo para receber publicações.');
+      }
+
+      const normalizedGroupCategory = normalizeCategorySlug(group.category_slug);
+      const candidatePoolSize = Math.max(backfillLimit * 12, 120);
+      const { data: recentProducts, error: productsError } = await supabase
+        .from('products')
+        .select('id,slug,name,price,old_price,coupon_code,image_url,category,created_at')
+        .order('created_at', { ascending: false })
+        .limit(candidatePoolSize);
+
+      if (productsError) throw productsError;
+
+      const matchingProducts = (recentProducts || []).filter((product) => {
+        if (group.group_type === 'general' || normalizedGroupCategory === 'geral' || !normalizedGroupCategory) {
+          return true;
+        }
+        return normalizeCategorySlug(product.category) === normalizedGroupCategory;
+      }).slice(0, backfillLimit);
+
+      if (!matchingProducts.length) {
+        return json({
+          ok: true,
+          queued_count: 0,
+          processed_now: false,
+          message: 'Nenhum produto elegível encontrado para esse grupo.',
+        });
+      }
+
+      const baseUrl = String(env.APP_URL || env.PUBLIC_SITE_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
+      const queueItems = matchingProducts.flatMap((product) =>
+        buildDispatchQueueItems({
+          product,
+          baseUrl,
+          categorySlug: product.category,
+          aiCaption: null,
+          whatsappTargets: [{
+            group_jid: group.group_jid,
+            subject: group.subject,
+            whatsapp_delay_minutes: group.whatsapp_delay_minutes || 10,
+          }],
+          telegramTargets: group.allow_telegram_post && group.telegram_chat_id
+            ? [{
+                group_jid: group.group_jid,
+                telegram_chat_id: group.telegram_chat_id,
+                allow_telegram_post: true,
+                telegram_delay_minutes: group.telegram_delay_minutes || 10,
+              }]
+            : [],
+          fallbackWhatsappGroupId: null,
+          fallbackTelegramChatId: null,
+        }),
+      );
+
+      const queued = await enqueueDispatchQueueItems(env, queueItems);
+      const dispatchSummary = processNow && queued.length
+        ? await runDispatchQueue(env, { limit: Math.min(60, queued.length) })
+        : null;
+
+      await logWhatsappAction(env, {
+        group_jid: group.group_jid,
+        action_type: 'enqueue_group_backfill',
+        initiated_by: user.id,
+        summary: `${queued.length} itens do estoque enfileirados para ${group.subject}`,
+        payload: {
+          requested_limit: backfillLimit,
+          matched_products: matchingProducts.length,
+          queued_count: queued.length,
+          process_now: processNow,
+        },
+      });
+
+      return json({
+        ok: true,
+        queued_count: queued.length,
+        matched_products: matchingProducts.length,
+        processed_now: Boolean(dispatchSummary),
+        dispatch: dispatchSummary,
+      });
+    }
+
+    if (action === 'process_dispatch_queue') {
+      const limit = clampBackfillLimit(body.limit, 40);
+      const summary = await runDispatchQueue(env, { limit });
+
+      await logWhatsappAction(env, {
+        action_type: 'process_dispatch_queue',
+        initiated_by: user.id,
+        summary: `Fila processada manualmente (${summary.sent} enviados)`,
+        payload: summary,
+      });
+
+      return json({ ok: true, summary });
     }
 
     if (action === 'import_participants') {

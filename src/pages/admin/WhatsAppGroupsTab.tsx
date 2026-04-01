@@ -100,6 +100,7 @@ export function WhatsAppGroupsTab() {
   const [importNumbers, setImportNumbers] = useState('');
   const [importDelay, setImportDelay] = useState('2500');
   const [testMessage, setTestMessage] = useState('Teste manual enviado pelo painel RedeBrasil Ofertas.');
+  const [backfillLimit, setBackfillLimit] = useState('20');
 
   const selectedGroup = useMemo(
     () => groups.find((group) => group.group_jid === selectedGroupJid) || null,
@@ -499,8 +500,38 @@ export function WhatsAppGroupsTab() {
           <section className="ui-card p-4">
             <div className="text-sm font-semibold text-slate-950">Ações do grupo</div>
             <div className="mt-4 grid gap-2">
+              <div className="rounded-2xl border border-[#edf0f2] bg-[#f8fafc] p-3">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Abastecer fila</div>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={backfillLimit}
+                    onChange={(event) => setBackfillLimit(event.target.value)}
+                    className="input-ui"
+                  />
+                  <button
+                    onClick={() => void runAction('enqueue_group_backfill', {
+                      group_jid: selectedGroupJid,
+                      limit: Number(backfillLimit),
+                      process_now: true,
+                    }).then(() => fetchData(selectedGroupJid, search))}
+                    disabled={!selectedGroupJid || busy}
+                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Abastecer
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  Puxa produtos já existentes do estoque para esse grupo e já tenta soltar a fila respeitando o delay.
+                </p>
+              </div>
               <ActionButton onClick={() => void runAction('refresh_participants', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy}>
                 Atualizar membros
+              </ActionButton>
+              <ActionButton onClick={() => void runAction('process_dispatch_queue', { limit: 40 }).then(() => fetchData(selectedGroupJid, search))} disabled={busy} tone="green">
+                Processar fila agora
               </ActionButton>
               <ActionButton onClick={() => void runAction('refresh_invite_link', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy}>
                 Atualizar link

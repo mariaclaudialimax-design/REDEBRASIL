@@ -211,7 +211,7 @@ export function GroupsHub() {
 
 function buildFallbackGroups(): PublicWhatsappGroup[] {
   return [
-    { group_jid: 'geral', public_title: 'Grupo de Ofertas Geral', category_slug: 'geral', invite_link: 'https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t', member_count: 0 },
+    { group_jid: 'geral', public_title: 'Grupo de Ofertas Geral', category_slug: 'geral', invite_link: 'https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq', member_count: 0 },
     { group_jid: 'fitness', public_title: 'Grupo de Ofertas Fitness', category_slug: 'esportes-e-lazer', invite_link: '#', member_count: 0 },
     { group_jid: 'casa', public_title: 'Grupo de Ofertas Casa', category_slug: 'casa-e-decoracao', invite_link: '#', member_count: 0 },
     { group_jid: 'eletro', public_title: 'Grupo de Ofertas Eletro', category_slug: 'eletronicos', invite_link: '#', member_count: 0 },

@@ -47,6 +47,25 @@ function shortGroupSuffix(groupJid) {
     .toLowerCase();
 }
 
+function sanitizeWhatsappInviteLink(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+
+  try {
+    const url = new URL(raw);
+    if (url.hostname.includes('chat.whatsapp.com')) {
+      const inviteCode = url.pathname.split('/').filter(Boolean).pop();
+      if (inviteCode) {
+        return `https://chat.whatsapp.com/${inviteCode}`;
+      }
+    }
+  } catch {
+    return raw;
+  }
+
+  return raw;
+}
+
 function arrayBufferToBase64(arrayBuffer) {
   let binary = '';
   const bytes = new Uint8Array(arrayBuffer);
@@ -576,7 +595,7 @@ export async function updateWhatsappGroupRecord(env, groupJid, changes) {
     public_title: changes.public_title ?? changes.subject,
     public_description: changes.public_description ?? changes.description ?? null,
     description: changes.description ?? null,
-    invite_link: changes.invite_link ?? null,
+    invite_link: sanitizeWhatsappInviteLink(changes.invite_link),
     telegram_chat_id: changes.telegram_chat_id ?? null,
     logo_url: changes.logo_url ?? null,
     cover_url: changes.cover_url ?? null,
