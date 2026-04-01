@@ -2,6 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Check, Loader2, Save, Zap } from 'lucide-react';
 
+const CATEGORY_OPTIONS = [
+  'Eletrônicos',
+  'Casa e Decoração',
+  'Esportes e Lazer',
+  'Moda e Acessórios',
+  'Automotivo',
+  'Bebês',
+  'Pet',
+  'Pesca',
+  'Beleza e Saúde',
+  'Alimentos e Bebidas',
+];
+
 export function AutomationTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -10,6 +23,7 @@ export function AutomationTab() {
     active: false,
     interval: 10,
     min_commission: 10,
+    categories: [] as string[],
     post_whatsapp: false,
     post_telegram: false,
   });
@@ -29,6 +43,7 @@ export function AutomationTab() {
           active: data.is_active,
           interval: data.interval_min,
           min_commission: data.min_commission,
+          categories: Array.isArray(data.categories) ? data.categories : [],
           post_whatsapp: data.post_whatsapp,
           post_telegram: data.post_telegram,
         });
@@ -48,6 +63,7 @@ export function AutomationTab() {
         is_active: settings.active,
         interval_min: settings.interval,
         min_commission: settings.min_commission,
+        categories: settings.categories,
         post_whatsapp: settings.post_whatsapp,
         post_telegram: settings.post_telegram,
         updated_at: new Date().toISOString(),
@@ -129,6 +145,39 @@ export function AutomationTab() {
                   +{val}%
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias prioritárias</label>
+            <p className="text-xs text-slate-500">
+              O bot vai dar preferência para produtos dessas categorias ao importar da Shopee.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {CATEGORY_OPTIONS.map((category) => {
+                const active = settings.categories.includes(category);
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        categories: active
+                          ? prev.categories.filter((item) => item !== category)
+                          : [...prev.categories, category],
+                      }))
+                    }
+                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                      active
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
+                    }`}
+                  >
+                    {category}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -7,6 +7,8 @@ export const CATEGORY_OPTIONS = [
   'Esportes e Lazer',
   'Automotivo',
   'Bebês',
+  'Pet',
+  'Pesca',
   'Alimentos e Bebidas',
 ];
 
@@ -14,7 +16,6 @@ export const CATEGORY_DEFAULT = 'Eletrônicos';
 export const CATEGORY_PROMPT = CATEGORY_OPTIONS.join('|');
 
 const CATEGORY_ALIASES = new Map([
-  ['eletronicos', 'Eletrônicos'],
   ['eletronicos', 'Eletrônicos'],
   ['electronicos', 'Eletrônicos'],
   ['casa', 'Casa e Decoração'],
@@ -30,6 +31,8 @@ const CATEGORY_ALIASES = new Map([
   ['esportes e lazer', 'Esportes e Lazer'],
   ['automotivo', 'Automotivo'],
   ['bebes', 'Bebês'],
+  ['pet', 'Pet'],
+  ['pesca', 'Pesca'],
   ['alimentos', 'Alimentos e Bebidas'],
   ['alimentos e bebidas', 'Alimentos e Bebidas'],
 ]);
@@ -71,8 +74,7 @@ const CATEGORY_RULES = [
     terms: [
       'beleza', 'saude', 'skincare', 'pele', 'cabelo', 'shampoo',
       'condicionador', 'perfume', 'maquiagem', 'creme', 'protetor solar', 'barba',
-      'escova', 'hidrat', 'bem estar', 'suplemento', 'vitamina',
-      'anti pulga', 'antipulga', 'carrapato', 'veterin', 'cachorro', 'gato',
+      'escova', 'hidrat', 'bem estar', 'vitamina',
       'rosa mosqueta', 'oleo essencial', 'oleo de banho', 'olheiras', 'rugas',
       'sabonete liquido',
     ],
@@ -91,7 +93,9 @@ const CATEGORY_RULES = [
       'futebol', 'bolsa termica', 'bola', 'camping', 'trilha', 'lazer', 'natacao',
       'dry fit', 'esportiva', 'treino', 'crossfit', 'regata academia',
       'short fitness', 'bermuda academia', 'meia academia', 'legging academia',
-      'top academia',
+      'top academia', 'whey', 'whey protein', 'creatina', 'pre treino',
+      'pre-treino', 'bcaa', 'hipercalorico', 'hipercalórico', 'coqueteleira',
+      'suplemento',
     ],
   },
   {
@@ -107,6 +111,22 @@ const CATEGORY_RULES = [
     terms: [
       'bebe', 'infantil', 'fralda', 'mamadeira', 'chupeta', 'berco',
       'carrinho de bebe', 'recem nascido',
+    ],
+  },
+  {
+    category: 'Pet',
+    terms: [
+      'pet', 'caes', 'cachorro', 'gato', 'gatos', 'racao', 'ração', 'coleira',
+      'areia higienica', 'areia higiênica', 'petisco', 'brinquedo pet', 'comedouro',
+      'bebedouro pet', 'anti pulga', 'antipulga',
+    ],
+  },
+  {
+    category: 'Pesca',
+    terms: [
+      'pesca', 'vara de pesca', 'molinete', 'carretilha', 'anzol', 'isca',
+      'linha de pesca', 'boia de pesca', 'caixa de pesca', 'acessorios de pesca',
+      'acessórios de pesca',
     ],
   },
   {
