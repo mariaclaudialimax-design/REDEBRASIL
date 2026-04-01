@@ -278,7 +278,7 @@ export function WhatsAppGroupsTab() {
             </div>
             <h2 className="mt-3 text-[28px] font-semibold text-slate-950">Gestão de grupos</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Selecione um grupo, edite os dados principais e rode as ações operacionais na coluna da direita.
+              Organize os grupos, ajuste roteamento, delays e execute as ações operacionais sem se perder no painel.
             </p>
           </div>
 
@@ -319,7 +319,7 @@ export function WhatsAppGroupsTab() {
 
       {error && <div className="ui-card border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[320px,minmax(0,1fr),320px]">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[320px,minmax(0,1fr),340px]">
         <aside className="ui-card overflow-hidden">
           <div className="border-b border-[#ececec] p-3">
             <div className="relative">
@@ -333,7 +333,7 @@ export function WhatsAppGroupsTab() {
             </div>
           </div>
 
-          <div className="max-h-[820px] overflow-y-auto">
+          <div className="max-h-[860px] overflow-y-auto p-2">
             {loading ? (
               <div className="flex items-center justify-center py-16">
                 <Loader2 size={28} className="animate-spin text-emerald-600" />
@@ -343,17 +343,23 @@ export function WhatsAppGroupsTab() {
                 <button
                   key={group.group_jid}
                   onClick={() => selectGroup(group, false)}
-                  className={`w-full border-b border-[#f1f1f1] px-4 py-4 text-left ${
-                    !isCreateMode && selectedGroupJid === group.group_jid ? 'bg-[#edf7f1]' : 'hover:bg-[#fafafa]'
+                  className={`mb-2 w-full rounded-2xl border px-4 py-4 text-left transition ${
+                    !isCreateMode && selectedGroupJid === group.group_jid
+                      ? 'border-emerald-200 bg-[#edf7f1] shadow-[0_12px_26px_rgba(15,23,42,0.06)]'
+                      : 'border-[#ececec] bg-white hover:border-[#dfe3e8] hover:bg-[#fafafa]'
                   }`}
                 >
-                  <div className="text-sm font-semibold text-slate-900">{group.public_title || group.subject}</div>
-                  <div className="mt-1 text-[11px] text-slate-500">
-                    {group.category_slug || 'geral'} • {group.member_count || 0} membros
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-slate-900">{group.public_title || group.subject}</div>
+                      <div className="mt-1 text-[11px] text-slate-500">
+                        {group.category_slug || 'geral'} • {group.member_count || 0} membros
+                      </div>
+                    </div>
+                    {group.is_default && <Pill tone="blue">Padrão</Pill>}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     <Pill>{group.is_archived ? 'Arquivado' : group.is_active ? 'Ativo' : 'Pausado'}</Pill>
-                    {group.is_default && <Pill tone="blue">Padrão</Pill>}
                     {group.is_public && <Pill tone="green">Público</Pill>}
                   </div>
                 </button>
@@ -374,86 +380,105 @@ export function WhatsAppGroupsTab() {
             </div>
           </div>
 
-          <div className="grid gap-4 p-4">
-            <div className="grid gap-3 md:grid-cols-2">
-              <Field label="Nome interno">
-                <input value={editor.subject} onChange={(event) => setEditor((prev) => ({ ...prev, subject: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Título público">
-                <input value={editor.public_title} onChange={(event) => setEditor((prev) => ({ ...prev, public_title: event.target.value }))} className="input-ui" />
-              </Field>
+          <div className="space-y-4 p-4">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr),minmax(320px,0.8fr)]">
+              <div className="ui-card-muted p-4">
+                <div className="mb-4 text-sm font-semibold text-slate-950">Identidade do grupo</div>
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Field label="Nome interno">
+                    <input value={editor.subject} onChange={(event) => setEditor((prev) => ({ ...prev, subject: event.target.value }))} className="input-ui" />
+                  </Field>
+                  <Field label="Título público">
+                    <input value={editor.public_title} onChange={(event) => setEditor((prev) => ({ ...prev, public_title: event.target.value }))} className="input-ui" />
+                  </Field>
+                </div>
+
+                <div className="mt-3 grid gap-3 md:grid-cols-3">
+                  <Field label="Categoria">
+                    <input value={editor.category_slug} onChange={(event) => setEditor((prev) => ({ ...prev, category_slug: event.target.value }))} className="input-ui" placeholder="esportes-e-lazer" />
+                  </Field>
+                  <Field label="Tipo">
+                    <input value={editor.group_type} onChange={(event) => setEditor((prev) => ({ ...prev, group_type: event.target.value }))} className="input-ui" placeholder="general ou segment" />
+                  </Field>
+                  <Field label="Ordem">
+                    <input type="number" value={editor.display_order} onChange={(event) => setEditor((prev) => ({ ...prev, display_order: event.target.value }))} className="input-ui" />
+                  </Field>
+                </div>
+
+                <div className="mt-3">
+                  <Field label="Descrição pública">
+                    <textarea value={editor.public_description} onChange={(event) => setEditor((prev) => ({ ...prev, public_description: event.target.value }))} rows={3} className="textarea-ui" />
+                  </Field>
+                </div>
+
+                <div className="mt-3">
+                  <Field label="Descrição interna">
+                    <textarea value={editor.description} onChange={(event) => setEditor((prev) => ({ ...prev, description: event.target.value }))} rows={3} className="textarea-ui" />
+                  </Field>
+                </div>
+              </div>
+
+              <div className="ui-card-muted p-4">
+                <div className="mb-4 text-sm font-semibold text-slate-950">Canais e links</div>
+
+                <div className="grid gap-3">
+                  <Field label="Link público">
+                    <input value={editor.invite_link} onChange={(event) => setEditor((prev) => ({ ...prev, invite_link: event.target.value }))} className="input-ui" />
+                  </Field>
+                  <Field label="Logo do grupo">
+                    <input value={editor.logo_url} onChange={(event) => setEditor((prev) => ({ ...prev, logo_url: event.target.value }))} className="input-ui" />
+                  </Field>
+                  <Field label="Chat ID Telegram">
+                    <input value={editor.telegram_chat_id} onChange={(event) => setEditor((prev) => ({ ...prev, telegram_chat_id: event.target.value }))} className="input-ui" />
+                  </Field>
+                  <Field label="Tags">
+                    <input value={editor.tags} onChange={(event) => setEditor((prev) => ({ ...prev, tags: event.target.value }))} className="input-ui" placeholder="vip, promo, casa" />
+                  </Field>
+                </div>
+              </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-3">
-              <Field label="Categoria">
-                <input value={editor.category_slug} onChange={(event) => setEditor((prev) => ({ ...prev, category_slug: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Tipo">
-                <input value={editor.group_type} onChange={(event) => setEditor((prev) => ({ ...prev, group_type: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Ordem">
-                <input type="number" value={editor.display_order} onChange={(event) => setEditor((prev) => ({ ...prev, display_order: event.target.value }))} className="input-ui" />
-              </Field>
+            <div className="ui-card-muted p-4">
+              <div className="mb-4 text-sm font-semibold text-slate-950">Publicação e capacidade</div>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <Field label="Delay WhatsApp (min)">
+                  <input type="number" value={editor.whatsapp_delay_minutes} onChange={(event) => setEditor((prev) => ({ ...prev, whatsapp_delay_minutes: event.target.value }))} className="input-ui" />
+                </Field>
+                <Field label="Delay Telegram (min)">
+                  <input type="number" value={editor.telegram_delay_minutes} onChange={(event) => setEditor((prev) => ({ ...prev, telegram_delay_minutes: event.target.value }))} className="input-ui" />
+                </Field>
+                <Field label="Capacidade alvo">
+                  <input type="number" value={editor.capacity_limit} onChange={(event) => setEditor((prev) => ({ ...prev, capacity_limit: event.target.value }))} className="input-ui" />
+                </Field>
+                <Field label="Capacidade atual">
+                  <input type="number" value={editor.capacity_current} onChange={(event) => setEditor((prev) => ({ ...prev, capacity_current: event.target.value }))} className="input-ui" />
+                </Field>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+                <Toggle label="Ativo" active={editor.is_active} onClick={() => setEditor((prev) => ({ ...prev, is_active: !prev.is_active }))} />
+                <Toggle label="Público" active={editor.is_public} onClick={() => setEditor((prev) => ({ ...prev, is_public: !prev.is_public }))} />
+                <Toggle label="Padrão" active={editor.is_default} onClick={() => setEditor((prev) => ({ ...prev, is_default: !prev.is_default }))} />
+                <Toggle label="Arquivado" active={editor.is_archived} onClick={() => setEditor((prev) => ({ ...prev, is_archived: !prev.is_archived }))} />
+                <Toggle label="Auto post" active={editor.allow_auto_post} onClick={() => setEditor((prev) => ({ ...prev, allow_auto_post: !prev.allow_auto_post }))} />
+                <Toggle label="Telegram" active={editor.allow_telegram_post} onClick={() => setEditor((prev) => ({ ...prev, allow_telegram_post: !prev.allow_telegram_post }))} />
+              </div>
             </div>
 
-            <Field label="Descrição pública">
-              <textarea value={editor.public_description} onChange={(event) => setEditor((prev) => ({ ...prev, public_description: event.target.value }))} rows={3} className="textarea-ui" />
-            </Field>
+            <div className="ui-card-muted p-4">
+              <div className="mb-4 text-sm font-semibold text-slate-950">Notas e observações</div>
+              <Field label="Notas">
+                <textarea value={editor.notes} onChange={(event) => setEditor((prev) => ({ ...prev, notes: event.target.value }))} rows={3} className="textarea-ui" />
+              </Field>
 
-            <Field label="Descrição interna">
-              <textarea value={editor.description} onChange={(event) => setEditor((prev) => ({ ...prev, description: event.target.value }))} rows={3} className="textarea-ui" />
-            </Field>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <Field label="Link público">
-                <input value={editor.invite_link} onChange={(event) => setEditor((prev) => ({ ...prev, invite_link: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Logo do grupo">
-                <input value={editor.logo_url} onChange={(event) => setEditor((prev) => ({ ...prev, logo_url: event.target.value }))} className="input-ui" />
-              </Field>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <Field label="Chat ID Telegram">
-                <input value={editor.telegram_chat_id} onChange={(event) => setEditor((prev) => ({ ...prev, telegram_chat_id: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Tags">
-                <input value={editor.tags} onChange={(event) => setEditor((prev) => ({ ...prev, tags: event.target.value }))} className="input-ui" />
-              </Field>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-4">
-              <Field label="Delay WhatsApp">
-                <input type="number" value={editor.whatsapp_delay_minutes} onChange={(event) => setEditor((prev) => ({ ...prev, whatsapp_delay_minutes: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Delay Telegram">
-                <input type="number" value={editor.telegram_delay_minutes} onChange={(event) => setEditor((prev) => ({ ...prev, telegram_delay_minutes: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Capacidade alvo">
-                <input type="number" value={editor.capacity_limit} onChange={(event) => setEditor((prev) => ({ ...prev, capacity_limit: event.target.value }))} className="input-ui" />
-              </Field>
-              <Field label="Capacidade atual">
-                <input type="number" value={editor.capacity_current} onChange={(event) => setEditor((prev) => ({ ...prev, capacity_current: event.target.value }))} className="input-ui" />
-              </Field>
-            </div>
-
-            <Field label="Notas">
-              <textarea value={editor.notes} onChange={(event) => setEditor((prev) => ({ ...prev, notes: event.target.value }))} rows={3} className="textarea-ui" />
-            </Field>
-
-            {isCreateMode && (
-              <Field label="Primeiros participantes">
-                <textarea value={createParticipants} onChange={(event) => setCreateParticipants(event.target.value)} rows={4} className="textarea-ui" />
-              </Field>
-            )}
-
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
-              <Toggle label="Ativo" active={editor.is_active} onClick={() => setEditor((prev) => ({ ...prev, is_active: !prev.is_active }))} />
-              <Toggle label="Público" active={editor.is_public} onClick={() => setEditor((prev) => ({ ...prev, is_public: !prev.is_public }))} />
-              <Toggle label="Padrão" active={editor.is_default} onClick={() => setEditor((prev) => ({ ...prev, is_default: !prev.is_default }))} />
-              <Toggle label="Arquivado" active={editor.is_archived} onClick={() => setEditor((prev) => ({ ...prev, is_archived: !prev.is_archived }))} />
-              <Toggle label="Auto post" active={editor.allow_auto_post} onClick={() => setEditor((prev) => ({ ...prev, allow_auto_post: !prev.allow_auto_post }))} />
-              <Toggle label="Telegram" active={editor.allow_telegram_post} onClick={() => setEditor((prev) => ({ ...prev, allow_telegram_post: !prev.allow_telegram_post }))} />
+              {isCreateMode && (
+                <div className="mt-3">
+                  <Field label="Primeiros participantes">
+                    <textarea value={createParticipants} onChange={(event) => setCreateParticipants(event.target.value)} rows={4} className="textarea-ui" />
+                  </Field>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 border-t border-[#ececec] pt-4">
@@ -599,7 +624,12 @@ function StatCard({ label, value }: { label: string; value: number }) {
 
 function Toggle({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`rounded-2xl border px-3 py-3 text-left ${active ? 'border-emerald-200 bg-emerald-50' : 'border-[#e7e7e7] bg-white'}`}>
+    <button
+      onClick={onClick}
+      className={`rounded-2xl border px-3 py-3 text-left transition ${
+        active ? 'border-emerald-200 bg-emerald-50' : 'border-[#e7e7e7] bg-white hover:border-slate-300'
+      }`}
+    >
       <div className="text-xs font-semibold text-slate-900">{label}</div>
       <div className={`mt-1 text-[11px] ${active ? 'text-emerald-700' : 'text-slate-500'}`}>{active ? 'Ligado' : 'Desligado'}</div>
     </button>
@@ -642,7 +672,7 @@ function ActionButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`w-full rounded-xl border px-3 py-2 text-left text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {children}
     </button>

@@ -645,6 +645,7 @@ export async function getActiveWhatsappTargets(env) {
   const { data, error } = await supabase
     .from('whatsapp_groups')
     .select('group_jid, subject, send_offers, is_active, allow_auto_post, category_slug, group_type, whatsapp_delay_minutes, telegram_chat_id, allow_telegram_post, telegram_delay_minutes, is_default')
+    .not('group_jid', 'ilike', 'preset-%')
     .eq('is_active', true)
     .eq('is_archived', false)
     .eq('send_offers', true)
@@ -757,6 +758,7 @@ export async function getPublicWhatsappGroups(env) {
   const { data, error } = await supabase
     .from('whatsapp_groups')
     .select('group_jid, subject, public_title, public_description, invite_link, logo_url, cover_url, category_slug, group_type, display_order, capacity_limit, capacity_current, member_count, is_default, tags')
+    .not('group_jid', 'ilike', 'preset-%')
     .eq('is_active', true)
     .eq('is_archived', false)
     .eq('is_public', true)

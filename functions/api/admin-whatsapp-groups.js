@@ -12,6 +12,7 @@ export async function onRequestGet(context) {
     let groupQuery = supabase
       .from('whatsapp_groups')
       .select('*')
+      .not('group_jid', 'ilike', 'preset-%')
       .order('is_archived', { ascending: true })
       .order('display_order', { ascending: true })
       .order('is_default', { ascending: false })
