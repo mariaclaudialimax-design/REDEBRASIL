@@ -4,14 +4,14 @@ function platformPatterns(input) {
   const value = String(input || '').toLowerCase().trim();
   if (!value) return [];
   const map = {
-    amazon: ['%amazon%'],
-    shopee: ['%shopee%'],
-    'mercado livre': ['%mercado livre%', '%mercadolivre%'],
-    aliexpress: ['%aliexpress%'],
-    magalu: ['%magalu%', '%magazineluiza%'],
-    samsung: ['%samsung%'],
+    amazon: '%amazon%',
+    shopee: '%shopee%',
+    'mercado livre': '%mercado%',
+    aliexpress: '%ali%',
+    magalu: '%mag%',
+    samsung: '%samsung%',
   };
-  return map[value] || [`%${value}%`];
+  return map[value] || `%${value}%`;
 }
 
 export async function onRequestGet(context) {
@@ -19,6 +19,7 @@ export async function onRequestGet(context) {
   const url = new URL(request.url);
   
   const platform = url.searchParams.get('platform');
+  const search = String(url.searchParams.get('search') || '').trim();
   const limit = Math.min(parseInt(url.searchParams.get('limit') || '20'), 100);
   const page = Math.max(parseInt(url.searchParams.get('page') || '1'), 1);
   const offset = (page - 1) * limit;
@@ -33,11 +34,15 @@ export async function onRequestGet(context) {
       .range(offset, offset + limit - 1);
 
     if (platform && platform !== 'null') {
-      const patterns = platformPatterns(platform);
-      if (patterns.length > 0) {
-        const orClause = patterns.map((p) => `platform.ilike.${p}`).join(',');
-        query = query.or(orClause);
-      }
+      const pattern = platformPatterns(platform);
+      query = query.ilike('platform', pattern);
+    }
+
+    if (search) {
+      const searchPattern = `%${search}%`;
+      query = query.or(
+        `name.ilike.${searchPattern},category.ilike.${searchPattern},platform.ilike.${searchPattern}`
+      );
     }
 
     const { data, error } = await query;

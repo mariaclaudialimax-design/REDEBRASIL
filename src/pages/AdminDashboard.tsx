@@ -12,6 +12,7 @@ import { ShopeeDiscovery } from './admin/ShopeeDiscovery';
 import { PerformanceTab } from './admin/PerformanceTab';
 import { BannersTab } from './admin/BannersTab';
 import { AIKeysTab } from './admin/AIKeysTab';
+import { EmailAudienceTab } from './admin/EmailAudienceTab';
 
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('performance');
@@ -108,6 +109,7 @@ export function AdminDashboard() {
       {activeTab === 'shopee' && <ShopeeDiscovery key={`shopee-${tabRenderKey}`} onImport={handleShopeeImport} />}
       {activeTab === 'banners' && <BannersTab key={`banners-${tabRenderKey}`} />}
       {activeTab === 'coupons' && <CouponsTab key={`coupons-${tabRenderKey}`} />}
+      {activeTab === 'email' && <EmailAudienceTab key={`email-${tabRenderKey}`} />}
       {activeTab === 'automation' && <AutomationTab key={`automation-${tabRenderKey}`} />}
       {activeTab === 'ai_keys' && <AIKeysTab key={`ai_keys-${tabRenderKey}`} />}
       {activeTab === 'users' && <UsersTab key={`users-${tabRenderKey}`} currentUser={user} />}
@@ -116,4 +118,3 @@ export function AdminDashboard() {
     </AdminLayout>
   );
 }
-

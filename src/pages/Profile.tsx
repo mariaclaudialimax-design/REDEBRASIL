@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '@/src/lib/supabase';
+import { getMyEmailPreferences, saveMyEmailPreferences } from '@/src/lib/emailAudience';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { User, Bookmark, Settings, LogOut, ChevronRight, ShoppingBag, Camera, Loader2 } from 'lucide-react';
@@ -44,6 +45,8 @@ export default function Profile() {
   const [savedProducts, setSavedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [newsletterOptIn, setNewsletterOptIn] = useState(false);
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<'saved' | 'settings'>('saved');
 
@@ -62,6 +65,13 @@ export default function Profile() {
     setUser(user);
 
     if (user) {
+      try {
+        const prefs = await getMyEmailPreferences();
+        setNewsletterOptIn(Boolean(prefs?.record?.marketing_consent));
+      } catch (prefsError) {
+        console.warn('Falha ao carregar preferências de email:', prefsError);
+      }
+
       const { data, error } = await supabase
         .from('saved_promotions')
         .select(`
@@ -80,6 +90,19 @@ export default function Profile() {
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
+  };
+
+  const handleSavePreferences = async () => {
+    try {
+      setSavingPreferences(true);
+      await saveMyEmailPreferences(newsletterOptIn);
+      alert('Preferências salvas com sucesso.');
+    } catch (err: any) {
+      console.error('Preference save error:', err);
+      alert(err?.message || 'Não foi possível salvar as preferências.');
+    } finally {
+      setSavingPreferences(false);
+    }
   };
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -324,13 +347,22 @@ export default function Profile() {
                       </label>
                       <label className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl cursor-pointer">
                         <span className="font-bold text-gray-700">Receber novidades por e-mail</span>
-                        <input type="checkbox" className="w-6 h-6 rounded border-gray-300 text-primary focus:ring-primary" />
+                        <input
+                          type="checkbox"
+                          checked={newsletterOptIn}
+                          onChange={(e) => setNewsletterOptIn(e.target.checked)}
+                          className="w-6 h-6 rounded border-gray-300 text-primary focus:ring-primary"
+                        />
                       </label>
                     </div>
                   </section>
 
-                  <button className="bg-gray-900 text-white px-10 py-4 rounded-2xl font-black hover:bg-gray-800 transition-all">
-                    Salvar Alterações
+                  <button
+                    onClick={handleSavePreferences}
+                    disabled={savingPreferences}
+                    className="bg-gray-900 text-white px-10 py-4 rounded-2xl font-black hover:bg-gray-800 transition-all disabled:opacity-60"
+                  >
+                    {savingPreferences ? 'Salvando...' : 'Salvar Altera��es'}
                   </button>
                 </div>
               </motion.div>
@@ -341,3 +373,5 @@ export default function Profile() {
     </div>
   );
 }
+
+

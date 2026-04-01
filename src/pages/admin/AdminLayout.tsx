@@ -7,6 +7,7 @@ import {
   Image,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   Settings as SettingsIcon,
   ShoppingBag,
@@ -36,6 +37,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
     { id: 'ai_keys', label: 'IA e Chaves', icon: Sparkles },
     { id: 'banners', label: 'Banners', icon: Image },
     { id: 'coupons', label: 'Cupons', icon: Tag },
+    { id: 'email', label: 'E-mail', icon: Mail },
     { id: 'users', label: 'Equipe', icon: Users },
     { id: 'settings', label: 'Sistema', icon: SettingsIcon },
   ];

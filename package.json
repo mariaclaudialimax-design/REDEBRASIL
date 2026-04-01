@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0 --configLoader native",
     "build": "vite build",
+    "build:watch": "vite build --watch",
     "preview": "vite preview",
+    "dev:pages": "wrangler pages dev dist --ip 0.0.0.0 --port 8788",
+    "dev:cf": "npm run build && npm run dev:pages",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },

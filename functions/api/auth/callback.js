@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { upsertEmailAudience } from '../_email-audience.js';
+import { markOnboardingEmailSent, sendOnboardingEmail } from '../_email-delivery.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -7,11 +9,11 @@ export async function onRequestGet(context) {
   const error = url.searchParams.get('error');
 
   if (error) {
-    return Response.redirect(`${url.origin}/login?error=${error}`, 302);
+    return Response.redirect(`${url.origin}/?auth_error=${error}`, 302);
   }
 
   if (!code) {
-    return Response.redirect(`${url.origin}/login`, 302);
+    return Response.redirect(`${url.origin}/`, 302);
   }
 
   try {
@@ -41,6 +43,11 @@ export async function onRequestGet(context) {
 
     // 2. Autenticar no Supabase usando o ID Token do Google
     const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const supabaseAdmin = env.SUPABASE_SERVICE_KEY
+      ? createClient(supabaseUrl, env.SUPABASE_SERVICE_KEY, {
+          auth: { autoRefreshToken: false, persistSession: false },
+        })
+      : supabase;
     const { data: { session, user }, error: sbError } = await supabase.auth.signInWithIdToken({
       provider: 'google',
       token: tokens.id_token,
@@ -51,13 +58,40 @@ export async function onRequestGet(context) {
 
     // 2.1 Garantir que o perfil existe no banco de dados
     if (user) {
-      await supabase.from('profiles').upsert({
+      await supabaseAdmin.from('profiles').upsert({
         id: user.id,
         email: user.email,
         full_name: user.user_metadata?.full_name || user.email?.split('@')[0],
         avatar_url: user.user_metadata?.avatar_url,
         updated_at: new Date().toISOString(),
       });
+
+      const audience = await upsertEmailAudience(env, {
+        email: user.email,
+        user_id: user.id,
+        full_name: user.user_metadata?.full_name || user.email?.split('@')[0],
+        source: 'google_oauth',
+        account_status: 'registered',
+        newsletter_status: 'not_subscribed',
+        marketing_consent: false,
+        confirmed_account_at: new Date().toISOString(),
+        metadata: {
+          login_method: 'google',
+          avatar_url: user.user_metadata?.avatar_url || null,
+        },
+      }).catch((audienceError) => {
+        console.error('Audience sync error:', audienceError);
+      });
+
+      if (audience && !audience.onboarding_email_sent_at) {
+        await sendOnboardingEmail(env, audience, 'welcome').catch((emailError) => {
+          console.error('Onboarding email error:', emailError);
+        });
+
+        await markOnboardingEmailSent(env, user.email).catch((markError) => {
+          console.error('Mark onboarding email error:', markError);
+        });
+      }
     }
 
     // 3. Redirecionamento Inteligente com Persistência
@@ -71,6 +105,6 @@ export async function onRequestGet(context) {
 
   } catch (err) {
     console.error('Auth Error:', err);
-    return Response.redirect(`${url.origin}/login?error=auth_failed`, 302);
+    return Response.redirect(`${url.origin}/?auth_error=auth_failed`, 302);
   }
 }

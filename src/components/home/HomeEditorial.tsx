@@ -33,6 +33,7 @@ export function HomeEditorial({
   loadMoreRef,
 }: HomeEditorialProps) {
   const isFilteredMode = Boolean(selectedPlatform || searchQuery.trim());
+  const isSearchMode = Boolean(searchQuery.trim());
 
   const visibleProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -50,7 +51,11 @@ export function HomeEditorial({
 
   const spotlight = visibleProducts[0];
   const quickPicks = isFilteredMode ? [] : visibleProducts.slice(1, 3);
-  const feedProducts = isFilteredMode ? visibleProducts.slice(1) : visibleProducts.slice(2);
+  const feedProducts = isSearchMode
+    ? visibleProducts
+    : isFilteredMode
+      ? visibleProducts.slice(1)
+      : visibleProducts.slice(2);
 
   const tabs = [
     { label: 'Destaques', href: '#quentes-agora' },
@@ -61,6 +66,7 @@ export function HomeEditorial({
 
   return (
     <div className="w-full space-y-6 md:space-y-8">
+      {!isSearchMode && (
       <section className="ui-card">
         <div className="md:hidden space-y-4 px-3 py-4">
           <div className="space-y-3 rounded-xl border border-[#ece7dc] bg-[#fffdf8] p-3.5">
@@ -253,8 +259,9 @@ export function HomeEditorial({
           </div>
         </div>
       </section>
+      )}
 
-      {!selectedPlatform && !loading && featuredCoupons.length > 0 && (
+      {!isSearchMode && !selectedPlatform && !loading && featuredCoupons.length > 0 && (
         <section id="cupons-hoje" className="ui-card px-4 py-5 md:px-6 md:py-6">
           <div className="mb-4 flex items-end justify-between gap-4">
             <div>
@@ -300,9 +307,15 @@ export function HomeEditorial({
       <section className="space-y-5" id="feed-ofertas">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">Feed</div>
-            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">Ofertas de hoje</h2>
-            <div className="mt-1 text-xs text-slate-500">{feedProducts.length} ofertas carregadas</div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
+              {isSearchMode ? 'Busca' : 'Feed'}
+            </div>
+            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
+              {isSearchMode ? `Resultados para "${searchQuery.trim()}"` : 'Ofertas de hoje'}
+            </h2>
+            <div className="mt-1 text-xs text-slate-500">
+              {isSearchMode ? `${feedProducts.length} resultados encontrados` : `${feedProducts.length} ofertas carregadas`}
+            </div>
           </div>
           <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-500">
             <Clock3 size={16} className="text-[var(--color-cta)]" />

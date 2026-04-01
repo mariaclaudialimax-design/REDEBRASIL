@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/src/lib/supabase';
-import { X, Mail, Apple, Chrome, ChevronLeft, Eye, EyeOff, CheckCircle2, AlertCircle, ShoppingBag } from 'lucide-react';
+import { syncEmailAudience, triggerOnboardingEmail } from '@/src/lib/emailAudience';
+import { X, Mail, Apple, Chrome, ChevronLeft, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface AuthModalProps {
@@ -134,6 +136,23 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
         full_name: normalizedEmail.split('@')[0],
         updated_at: new Date().toISOString(),
       });
+      await syncEmailAudience({
+        email: normalizedEmail,
+        user_id: signUpData.user.id,
+        full_name: normalizedEmail.split('@')[0],
+        source: 'email_signup',
+        account_status: 'registered',
+        newsletter_status: 'not_subscribed',
+        marketing_consent: false,
+        metadata: {
+          signup_method: 'email_password',
+        },
+      }).catch((audienceError) => {
+        console.warn('Falha ao sincronizar email_audience no cadastro:', audienceError);
+      });
+      await triggerOnboardingEmail(normalizedEmail, 'signup_pending').catch((emailError) => {
+        console.warn('Falha ao disparar onboarding de cadastro:', emailError);
+      });
       setStep('confirmation-sent');
     }
     setLoading(false);
@@ -158,6 +177,24 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
         email: email.trim().toLowerCase(),
         updated_at: new Date().toISOString(),
       });
+      await syncEmailAudience({
+        email: email.trim().toLowerCase(),
+        user_id: signInData.user.id,
+        full_name: signInData.user.user_metadata?.full_name || email.trim().toLowerCase().split('@')[0],
+        source: 'email_login',
+        account_status: 'registered',
+        newsletter_status: 'not_subscribed',
+        marketing_consent: false,
+        confirmed_account_at: new Date().toISOString(),
+        metadata: {
+          login_method: 'email_password',
+        },
+      }).catch((audienceError) => {
+        console.warn('Falha ao sincronizar email_audience no login:', audienceError);
+      });
+      await triggerOnboardingEmail(email.trim().toLowerCase(), 'welcome').catch((emailError) => {
+        console.warn('Falha ao disparar onboarding de login:', emailError);
+      });
       handleClose();
     }
     setLoading(false);
@@ -165,55 +202,49 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+  return createPortal((
+    <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto p-4 md:p-6">
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={handleClose}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-slate-900/55 backdrop-blur-sm"
       />
       
       <motion.div
         initial={{ scale: 0.9, opacity: 0, y: 20 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.9, opacity: 0, y: 20 }}
-        className="relative w-full max-w-md bg-white rounded-[2rem] overflow-hidden shadow-2xl"
+        className="relative my-auto w-full max-w-[28rem] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.18)]"
       >
-        {/* Header Image */}
-        <div className="h-40 bg-slate-900 relative flex items-center justify-center overflow-hidden">
-          <div className="absolute inset-0 opacity-20">
-             <div className="absolute -right-8 -top-8 w-40 h-40 bg-primary/20 rounded-full blur-3xl animate-pulse" />
-             <div className="absolute -left-8 -bottom-8 w-40 h-40 bg-primary/10 rounded-full blur-3xl animate-pulse delay-700" />
-          </div>
-          
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="w-20 h-20 bg-primary rounded-3xl flex items-center justify-center shadow-2xl shadow-yellow-500/20 rotate-12 relative z-10"
-          >
-            <ShoppingBag className="text-gray-900" size={32} />
-          </motion.div>
-          
-          <button 
-            onClick={handleClose}
-            className="absolute top-6 right-6 p-2 bg-black/10 hover:bg-black/20 text-white rounded-full transition-colors"
-          >
-            <X size={20} />
-          </button>
+        <div className="relative border-b border-slate-200 bg-slate-50 px-5 py-4">
+          <div className="flex items-start justify-between">
+            <div className="w-10">
+              {step !== 'initial' && (
+                <button
+                  onClick={() => setStep(step === 'email-entry' ? 'initial' : 'email-entry')}
+                  className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+              )}
+            </div>
 
-          {step !== 'initial' && (
-            <button 
-              onClick={() => setStep(step === 'email-entry' ? 'initial' : 'email-entry')}
-              className="absolute top-6 left-6 p-2 bg-black/10 hover:bg-black/20 text-white rounded-full transition-colors"
-            >
-              <ChevronLeft size={20} />
-            </button>
-          )}
+            <div className="flex-1" />
+
+            <div className="w-10 flex justify-end">
+              <button
+                onClick={handleClose}
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="p-8">
+        <div className="p-6 md:p-7">
           <AnimatePresence mode="wait">
             {step === 'initial' && (
               <motion.div
@@ -223,21 +254,25 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 exit={{ x: -20, opacity: 0 }}
                 className="text-center"
               >
-                <h2 className="text-xl font-black text-gray-900 mb-8 leading-tight">
+                <h2 className="mb-4 text-xl font-semibold leading-tight text-slate-950">
                   Libere o seu acesso gratuito e <br /> ilimitado às melhores promoções
                 </h2>
 
+                <p className="mb-6 text-sm leading-relaxed text-slate-600">
+                  Entre para salvar favoritos, acompanhar ofertas e acessar sua conta em segundos.
+                </p>
+
                 <button 
                   onClick={() => setStep('email-entry')}
-                  className="w-full h-16 border-2 border-gray-100 rounded-3xl flex items-center justify-center gap-3 font-bold text-gray-700 hover:border-primary/30 hover:bg-gray-50 transition-all mb-4"
+                  className="mb-3 flex h-14 w-full items-center justify-center gap-3 rounded-xl border border-[var(--color-cta)] bg-[var(--color-cta)] font-bold text-white transition-all hover:bg-[var(--color-cta-dark)]"
                 >
-                  <Mail size={20} className="text-gray-600" />
+                  <Mail size={20} className="text-white" />
                   Continuar com E-mail
                 </button>
 
                 <button 
                   onClick={handleGoogleLogin}
-                  className="w-full h-16 border-2 border-gray-100 rounded-3xl flex items-center justify-center gap-3 font-bold text-gray-700 hover:border-primary/30 hover:bg-gray-50 transition-all mb-8"
+                  className="mb-6 flex h-14 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white font-bold text-slate-700 transition-all hover:bg-slate-50"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20px" height="20px">
                     <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
@@ -248,7 +283,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                   Fazer Login com o Google
                 </button>
 
-                <p className="text-[11px] text-gray-400 font-medium">
+                <p className="text-[11px] font-medium text-slate-400">
                   Ao continuar, você concorda com os <br />
                   <a href="/termos-de-uso" className="underline">Termos de uso</a> e <a href="/politica-de-privacidade" className="underline">Política de privacidade</a>
                 </p>
@@ -262,7 +297,8 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: -20, opacity: 0 }}
               >
-                <h2 className="text-2xl font-black text-gray-900 mb-6 text-center">Login</h2>
+                <h2 className="mb-2 text-center text-2xl font-semibold text-slate-950">Entrar ou criar conta</h2>
+                <p className="mb-6 text-center text-sm text-slate-500">Digite seu e-mail para continuar.</p>
                 <div className="space-y-4">
                   <div>
                     <label className="block text-xs font-black text-gray-900 uppercase tracking-widest mb-2">Seu e-mail</label>
@@ -271,13 +307,13 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="Insira seu e-mail"
-                      className="w-full h-14 px-6 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-primary outline-none font-bold transition-all"
+                      className="h-14 w-full rounded-xl border border-slate-200 bg-white px-5 font-bold text-slate-800 transition-all outline-none focus:border-blue-300 focus:bg-white"
                     />
                   </div>
                   <button
                     onClick={checkEmailAndProceed}
                     disabled={loading || !email}
-                    className="w-full h-14 bg-gray-900 text-white rounded-2xl font-black text-sm hover:bg-gray-800 transition-all disabled:opacity-50"
+                    className="h-14 w-full rounded-xl bg-[var(--color-cta)] text-sm font-black text-white transition-all hover:bg-[var(--color-cta-dark)] disabled:opacity-50"
                   >
                     {loading ? 'Verificando...' : 'Continuar com e-mail'}
                   </button>
@@ -292,9 +328,12 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: -20, opacity: 0 }}
               >
-                <h2 className="text-2xl font-black text-gray-900 mb-6 text-center">
+                <h2 className="mb-2 text-center text-2xl font-semibold text-slate-950">
                   {step === 'register' ? 'Crie sua conta' : 'Bem-vindo de volta'}
                 </h2>
+                <p className="mb-6 text-center text-sm text-slate-500">
+                  {step === 'register' ? 'Complete seu cadastro para liberar o acesso.' : 'Digite sua senha para entrar na sua conta.'}
+                </p>
                 
                 <div className="space-y-4">
                   <div>
@@ -303,7 +342,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                       type="email"
                       value={email}
                       disabled
-                      className="w-full h-14 px-6 bg-gray-100 border-2 border-gray-100 rounded-2xl text-gray-500 font-bold"
+                      className="h-14 w-full rounded-xl border border-slate-200 bg-slate-100 px-5 font-bold text-slate-500"
                     />
                   </div>
 
@@ -313,12 +352,12 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full h-14 px-6 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-primary outline-none font-bold"
+                      placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                      className="h-14 w-full rounded-xl border border-slate-200 bg-white px-5 font-bold text-slate-800 outline-none focus:border-blue-300 focus:bg-white"
                     />
                     <button 
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-[42px] text-gray-400 hover:text-gray-600"
+                      className="absolute right-4 top-[42px] text-slate-400 hover:text-slate-600"
                     >
                       {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                     </button>
@@ -331,14 +370,14 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                         type={showPassword ? 'text' : 'password'}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full h-14 px-6 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-primary outline-none font-bold"
+                        placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                        className="h-14 w-full rounded-xl border border-slate-200 bg-white px-5 font-bold text-slate-800 outline-none focus:border-blue-300 focus:bg-white"
                       />
                     </div>
                   )}
 
                   {error && (
-                    <div className="flex items-center gap-2 text-red-500 text-xs font-bold bg-red-50 p-3 rounded-xl">
+                    <div className="flex items-center gap-2 rounded-xl bg-red-50 p-3 text-xs font-bold text-red-500">
                       <AlertCircle size={16} />
                       {error}
                     </div>
@@ -353,7 +392,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                         className="mt-1 w-5 h-5 rounded border-2 border-gray-200 text-primary focus:ring-primary" 
                       />
                       <span className="text-[11px] text-gray-500 font-medium leading-tight">
-                        Confirmo que li, aceito e concordo com os <a href="#" className="underline font-bold text-gray-900">Termos de uso</a>, <a href="#" className="underline font-bold text-gray-900">Código de conduta</a> e <a href="#" className="underline font-bold text-gray-900">Política de privacidade</a> da Rede Brasil Ofertas.
+                        Confirmo que li, aceito e concordo com os <a href="/termos-de-uso" className="underline font-bold text-gray-900">Termos de uso</a> e a <a href="/politica-de-privacidade" className="underline font-bold text-gray-900">Política de privacidade</a> da Rede Brasil Ofertas.
                       </span>
                     </label>
                   )}
@@ -361,7 +400,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                   <button
                     onClick={step === 'register' ? handleSignUp : handleSignIn}
                     disabled={loading || (step === 'register' && (!password || !confirmPassword || !agreed))}
-                    className="w-full h-14 bg-gray-900 text-white rounded-2xl font-black text-sm hover:bg-gray-800 transition-all disabled:opacity-50"
+                    className="h-14 w-full rounded-xl bg-[var(--color-cta)] text-sm font-black text-white transition-all hover:bg-[var(--color-cta-dark)] disabled:opacity-50"
                   >
                     {loading ? 'Processando...' : 'Continuar'}
                   </button>
@@ -376,22 +415,22 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 animate={{ scale: 1, opacity: 1 }}
                 className="text-center py-4"
               >
-                <div className="w-20 h-20 bg-yellow-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-yellow-50">
                   <Mail size={40} className="text-yellow-600" />
                 </div>
-                <h2 className="text-2xl font-black text-gray-900 mb-4">Confirme seu email 🔥</h2>
+                <h2 className="text-2xl font-black text-gray-900 mb-4">Confirme seu email</h2>
                 <p className="text-gray-500 font-medium mb-8 leading-relaxed">
                   Olá! Tudo bem por aí? Esperamos que sim!<br /><br />
                   Para ativarmos a sua conta na <strong>Rede Brasil Ofertas</strong>, precisamos que você confirme o seu endereço de email: <strong>{email}</strong>
                 </p>
-                <div className="bg-yellow-50 p-4 rounded-2xl mb-8">
+                <div className="mb-8 rounded-xl bg-yellow-50 p-4">
                   <p className="text-xs text-yellow-700 font-bold">
                     Verifique sua caixa de entrada e spam. O link expira em 24 horas.
                   </p>
                 </div>
                 <button
                   onClick={handleClose}
-                  className="w-full h-14 bg-primary text-gray-900 rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-lg shadow-yellow-100"
+                  className="h-14 w-full rounded-xl bg-primary text-sm font-black text-gray-900 transition-all shadow-lg shadow-yellow-100 hover:scale-[1.01] active:scale-[0.99]"
                 >
                   Entendi, vou verificar!
                 </button>
@@ -401,5 +440,6 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
         </div>
       </motion.div>
     </div>
-  );
+  ), document.body);
 }
+

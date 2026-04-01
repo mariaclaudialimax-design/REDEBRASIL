@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import React, { Suspense, lazy } from 'react';
 import type { ComponentType } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
@@ -90,11 +90,32 @@ function ScrollToTop() {
 
 function AppContent() {
   useTrackingParams();
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isDashboardRoute = location.pathname === '/admin/dashboard';
+  const searchQuery = new URLSearchParams(location.search).get('search')?.trim() || '';
+
+  const handleSearch = (query: string) => {
+    const params = new URLSearchParams(location.search);
+    const normalized = query.trim();
+
+    if (normalized) {
+      params.set('search', normalized);
+    } else {
+      params.delete('search');
+    }
+
+    const search = params.toString();
+    navigate(
+      {
+        pathname: '/',
+        search: search ? `?${search}` : '',
+      },
+      { replace: location.pathname === '/' }
+    );
+  };
 
   useEffect(() => {
     async function initTracking() {
@@ -157,9 +178,10 @@ function AppContent() {
              <span className="text-xs font-black text-[#60A5FA] hover:underline shrink-0 hidden sm:block uppercase tracking-widest ml-1">Entrar no Grupo</span>
           </a>
           <Navbar 
-            onSearch={setSearchQuery} 
+            onSearch={handleSearch}
             onPlatformSelect={setSelectedPlatform}
             selectedPlatform={selectedPlatform}
+            searchQuery={searchQuery}
           />
         </>
       )}

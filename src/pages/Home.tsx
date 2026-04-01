@@ -18,15 +18,15 @@ const fetcher = async (url: string) => {
   const platformPatterns = (input: string) => {
     const value = String(input || '').toLowerCase().trim();
     if (!value) return [];
-    const map: Record<string, string[]> = {
-      amazon: ['%amazon%'],
-      shopee: ['%shopee%'],
-      'mercado livre': ['%mercado livre%', '%mercadolivre%'],
-      aliexpress: ['%aliexpress%'],
-      magalu: ['%magalu%', '%magazineluiza%'],
-      samsung: ['%samsung%'],
+    const map: Record<string, string> = {
+      amazon: '%amazon%',
+      shopee: '%shopee%',
+      'mercado livre': '%mercado%',
+      aliexpress: '%ali%',
+      magalu: '%mag%',
+      samsung: '%samsung%',
     };
-    return map[value] || [`%${value}%`];
+    return map[value] || `%${value}%`;
   };
 
   try {
@@ -40,17 +40,21 @@ const fetcher = async (url: string) => {
     
     if (path === '/api/products') {
       const platform = urlObj.searchParams.get('platform');
+      const search = String(urlObj.searchParams.get('search') || '').trim();
       const page = parseInt(urlObj.searchParams.get('page') || '1');
       const limit = parseInt(urlObj.searchParams.get('limit') || '20');
       const offset = (page - 1) * limit;
       
       let query = supabase.from('products').select('id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,created_at');
       if (platform && platform !== 'null') {
-        const patterns = platformPatterns(platform);
-        if (patterns.length > 0) {
-          const orClause = patterns.map((p) => `platform.ilike.${p}`).join(',');
-          query = query.or(orClause);
-        }
+        const pattern = platformPatterns(platform);
+        query = query.ilike('platform', pattern);
+      }
+      if (search) {
+        const searchPattern = `%${search}%`;
+        query = query.or(
+          `name.ilike.${searchPattern},category.ilike.${searchPattern},platform.ilike.${searchPattern}`
+        );
       }
       
       const { data, error } = await query
@@ -91,7 +95,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   });
 
   const { data: productsData, isLoading: productsLoading } = useSWR(
-    `/api/products?platform=${selectedPlatform || 'null'}&page=${page}&limit=20`,
+    `/api/products?platform=${selectedPlatform || 'null'}&search=${encodeURIComponent(searchQuery.trim())}&page=${page}&limit=20`,
     fetcher,
     {
       revalidateOnFocus: false,

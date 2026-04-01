@@ -27,6 +27,7 @@ interface NavbarProps {
   onSearch?: (query: string) => void;
   onPlatformSelect?: (platform: string | null) => void;
   selectedPlatform?: string | null;
+  searchQuery?: string;
 }
 
 const MenuLink = ({
@@ -75,7 +76,7 @@ const MenuLink = ({
   </button>
 );
 
-export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
+export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalInitialStep, setAuthModalInitialStep] = useState<'initial' | 'email-entry'>('initial');
@@ -105,6 +106,11 @@ export function Navbar({ onSearch, onPlatformSelect }: NavbarProps) {
   const handleSearchChange = (nextValue: string) => {
     setSearchValue(nextValue);
   };
+
+  useEffect(() => {
+    setSearchValue(searchQuery);
+    lastEmittedSearchRef.current = searchQuery.trim();
+  }, [searchQuery]);
 
   useEffect(() => {
     if (!onSearch) return;
