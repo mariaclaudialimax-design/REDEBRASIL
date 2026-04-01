@@ -72,7 +72,7 @@ const fetcher = async (url: string) => {
       if (!category) {
         orderedQuery = orderedQuery.range(offset, offset + limit - 1);
       } else {
-        orderedQuery = orderedQuery.range(0, Math.max(limit * 25, 100) - 1);
+        orderedQuery = orderedQuery.range(0, Math.max(limit * 10, 40) - 1);
       }
 
       const { data, error } = await orderedQuery;
@@ -109,9 +109,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [hasMore, setHasMore] = useState(true);
   const location = useLocation();
-  const pageSize = !selectedPlatform && !searchQuery.trim() ? 100 : 20;
-  const shouldLoadShowcases = !selectedPlatform && !searchQuery.trim();
-  const showcaseLimit = 8;
+  const pageSize = !selectedPlatform && !searchQuery.trim() ? 48 : 20;
 
   const { ref: loadMoreRef, inView } = useInView({
     threshold: 0,
@@ -159,21 +157,6 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   }, [pageSize, productsData, page]);
 
   const { data: platformsList } = useSWR('/api/platforms', fetcher);
-  const { data: electronicsShowcase, isLoading: electronicsShowcaseLoading } = useSWR(
-    shouldLoadShowcases ? `/api/products?category=eletronicos&page=1&limit=${showcaseLimit}` : null,
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 10000 }
-  );
-  const { data: homeShowcase, isLoading: homeShowcaseLoading } = useSWR(
-    shouldLoadShowcases ? `/api/products?category=casa-e-decoracao&page=1&limit=${showcaseLimit}` : null,
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 10000 }
-  );
-  const { data: fitnessShowcase, isLoading: fitnessShowcaseLoading } = useSWR(
-    shouldLoadShowcases ? `/api/products?category=esportes-e-lazer&page=1&limit=${showcaseLimit}` : null,
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 10000 }
-  );
 
   const products = allProducts;
   const loading = productsLoading && page === 1;
@@ -236,19 +219,6 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     );
   }, [platformsList]);
 
-  const filteredProducts = products; // Already filtered by server pagination
-  const showcaseProducts = useMemo(() => ({
-    eletronicos: electronicsShowcase?.data || [],
-    'casa-e-decoracao': homeShowcase?.data || [],
-    'esportes-e-lazer': fitnessShowcase?.data || [],
-  }), [electronicsShowcase?.data, fitnessShowcase?.data, homeShowcase?.data]);
-  const showcaseLoading = useMemo(() => ({
-    eletronicos: electronicsShowcaseLoading,
-    'casa-e-decoracao': homeShowcaseLoading,
-    'esportes-e-lazer': fitnessShowcaseLoading,
-  }), [electronicsShowcaseLoading, fitnessShowcaseLoading, homeShowcaseLoading]);
-
-
   const websiteSchema = {
     "@context": "https://schema.org",
     "@type": "WebSite",
@@ -284,8 +254,6 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           loading={loading}
           loadingMore={loadingMore}
           feedPage={page}
-          showcaseProducts={showcaseProducts}
-          showcaseLoading={showcaseLoading}
           searchQuery={searchQuery}
           featuredCoupons={featuredCoupons}
           availablePlatforms={availablePlatforms}
