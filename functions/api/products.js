@@ -47,7 +47,7 @@ export async function onRequestGet(context) {
     if (!category) {
       query = query.range(offset, offset + limit - 1);
     } else {
-      query = query.range(0, Math.max(limit * 25, 100) - 1);
+      query = query.range(0, Math.max(limit * 10, 40) - 1);
     }
 
     if (platform && platform !== 'null') {

@@ -31,7 +31,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   'beleza-e-saude': 'BELEZA',
   pet: 'PET',
   pesca: 'PESCA',
-  'esportes-e-lazer': 'ESPORTES',
+  'esportes-e-lazer': 'FITNESS',
 };
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
@@ -137,21 +137,21 @@ export function GroupsHub() {
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => trackWhatsAppClick()}
-                    className="group relative flex items-center gap-4 overflow-hidden rounded-[24px] border border-[#00bf63] bg-[#00bf63] px-4 py-3.5 shadow-[0_16px_30px_rgba(4,14,22,0.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#00b55f] hover:shadow-[0_22px_38px_rgba(4,14,22,0.26)]"
+                    className="group relative flex items-center gap-3 overflow-hidden rounded-[24px] border border-[#00bf63] bg-[#00bf63] px-3.5 py-3 shadow-[0_16px_30px_rgba(4,14,22,0.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#00b55f] hover:shadow-[0_22px_38px_rgba(4,14,22,0.26)] sm:gap-4 sm:px-4 sm:py-3.5"
                   >
                     <div className="min-w-0 flex flex-1 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/14">
-                        <Icon size={18} className="text-white" />
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-white/14 sm:h-10 sm:w-10">
+                        <Icon size={17} className="text-white sm:h-[18px] sm:w-[18px]" />
                       </div>
 
-                      <div className="truncate text-[1rem] font-extrabold uppercase tracking-[0.18em] text-white [text-shadow:0_1px_10px_rgba(5,22,29,0.14)] md:text-[1.06rem]">
+                      <div className="min-w-0 truncate text-[0.9rem] font-extrabold uppercase tracking-[0.1em] text-white [text-shadow:0_1px_10px_rgba(5,22,29,0.14)] sm:text-[1rem] sm:tracking-[0.16em] md:text-[1.06rem]">
                         {label}
                       </div>
                     </div>
 
-                    <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/70 bg-[linear-gradient(180deg,#ffffff_0%,#f2f8fb_100%)] px-4 py-2.5 text-sm font-semibold text-[#15324b] shadow-[0_10px_22px_rgba(10,35,54,0.16)] transition group-hover:translate-x-0.5 group-hover:shadow-[0_14px_26px_rgba(10,35,54,0.22)]">
+                    <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/70 bg-[linear-gradient(180deg,#ffffff_0%,#f2f8fb_100%)] px-3.5 py-2.5 text-[0.92rem] font-semibold text-[#15324b] shadow-[0_10px_22px_rgba(10,35,54,0.16)] transition group-hover:translate-x-0.5 group-hover:shadow-[0_14px_26px_rgba(10,35,54,0.22)] sm:gap-2 sm:px-4 sm:text-sm">
                       Entrar
-                      <ArrowRight size={16} />
+                      <ArrowRight size={15} className="sm:h-4 sm:w-4" />
                     </div>
                   </a>
                 );
@@ -170,24 +170,24 @@ export function GroupsHub() {
             href={SITE_INFO.telegramUrl || '#'}
             target="_blank"
             rel="noreferrer"
-            className={`mt-4 group flex items-center justify-between gap-4 rounded-[28px] px-5 py-5 transition ${
+            className={`mt-4 group flex items-center justify-between gap-3 rounded-[28px] px-4 py-4 transition sm:gap-4 sm:px-5 sm:py-5 ${
               SITE_INFO.telegramUrl
                 ? 'border border-[#5db8ff]/25 bg-[linear-gradient(135deg,#2aabee_0%,#229ed9_100%)] shadow-[0_18px_34px_rgba(11,56,92,0.22)] hover:-translate-y-0.5 hover:shadow-[0_24px_42px_rgba(11,56,92,0.3)]'
                 : 'cursor-not-allowed border border-white/10 bg-white/5 opacity-70'
             }`}
           >
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[1.15rem] font-extrabold uppercase tracking-[0.18em] text-white md:text-[1.25rem]">
+              <div className="truncate text-[0.98rem] font-extrabold uppercase tracking-[0.1em] text-white sm:text-[1.1rem] sm:tracking-[0.16em] md:text-[1.25rem]">
                 Telegram
               </div>
-              <div className="mt-1 text-sm font-medium text-white/84">
+              <div className="mt-1 max-w-[15ch] text-[0.9rem] leading-5 text-white/84 sm:max-w-none sm:text-sm">
                 Canal único para acompanhar ofertas também por lá.
               </div>
             </div>
 
-            <div className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/60 bg-white px-5 py-3 text-sm font-semibold text-[#15324b] shadow-[0_8px_18px_rgba(10,35,54,0.12)]">
+            <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/60 bg-white px-3.5 py-2.5 text-[0.92rem] font-semibold text-[#15324b] shadow-[0_8px_18px_rgba(10,35,54,0.12)] sm:gap-2 sm:px-5 sm:py-3 sm:text-sm">
               {SITE_INFO.telegramUrl ? 'Entrar' : 'Em breve'}
-              <ArrowRight size={16} />
+              <ArrowRight size={15} className="sm:h-4 sm:w-4" />
             </div>
           </a>
         </section>

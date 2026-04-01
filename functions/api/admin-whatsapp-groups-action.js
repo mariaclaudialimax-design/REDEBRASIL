@@ -75,6 +75,56 @@ function clampBackfillLimit(value, fallback = 20) {
   return Math.max(1, Math.min(100, Math.round(numeric)));
 }
 
+async function buildGroupBackfillQueueItems({ env, supabase, group, limit }) {
+  const normalizedGroupCategory = normalizeCategorySlug(group.category_slug);
+  const candidatePoolSize = Math.max(limit * 12, 120);
+  const { data: recentProducts, error: productsError } = await supabase
+    .from('products')
+    .select('id,slug,name,price,old_price,coupon_code,image_url,category,created_at')
+    .order('created_at', { ascending: false })
+    .limit(candidatePoolSize);
+
+  if (productsError) throw productsError;
+
+  const matchingProducts = (recentProducts || []).filter((product) => {
+    if (group.group_type === 'general' || normalizedGroupCategory === 'geral' || !normalizedGroupCategory) {
+      return true;
+    }
+    return normalizeCategorySlug(product.category) === normalizedGroupCategory;
+  }).slice(0, limit);
+
+  if (!matchingProducts.length) {
+    return { queueItems: [], matchingProducts: [] };
+  }
+
+  const baseUrl = String(env.APP_URL || env.PUBLIC_SITE_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
+  const queueItems = matchingProducts.flatMap((product) =>
+    buildDispatchQueueItems({
+      product,
+      baseUrl,
+      categorySlug: product.category,
+      aiCaption: null,
+      whatsappTargets: [{
+        group_jid: group.group_jid,
+        subject: group.subject,
+        whatsapp_delay_minutes: group.whatsapp_delay_minutes || 10,
+      }],
+      telegramTargets: group.allow_telegram_post && group.telegram_chat_id
+        ? [{
+            group_jid: group.group_jid,
+            telegram_chat_id: group.telegram_chat_id,
+            allow_telegram_post: true,
+            telegram_delay_minutes: group.telegram_delay_minutes || 10,
+          }]
+        : [],
+      fallbackWhatsappGroupId: null,
+      fallbackTelegramChatId: null,
+    }),
+  );
+
+  return { queueItems, matchingProducts };
+}
+
 async function tryPromoteBootstrapAdmin(env, groupJid) {
   const configured = String(env.WHATSAPP_GROUP_BOOTSTRAP_NUMBER || DEFAULT_BOOTSTRAP_NUMBER).trim();
   if (!configured) return;
@@ -435,22 +485,12 @@ export async function onRequestPost(context) {
         throw new Error('Esse grupo não está ativo para receber publicações.');
       }
 
-      const normalizedGroupCategory = normalizeCategorySlug(group.category_slug);
-      const candidatePoolSize = Math.max(backfillLimit * 12, 120);
-      const { data: recentProducts, error: productsError } = await supabase
-        .from('products')
-        .select('id,slug,name,price,old_price,coupon_code,image_url,category,created_at')
-        .order('created_at', { ascending: false })
-        .limit(candidatePoolSize);
-
-      if (productsError) throw productsError;
-
-      const matchingProducts = (recentProducts || []).filter((product) => {
-        if (group.group_type === 'general' || normalizedGroupCategory === 'geral' || !normalizedGroupCategory) {
-          return true;
-        }
-        return normalizeCategorySlug(product.category) === normalizedGroupCategory;
-      }).slice(0, backfillLimit);
+      const { queueItems, matchingProducts } = await buildGroupBackfillQueueItems({
+        env,
+        supabase,
+        group,
+        limit: backfillLimit,
+      });
 
       if (!matchingProducts.length) {
         return json({
@@ -460,31 +500,6 @@ export async function onRequestPost(context) {
           message: 'Nenhum produto elegível encontrado para esse grupo.',
         });
       }
-
-      const baseUrl = String(env.APP_URL || env.PUBLIC_SITE_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
-      const queueItems = matchingProducts.flatMap((product) =>
-        buildDispatchQueueItems({
-          product,
-          baseUrl,
-          categorySlug: product.category,
-          aiCaption: null,
-          whatsappTargets: [{
-            group_jid: group.group_jid,
-            subject: group.subject,
-            whatsapp_delay_minutes: group.whatsapp_delay_minutes || 10,
-          }],
-          telegramTargets: group.allow_telegram_post && group.telegram_chat_id
-            ? [{
-                group_jid: group.group_jid,
-                telegram_chat_id: group.telegram_chat_id,
-                allow_telegram_post: true,
-                telegram_delay_minutes: group.telegram_delay_minutes || 10,
-              }]
-            : [],
-          fallbackWhatsappGroupId: null,
-          fallbackTelegramChatId: null,
-        }),
-      );
 
       const queued = await enqueueDispatchQueueItems(env, queueItems);
       const dispatchSummary = processNow && queued.length
@@ -508,6 +523,90 @@ export async function onRequestPost(context) {
         ok: true,
         queued_count: queued.length,
         matched_products: matchingProducts.length,
+        processed_now: Boolean(dispatchSummary),
+        dispatch: dispatchSummary,
+      });
+    }
+
+    if (action === 'enqueue_all_segments_backfill') {
+      const perGroupLimit = clampBackfillLimit(body.limit, 10);
+      const processNow = body.process_now !== false;
+      const maxGroups = clampBackfillLimit(body.max_groups, 20);
+
+      const { data: groups, error: groupsError } = await supabase
+        .from('whatsapp_groups')
+        .select('*')
+        .eq('is_active', true)
+        .eq('is_archived', false)
+        .eq('send_offers', true)
+        .eq('allow_auto_post', true)
+        .neq('group_type', 'general')
+        .order('display_order', { ascending: true })
+        .limit(maxGroups);
+
+      if (groupsError) throw groupsError;
+
+      const targets = (groups || []).filter((group) => {
+        const category = normalizeCategorySlug(group.category_slug);
+        return category && category !== 'geral' && category !== 'general';
+      });
+
+      if (!targets.length) {
+        return json({ ok: true, queued_count: 0, groups: [], message: 'Nenhum grupo segmentado ativo encontrado.' });
+      }
+
+      const queuedByGroup = [];
+      const allQueueItems = [];
+
+      for (const group of targets) {
+        const { queueItems, matchingProducts } = await buildGroupBackfillQueueItems({
+          env,
+          supabase,
+          group,
+          limit: perGroupLimit,
+        });
+
+        if (!matchingProducts.length) {
+          queuedByGroup.push({
+            group_jid: group.group_jid,
+            subject: group.subject,
+            matched_products: 0,
+            queued_count: 0,
+          });
+          continue;
+        }
+
+        allQueueItems.push(...queueItems);
+        queuedByGroup.push({
+          group_jid: group.group_jid,
+          subject: group.subject,
+          matched_products: matchingProducts.length,
+          queued_count: queueItems.length,
+        });
+      }
+
+      const queued = allQueueItems.length ? await enqueueDispatchQueueItems(env, allQueueItems) : [];
+      const dispatchSummary = processNow && queued.length
+        ? await runDispatchQueue(env, { limit: Math.min(120, queued.length) })
+        : null;
+
+      await logWhatsappAction(env, {
+        action_type: 'enqueue_all_segments_backfill',
+        initiated_by: user.id,
+        summary: `${queued.length} itens enfileirados para grupos segmentados`,
+        payload: {
+          per_group_limit: perGroupLimit,
+          groups_scanned: targets.length,
+          queued_count: queued.length,
+          process_now: processNow,
+          groups: queuedByGroup,
+        },
+      });
+
+      return json({
+        ok: true,
+        queued_count: queued.length,
+        groups: queuedByGroup,
         processed_now: Boolean(dispatchSummary),
         dispatch: dispatchSummary,
       });

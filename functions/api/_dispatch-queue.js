@@ -8,7 +8,8 @@ import {
   normalizeCategorySlug,
 } from './_whatsapp-admin.js';
 
-const DEFAULT_RETRY_MINUTES = 5;
+const DEFAULT_RETRY_MINUTES = 2;
+const MAX_RETRY_MINUTES = 30;
 const MAX_QUEUE_BATCH = 200;
 const AUTO_BACKFILL_PRODUCTS_PER_GROUP = 1;
 const AUTO_BACKFILL_LOOKBACK = 160;
@@ -64,8 +65,10 @@ function buildTargetRef(channel, value) {
   return `${channel}:${value}`;
 }
 
-function retryAvailableAfter() {
-  return addMinutes(new Date(), DEFAULT_RETRY_MINUTES).toISOString();
+function retryAvailableAfter(attemptCount = 1) {
+  const safeAttempt = Math.max(1, Number(attemptCount) || 1);
+  const retryMinutes = Math.min(MAX_RETRY_MINUTES, DEFAULT_RETRY_MINUTES * Math.pow(2, safeAttempt - 1));
+  return addMinutes(new Date(), retryMinutes).toISOString();
 }
 
 function resolveBackfillCategorySlug(product) {
@@ -537,7 +540,7 @@ export async function runDispatchQueue(env, options = {}) {
     } catch (error) {
       const attempts = Number(claimed.attempt_count || 1);
       const willFail = attempts >= 3;
-      const nextRetry = retryAvailableAfter();
+      const nextRetry = retryAvailableAfter(attempts);
 
       await updateQueueRow(env, claimed.id, {
         status: willFail ? 'failed' : 'pending',

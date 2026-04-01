@@ -41,6 +41,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
             alt={product.name}
             className="h-full w-full object-contain p-1 transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
+            decoding="async"
             onError={(e) => {
               (e.target as HTMLImageElement).src = fallbackImage;
             }}

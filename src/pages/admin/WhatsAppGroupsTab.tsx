@@ -59,6 +59,23 @@ type ActionRecord = {
   created_at: string;
 };
 
+type HealthPayload = {
+  queue?: {
+    pending: number;
+    processing: number;
+    failed: number;
+    pending_oldest_minutes: number;
+    blocked_pending: number;
+  };
+  pending_groups?: Array<{ group_jid: string; subject: string; pending: number }>;
+  starving_groups?: Array<{ group_jid: string; subject: string; pending: number; last_sent_at?: string | null }>;
+  throughput?: {
+    sent_last_hour_total: number;
+    by_group?: Array<{ group_jid: string; subject: string; sent_last_hour: number; pending: number }>;
+  };
+  alerts?: Array<{ type: 'info' | 'warning' | 'danger'; text: string }>;
+};
+
 const EMPTY_EDITOR = {
   subject: '',
   public_title: '',
@@ -89,6 +106,7 @@ export function WhatsAppGroupsTab() {
   const [groups, setGroups] = useState<GroupRecord[]>([]);
   const [participants, setParticipants] = useState<ParticipantRecord[]>([]);
   const [actions, setActions] = useState<ActionRecord[]>([]);
+  const [health, setHealth] = useState<HealthPayload | null>(null);
   const [selectedGroupJid, setSelectedGroupJid] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -143,6 +161,7 @@ export function WhatsAppGroupsTab() {
       setGroups(nextGroups);
       setParticipants(payload?.participants || []);
       setActions(payload?.actions || []);
+      setHealth(payload?.health || null);
       setError(null);
 
       if (isCreateMode) return;
@@ -301,6 +320,14 @@ export function WhatsAppGroupsTab() {
               Criar grupos temáticos
             </button>
             <button
+              onClick={() => void runAction('enqueue_all_segments_backfill', { limit: 10, process_now: true }).then(() => fetchData(selectedGroupJid, search))}
+              disabled={busy}
+              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-100"
+            >
+              <RefreshCcw size={15} className="mr-2 inline" />
+              Abastecer nichos
+            </button>
+            <button
               onClick={startCreateMode}
               className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100"
             >
@@ -316,6 +343,75 @@ export function WhatsAppGroupsTab() {
           <StatCard label="Públicos" value={stats.publicCount} />
           <StatCard label="Auto post" value={stats.autoPost} />
         </div>
+
+        {!!health?.queue && (
+          <div className="mt-3 grid gap-3 md:grid-cols-5">
+            <StatCard label="Fila pendente" value={health.queue.pending || 0} />
+            <StatCard label="Processando" value={health.queue.processing || 0} />
+            <StatCard label="Falhas" value={health.queue.failed || 0} />
+            <StatCard label="Pendente mais antigo (min)" value={health.queue.pending_oldest_minutes || 0} />
+            <StatCard label="Aguardando delay" value={health.queue.blocked_pending || 0} />
+          </div>
+        )}
+
+        {!!health?.alerts?.length && (
+          <div className="mt-3 grid gap-2">
+            {health.alerts.map((alert, index) => (
+              <div
+                key={`${alert.text}-${index}`}
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                  alert.type === 'danger'
+                    ? 'border-red-200 bg-red-50 text-red-700'
+                    : alert.type === 'warning'
+                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                    : 'border-blue-200 bg-blue-50 text-blue-700'
+                }`}
+              >
+                {alert.text}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!!health?.pending_groups?.length && (
+          <div className="mt-3 rounded-2xl border border-[#ececec] bg-white p-3">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Top grupos com pendencia</div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {health.pending_groups.map((entry) => (
+                <button
+                  key={entry.group_jid}
+                  onClick={() => setSelectedGroupJid(entry.group_jid)}
+                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  {entry.subject} · {entry.pending}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!!health?.throughput && (
+          <div className="mt-3 rounded-2xl border border-[#ececec] bg-white p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Throughput (1h)</div>
+              <div className="text-sm font-semibold text-slate-900">{health.throughput.sent_last_hour_total || 0} envios/h</div>
+            </div>
+            {!!health.throughput.by_group?.length && (
+              <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+                {health.throughput.by_group.map((entry) => (
+                  <button
+                    key={entry.group_jid}
+                    onClick={() => setSelectedGroupJid(entry.group_jid)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-left hover:bg-slate-100"
+                  >
+                    <div className="truncate text-xs font-semibold text-slate-900">{entry.subject}</div>
+                    <div className="mt-1 text-[11px] text-slate-600">{entry.sent_last_hour} envios/h · {entry.pending} pend.</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {error && <div className="ui-card border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -527,6 +623,17 @@ export function WhatsAppGroupsTab() {
                   Puxa produtos já existentes do estoque para esse grupo e já tenta soltar a fila respeitando o delay.
                 </p>
               </div>
+              <ActionButton
+                onClick={() => void runAction('enqueue_all_segments_backfill', {
+                  limit: Number(backfillLimit),
+                  process_now: true,
+                  max_groups: 40,
+                }).then(() => fetchData(selectedGroupJid, search))}
+                disabled={busy}
+                tone="amber"
+              >
+                Reabastecer todos os nichos
+              </ActionButton>
               <ActionButton onClick={() => void runAction('refresh_participants', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy}>
                 Atualizar membros
               </ActionButton>

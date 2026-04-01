@@ -7,7 +7,7 @@ export default {
   },
 
   // Teste manual:
-  // /?task=all | /?task=miner | /?task=analytics | /?task=alerts
+  // /?task=all | /?task=miner | /?task=analytics | /?task=alerts | /?task=queue
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const task = url.searchParams.get('task') || 'all';
@@ -23,11 +23,13 @@ async function runScheduledTasks(env, mode = 'auto') {
   const minute = new Date().getUTCMinutes();
 
   const shouldRunMiner = mode === 'all' || mode === 'miner' || mode === 'auto';
+  const shouldRunDispatchQueue = mode === 'all' || mode === 'queue' || mode === 'auto';
   const shouldRunRollup = mode === 'all' || mode === 'analytics' || (mode === 'auto' && minute % 5 === 0);
   const shouldRunAlerts = mode === 'all' || mode === 'alerts' || (mode === 'auto' && minute % 30 === 5);
 
   const tasks = [];
   if (shouldRunMiner) tasks.push(runMiner(env, appUrl));
+  if (shouldRunDispatchQueue) tasks.push(runDispatchQueue(env, appUrl));
   if (shouldRunRollup) tasks.push(runAnalyticsRollup(env, appUrl));
   if (shouldRunAlerts) tasks.push(runAnalyticsAlerts(env, appUrl));
 
@@ -64,6 +66,22 @@ async function runAnalyticsRollup(env, appUrl) {
     console.log('[Cron] Rollup resposta:', text);
   } catch (error) {
     console.error('[Cron] Erro no rollup:', error.message);
+  }
+}
+
+async function runDispatchQueue(env, appUrl) {
+  console.log('[Cron] Disparando processamento da fila de dispatch');
+  try {
+    const response = await fetch(`${appUrl}/api/process-dispatch-queue`, {
+      method: 'POST',
+      headers: {
+        'x-internal-token': env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '',
+      },
+    });
+    const text = await response.text();
+    console.log('[Cron] Fila resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro na fila de dispatch:', error.message);
   }
 }
 
