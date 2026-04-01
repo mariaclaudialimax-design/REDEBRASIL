@@ -181,6 +181,11 @@ body,
     color: rgba(255, 255, 255, 0.88);
     backdrop-filter: blur(10px);
   }
+
+  .ui-media-surface {
+    background: linear-gradient(180deg, #fcfaf6 0%, #f7f3eb 100%);
+    border-radius: 10px;
+  }
 }
 
 @layer utilities {

@@ -410,7 +410,7 @@ function SpotlightDealCard({ product }: { product: Product }) {
   return (
     <Link to={getProductPath(product)} className="ui-card block overflow-hidden transition-colors hover:border-[#d8d8d8]">
       <div className="p-3.5 md:grid md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
-        <div className="mb-3 flex min-h-[176px] items-center justify-center rounded-md border border-[#ececec] bg-[#f6f6f6] p-2.5 md:mb-0 md:min-h-[186px]">
+        <div className="ui-media-surface mb-3 flex min-h-[176px] items-center justify-center overflow-hidden p-0 md:mb-0 md:min-h-[186px]">
           <img
             src={product.image_url}
             alt={product.name}
@@ -453,7 +453,7 @@ function QuickDealCard({ product }: { product: Product }) {
       to={getProductPath(product)}
       className="ui-card group flex items-center gap-2.5 p-2.5 transition-colors hover:border-[#d9d9d9] hover:bg-[#fafafa]"
     >
-      <div className="ui-card-muted flex h-14 w-14 shrink-0 items-center justify-center p-1.5">
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white p-0.5">
         <img src={product.image_url} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
       </div>
       <div className="min-w-0 flex-1">

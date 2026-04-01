@@ -34,12 +34,12 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
       <div className="flex items-center gap-3 md:gap-4">
         <Link
           to={productPath}
-          className="ui-card-muted flex h-20 w-20 shrink-0 items-center justify-center p-2 md:h-24 md:w-24 rounded-md"
+          className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white md:h-24 md:w-24"
         >
           <img
             src={product.image_url || fallbackImage}
             alt={product.name}
-            className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-contain p-1 transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
             onError={(e) => {
               (e.target as HTMLImageElement).src = fallbackImage;
