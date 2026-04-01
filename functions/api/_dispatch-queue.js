@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from './_email-audience.js';
+import { resolveCategory } from './category-utils.js';
 import {
   canDispatchWithDelay,
   getActiveWhatsappTargets,
@@ -65,6 +66,10 @@ function buildTargetRef(channel, value) {
 
 function retryAvailableAfter() {
   return addMinutes(new Date(), DEFAULT_RETRY_MINUTES).toISOString();
+}
+
+function resolveBackfillCategorySlug(product) {
+  return normalizeCategorySlug(resolveCategory(product) || product?.category);
 }
 
 export function buildDispatchQueueItems({
@@ -264,7 +269,7 @@ async function ensureAutomaticBackfill(env, targets) {
 
   const { data: recentProducts, error: productsError } = await supabase
     .from('products')
-    .select('id,slug,name,price,old_price,coupon_code,image_url,category,created_at')
+    .select('id,slug,name,description,platform,price,old_price,coupon_code,image_url,category,created_at')
     .order('created_at', { ascending: false })
     .limit(AUTO_BACKFILL_LOOKBACK);
 
@@ -296,7 +301,7 @@ async function ensureAutomaticBackfill(env, targets) {
     const sentIds = sentByGroup.get(target.group_jid) || new Set();
 
     const candidates = (recentProducts || [])
-      .filter((product) => normalizeCategorySlug(product.category) === target.category_slug)
+      .filter((product) => resolveBackfillCategorySlug(product) === target.category_slug)
       .filter((product) => !queuedIds.has(String(product.id)))
       .filter((product) => !sentIds.has(String(product.id)))
       .slice(0, AUTO_BACKFILL_PRODUCTS_PER_GROUP);
@@ -306,7 +311,7 @@ async function ensureAutomaticBackfill(env, targets) {
         ...buildDispatchQueueItems({
           product,
           baseUrl,
-          categorySlug: product.category,
+          categorySlug: resolveBackfillCategorySlug(product),
           aiCaption: null,
           whatsappTargets: [target],
           telegramTargets: [],
