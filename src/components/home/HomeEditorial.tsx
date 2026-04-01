@@ -53,48 +53,117 @@ export function HomeEditorial({
   const feedProducts = isFilteredMode ? visibleProducts.slice(1) : visibleProducts.slice(2);
 
   const tabs = [
-    { label: 'Quentes', href: '#quentes-agora' },
+    { label: 'Destaques', href: '#quentes-agora' },
     { label: 'Cupons', href: '#cupons-hoje' },
     { label: 'Lojas', href: '#lojas-em-alta' },
-    { label: 'Recentes', href: '#feed-ofertas' },
+    { label: 'Novidades', href: '#feed-ofertas' },
   ];
 
   return (
     <div className="w-full space-y-6 md:space-y-8">
       <section className="ui-card">
-        <div className="grid gap-3 px-3 py-4 md:px-5 md:py-4 xl:grid-cols-[0.96fr_1.04fr]">
-          <div className="order-2 space-y-2.5 xl:order-1">
+        <div className="md:hidden space-y-4 px-3 py-4">
+          <div className="space-y-3 rounded-xl border border-[#ece7dc] bg-[#fffdf8] p-3.5">
             <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
               <Sparkles size={14} className="text-[var(--color-cta)]" />
-              Radar de ofertas
+              Seleção do dia
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-[1.95rem] leading-[0.98] font-semibold tracking-tight text-slate-950">
+                Ofertas do dia.
+                <br />
+                Preço baixo de verdade.
+              </h1>
+              <p className="text-[14px] leading-relaxed text-slate-600">
+                Produtos em alta para você economizar sem perder tempo.
+              </p>
+            </div>
+            <Link
+              to="/cupons"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
+            >
+              Ver cupons do dia
+              <Ticket size={14} />
+            </Link>
+          </div>
+
+          {availablePlatforms.length > 0 && (
+            <div id="lojas-em-alta" className="space-y-2">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                Lojas em alta
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => onPlatformSelect?.(null)}
+                  className={`ui-chip shrink-0 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                    !selectedPlatform ? 'border-blue-600 bg-blue-600 text-white' : 'hover:bg-[#f2f6ff]'
+                  }`}
+                >
+                  Todas
+                </button>
+                {availablePlatforms.slice(0, 4).map((platform) => (
+                  <button
+                    key={platform.name}
+                    type="button"
+                    onClick={() => onPlatformSelect?.(platform.name)}
+                    className={`ui-chip shrink-0 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                      selectedPlatform === platform.name
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'hover:bg-[#f2f6ff]'
+                    }`}
+                  >
+                    {platform.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="h-[18rem] animate-pulse rounded-lg border border-[#ececec] bg-[#f1f1f1]" />
+          ) : spotlight ? (
+            <div className="space-y-3" id="quentes-agora">
+              <div className="flex items-center justify-between">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-cta-dark)]">
+                  Destaques agora
+                </div>
+                <div className="ui-badge-accent rounded-md p-2 text-[var(--color-cta)]">
+                  <Flame size={16} />
+                </div>
+              </div>
+              <SpotlightDealCard product={spotlight} />
+              {quickPicks.length > 0 && (
+                <div className="grid grid-cols-1 gap-2.5">
+                  {quickPicks.map((product) => (
+                    <QuickDealCard key={product.id} product={product} />
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-[#d9d9d9] bg-[#f4f4f4] p-6 text-sm text-slate-500">
+              Nenhuma oferta encontrada agora.
+            </div>
+          )}
+        </div>
+
+        <div className="hidden md:grid gap-4 px-5 py-4 xl:grid-cols-[0.96fr_1.04fr]">
+          <div className="order-1 space-y-3">
+            <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
+              <Sparkles size={14} className="text-[var(--color-cta)]" />
+              Seleção do dia
             </div>
 
             <div className="space-y-2">
               <h1 className="text-[1.7rem] md:text-[2.9rem] xl:text-[3.05rem] leading-[0.93] font-semibold tracking-tight text-slate-950">
-                Ofertas reais.
+                Ofertas do dia.
                 <br />
-                Clique e compre.
+                Preço baixo de verdade.
               </h1>
               <p className="max-w-[42ch] text-[13px] md:text-[15px] leading-relaxed text-slate-600">
-                Achados com preço baixo para você economizar sem perder tempo.
+                Produtos em alta, selecionados todo dia para você economizar sem perder tempo.
               </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-              <a
-                href="#quentes-agora"
-                className="ui-btn-primary w-full sm:w-auto px-4 py-2.5 text-sm"
-              >
-                Ver ofertas
-                <ArrowRight size={16} />
-              </a>
-              <Link
-                to="/cupons"
-                className="ui-btn-secondary w-full sm:w-auto px-4 py-2.5 text-sm hover:bg-[#f7f7f7]"
-              >
-                Ver cupons
-                <Ticket size={16} />
-              </Link>
             </div>
 
             <div className="hidden md:flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -143,13 +212,13 @@ export function HomeEditorial({
             )}
           </div>
 
-          <div className="order-1 space-y-2.5 xl:order-2" id="quentes-agora">
+          <div className="order-2 space-y-2.5" id="quentes-agora">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-cta-dark)]">
-                  Agora
+                  Em alta
                 </div>
-                <div className="text-xl font-semibold tracking-tight text-slate-950">Quentes agora</div>
+                <div className="text-xl font-semibold tracking-tight text-slate-950">Destaques agora</div>
               </div>
               <div className="ui-badge-accent rounded-md p-2 text-[var(--color-cta)]">
                 <Flame size={18} />
@@ -166,10 +235,10 @@ export function HomeEditorial({
                 </div>
               </div>
             ) : spotlight ? (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <SpotlightDealCard product={spotlight} />
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  {quickPicks.map((product, idx) => (
+                <div className="hidden md:grid gap-2.5 sm:grid-cols-2">
+                  {quickPicks.map((product) => (
                     <div key={product.id}>
                       <QuickDealCard product={product} />
                     </div>
@@ -189,12 +258,8 @@ export function HomeEditorial({
         <section id="cupons-hoje" className="ui-card px-4 py-5 md:px-6 md:py-6">
           <div className="mb-4 flex items-end justify-between gap-4">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
-                Cupons
-              </div>
-              <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
-                Cupons em destaque
-              </h2>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">Cupons</div>
+              <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">Cupons em destaque</h2>
             </div>
             <Link to="/cupons" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600">
               Ver todos
@@ -236,12 +301,8 @@ export function HomeEditorial({
         <div className="flex items-end justify-between gap-4">
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">Feed</div>
-            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
-              Mais ofertas recentes
-            </h2>
-            <div className="mt-1 text-xs text-slate-500">
-              {feedProducts.length} itens carregados
-            </div>
+            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">Ofertas de hoje</h2>
+            <div className="mt-1 text-xs text-slate-500">{feedProducts.length} ofertas carregadas</div>
           </div>
           <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-500">
             <Clock3 size={16} className="text-[var(--color-cta)]" />
@@ -287,8 +348,8 @@ function getProductPath(product: Product) {
 function SpotlightDealCard({ product }: { product: Product }) {
   return (
     <Link to={getProductPath(product)} className="ui-card block overflow-hidden transition-colors hover:border-[#d8d8d8]">
-      <div className="p-3 md:grid md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
-        <div className="mb-2.5 flex min-h-[158px] items-center justify-center rounded-md border border-[#ececec] bg-[#f6f6f6] p-2.5 md:mb-0 md:min-h-[186px]">
+      <div className="p-3.5 md:grid md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
+        <div className="mb-3 flex min-h-[176px] items-center justify-center rounded-md border border-[#ececec] bg-[#f6f6f6] p-2.5 md:mb-0 md:min-h-[186px]">
           <img
             src={product.image_url}
             alt={product.name}
@@ -297,18 +358,16 @@ function SpotlightDealCard({ product }: { product: Product }) {
           />
         </div>
 
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0 space-y-2.5">
           <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]">
             <Flame size={12} className="text-[var(--color-cta)]" />
-            Oferta em destaque
+            Destaque do momento
           </div>
-          <h3 className="line-clamp-3 capitalize text-[1.28rem] md:text-[1.7rem] leading-[1.03] font-semibold tracking-tight text-slate-900">
+          <h3 className="line-clamp-3 capitalize text-[1.16rem] md:text-[1.7rem] leading-[1.05] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
           <div className="flex items-center gap-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-              Vendido por
-            </div>
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Vendido por</div>
             <div className="text-sm font-semibold capitalize text-slate-900">{product.platform}</div>
           </div>
           <div className="flex items-end gap-2">

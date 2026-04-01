@@ -162,8 +162,35 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
     ];
 
-    if (!platformsList || !Array.isArray(platformsList)) return [];
-    return allPlatforms.filter(p => platformsList.includes(p.name));
+    const normalize = (value: string) =>
+      String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const aliasMap: Record<string, string[]> = {
+      Amazon: ['amazon'],
+      Shopee: ['shopee'],
+      'Mercado Livre': ['mercado livre', 'mercadolivre'],
+      AliExpress: ['aliexpress', 'ali express'],
+      Magalu: ['magalu', 'magazineluiza', 'magazine luiza'],
+      Samsung: ['samsung'],
+    };
+
+    const platformSet = new Set<string>(['amazon', 'shopee']);
+
+    if (Array.isArray(platformsList)) {
+      for (const raw of platformsList) {
+        const normalized = normalize(String(raw));
+        if (normalized) platformSet.add(normalized);
+      }
+    }
+
+    return allPlatforms.filter((platform) =>
+      aliasMap[platform.name].some((alias) => platformSet.has(alias))
+    );
   }, [platformsList]);
 
   const filteredProducts = products; // Already filtered by server pagination
