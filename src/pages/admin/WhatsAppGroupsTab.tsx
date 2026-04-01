@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
+  Archive,
   Download,
   Loader2,
   MessageCircle,
@@ -10,9 +9,10 @@ import {
   Save,
   Search,
   Send,
-  ShieldAlert,
+  Shield,
   Trash2,
   Upload,
+  UserMinus,
   Users,
 } from 'lucide-react';
 import { exportAdminWhatsappGroup, getAdminWhatsappGroups, runAdminWhatsappAction } from '@/src/lib/whatsappAdmin';
@@ -20,13 +20,27 @@ import { exportAdminWhatsappGroup, getAdminWhatsappGroups, runAdminWhatsappActio
 type GroupRecord = {
   group_jid: string;
   subject: string;
+  public_title?: string | null;
+  public_description?: string | null;
   description?: string | null;
+  invite_link?: string | null;
+  telegram_chat_id?: string | null;
+  logo_url?: string | null;
+  category_slug?: string | null;
+  group_type?: string | null;
   member_count: number;
+  display_order?: number | null;
+  capacity_limit?: number | null;
+  capacity_current?: number | null;
+  whatsapp_delay_minutes?: number | null;
+  telegram_delay_minutes?: number | null;
   is_active: boolean;
   is_default: boolean;
+  is_public?: boolean;
+  is_archived?: boolean;
   send_offers: boolean;
-  send_coupons: boolean;
-  send_manual: boolean;
+  allow_auto_post?: boolean;
+  allow_telegram_post?: boolean;
   tags?: string[] | null;
   notes?: string | null;
 };
@@ -36,26 +50,37 @@ type ParticipantRecord = {
   participant_jid: string;
   phone_number?: string | null;
   display_name?: string | null;
-  role?: string | null;
-  source?: string | null;
 };
 
 type ActionRecord = {
   id: string;
   action_type: string;
-  status: string;
   summary?: string | null;
   created_at: string;
 };
 
 const EMPTY_EDITOR = {
   subject: '',
+  public_title: '',
+  public_description: '',
   description: '',
+  invite_link: '',
+  telegram_chat_id: '',
+  logo_url: '',
+  category_slug: '',
+  group_type: 'general',
+  display_order: '100',
+  capacity_limit: '',
+  capacity_current: '',
+  whatsapp_delay_minutes: '10',
+  telegram_delay_minutes: '10',
+  is_public: false,
   is_active: true,
+  is_archived: false,
   is_default: false,
   send_offers: true,
-  send_coupons: false,
-  send_manual: true,
+  allow_auto_post: true,
+  allow_telegram_post: false,
   tags: '',
   notes: '',
 };
@@ -67,10 +92,10 @@ export function WhatsAppGroupsTab() {
   const [selectedGroupJid, setSelectedGroupJid] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [editor, setEditor] = useState(EMPTY_EDITOR);
+  const [error, setError] = useState<string | null>(null);
   const [isCreateMode, setIsCreateMode] = useState(false);
+  const [editor, setEditor] = useState(EMPTY_EDITOR);
   const [createParticipants, setCreateParticipants] = useState('');
   const [importNumbers, setImportNumbers] = useState('');
   const [importDelay, setImportDelay] = useState('2500');
@@ -81,12 +106,26 @@ export function WhatsAppGroupsTab() {
     [groups, selectedGroupJid],
   );
 
-  const summary = useMemo(() => ({
-    totalGroups: groups.length,
-    activeGroups: groups.filter((group) => group.is_active).length,
-    offerGroups: groups.filter((group) => group.send_offers).length,
-    totalParticipants: groups.reduce((acc, group) => acc + Number(group.member_count || 0), 0),
-  }), [groups]);
+  const filteredGroups = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return groups;
+    return groups.filter((group) =>
+      [group.subject, group.public_title, group.category_slug, group.group_jid]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(term),
+    );
+  }, [groups, search]);
+
+  const stats = useMemo(() => {
+    return {
+      total: groups.length,
+      active: groups.filter((group) => group.is_active && !group.is_archived).length,
+      publicCount: groups.filter((group) => group.is_public && !group.is_archived).length,
+      autoPost: groups.filter((group) => group.send_offers && group.allow_auto_post !== false && !group.is_archived).length,
+    };
+  }, [groups]);
 
   useEffect(() => {
     void fetchData(selectedGroupJid);
@@ -105,14 +144,18 @@ export function WhatsAppGroupsTab() {
       setActions(payload?.actions || []);
       setError(null);
 
-      if (!groupJid && nextGroups.length && !isCreateMode) {
+      if (isCreateMode) return;
+
+      if (!groupJid && nextGroups.length) {
         selectGroup(nextGroups[0], false);
-      } else if (groupJid) {
-        const current = nextGroups.find((group: GroupRecord) => group.group_jid === groupJid);
-        if (current && !isCreateMode) hydrateEditor(current);
+        return;
+      }
+
+      if (groupJid) {
+        const match = nextGroups.find((group: GroupRecord) => group.group_jid === groupJid);
+        if (match) hydrateEditor(match);
       }
     } catch (err: any) {
-      console.error('WhatsApp load error:', err);
       setError(err?.message || 'Falha ao carregar grupos.');
     } finally {
       setLoading(false);
@@ -122,19 +165,33 @@ export function WhatsAppGroupsTab() {
   function hydrateEditor(group: GroupRecord) {
     setEditor({
       subject: group.subject || '',
+      public_title: group.public_title || group.subject || '',
+      public_description: group.public_description || '',
       description: group.description || '',
+      invite_link: group.invite_link || '',
+      telegram_chat_id: group.telegram_chat_id || '',
+      logo_url: group.logo_url || '',
+      category_slug: group.category_slug || '',
+      group_type: group.group_type || 'general',
+      display_order: String(group.display_order ?? 100),
+      capacity_limit: group.capacity_limit != null ? String(group.capacity_limit) : '',
+      capacity_current: group.capacity_current != null ? String(group.capacity_current) : String(group.member_count || ''),
+      whatsapp_delay_minutes: String(group.whatsapp_delay_minutes ?? 10),
+      telegram_delay_minutes: String(group.telegram_delay_minutes ?? 10),
+      is_public: Boolean(group.is_public),
       is_active: Boolean(group.is_active),
+      is_archived: Boolean(group.is_archived),
       is_default: Boolean(group.is_default),
       send_offers: Boolean(group.send_offers),
-      send_coupons: Boolean(group.send_coupons),
-      send_manual: Boolean(group.send_manual),
+      allow_auto_post: group.allow_auto_post !== false,
+      allow_telegram_post: Boolean(group.allow_telegram_post),
       tags: Array.isArray(group.tags) ? group.tags.join(', ') : '',
       notes: group.notes || '',
     });
   }
 
-  function selectGroup(group: GroupRecord, keepMode = true) {
-    if (!keepMode) setIsCreateMode(false);
+  function selectGroup(group: GroupRecord, keepCreateMode = true) {
+    if (!keepCreateMode) setIsCreateMode(false);
     setSelectedGroupJid(group.group_jid);
     hydrateEditor(group);
   }
@@ -146,279 +203,455 @@ export function WhatsAppGroupsTab() {
     setActions([]);
     setEditor(EMPTY_EDITOR);
     setCreateParticipants('');
+    setImportNumbers('');
+    setError(null);
   }
 
-  async function runAction(action: string, payload: Record<string, unknown> = {}, options?: { keepError?: boolean }) {
+  async function runAction(action: string, payload: Record<string, unknown> = {}) {
     try {
       setBusy(true);
       const result = await runAdminWhatsappAction(action, payload);
-      if (!options?.keepError) setError(null);
+      setError(null);
       return result;
     } catch (err: any) {
-      setError(err?.message || 'Falha ao executar ação.');
+      setError(err?.message || 'Falha ao executar a ação.');
       throw err;
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleSaveGroup() {
+  async function saveGroup() {
     if (isCreateMode) {
       await runAction('create_group', {
         ...editor,
         participants: createParticipants.split(/\r?\n|,|;|\s+/).map((item) => item.trim()).filter(Boolean),
       });
-    } else if (selectedGroupJid) {
-      await runAction('save_group', { group_jid: selectedGroupJid, ...editor });
+      setIsCreateMode(false);
+      await fetchData('', search);
+      return;
     }
-    setIsCreateMode(false);
+
+    if (!selectedGroupJid) return;
+    await runAction('save_group', { group_jid: selectedGroupJid, ...editor });
     await fetchData(selectedGroupJid, search);
   }
 
-  async function handleImportParticipants() {
-    if (!selectedGroupJid) return;
-    const payload = await runAction('import_participants', {
+  async function importParticipants() {
+    if (!selectedGroupJid || !importNumbers.trim()) return;
+    await runAction('import_participants', {
       group_jid: selectedGroupJid,
       numbers: importNumbers,
       delay_ms: Number(importDelay),
-    }, { keepError: true });
-    if (payload?.truncated) {
-      setError(`O lote seguro atual processou ${payload.attempted} de ${payload.total_received} números.`);
-    }
+    });
     setImportNumbers('');
     await fetchData(selectedGroupJid, search);
   }
 
-  async function handleExportParticipants() {
+  async function exportParticipants() {
     if (!selectedGroupJid) return;
-    try {
-      setBusy(true);
-      const { blob, fileName } = await exportAdminWhatsappGroup(selectedGroupJid);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (err: any) {
-      setError(err?.message || 'Falha ao exportar participantes.');
-    } finally {
-      setBusy(false);
-    }
+    const { blob, fileName } = await exportAdminWhatsappGroup(selectedGroupJid);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function removeParticipant(participantJid: string) {
+    if (!selectedGroupJid) return;
+    await runAction('remove_participant', { group_jid: selectedGroupJid, participant_jid: participantJid });
+    await fetchData(selectedGroupJid, search);
   }
 
   return (
     <div className="space-y-4">
-      <div className="ui-card space-y-4 p-4 md:p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <section className="ui-card p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-md border border-[#dcf1e7] bg-[#edf9f2] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-700">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">
               <MessageCircle size={12} />
               WhatsApp
             </div>
-            <h2 className="mt-2 text-xl md:text-2xl font-semibold tracking-tight text-slate-900">Operação de grupos</h2>
-            <p className="mt-1 text-xs text-slate-500">Sincronize a Evolution, gerencie grupos ativos e rode importações em lote com atraso seguro.</p>
+            <h2 className="mt-3 text-[28px] font-semibold text-slate-950">Gestão de grupos</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Selecione um grupo, edite os dados principais e rode as ações operacionais na coluna da direita.
+            </p>
           </div>
+
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => runAction('sync_groups').then(() => fetchData(selectedGroupJid, search))} disabled={busy} className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCcw size={14} />}
-              Sincronizar Evolution
+            <button
+              onClick={() => void runAction('sync_groups').then(() => fetchData(selectedGroupJid, search))}
+              disabled={busy}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {busy ? <Loader2 size={15} className="mr-2 inline animate-spin" /> : <RefreshCcw size={15} className="mr-2 inline" />}
+              Sincronizar
             </button>
-            <button onClick={startCreateMode} className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100">
-              <Plus size={14} />
+            <button
+              onClick={() => void runAction('create_preset_groups').then(() => fetchData(selectedGroupJid, search))}
+              disabled={busy}
+              className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+            >
+              <Users size={15} className="mr-2 inline" />
+              Criar grupos temáticos
+            </button>
+            <button
+              onClick={startCreateMode}
+              className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+            >
+              <Plus size={15} className="mr-2 inline" />
               Novo grupo
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <StatCard label="Grupos mapeados" value={summary.totalGroups} icon={<MessageCircle size={15} />} />
-          <StatCard label="Grupos ativos" value={summary.activeGroups} icon={<CheckCircle2 size={15} />} />
-          <StatCard label="Recebem ofertas" value={summary.offerGroups} icon={<Send size={15} />} />
-          <StatCard label="Participantes locais" value={summary.totalParticipants} icon={<Users size={15} />} />
+        <div className="mt-5 grid gap-3 md:grid-cols-4">
+          <StatCard label="Total" value={stats.total} />
+          <StatCard label="Ativos" value={stats.active} />
+          <StatCard label="Públicos" value={stats.publicCount} />
+          <StatCard label="Auto post" value={stats.autoPost} />
         </div>
-      </div>
+      </section>
 
-      {error && (
-        <div className="ui-card flex items-center gap-2 border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-          <ShieldAlert size={14} />
-          {error}
-        </div>
-      )}
+      {error && <div className="ui-card border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px,minmax(0,1fr)]">
-        <div className="ui-card overflow-hidden">
-          <form onSubmit={(event) => { event.preventDefault(); void fetchData(selectedGroupJid, search); }} className="border-b border-[#efefef] p-3">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[320px,minmax(0,1fr),320px]">
+        <aside className="ui-card overflow-hidden">
+          <div className="border-b border-[#ececec] p-3">
             <div className="relative">
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input type="text" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nome, descrição ou JID..." className="h-10 w-full rounded-md border border-[#e1e1e1] bg-[#f7f7f7] pl-9 pr-3 text-sm outline-none focus:border-[#d0d0d0] focus:bg-white" />
-            </div>
-          </form>
-          {loading ? (
-            <div className="flex justify-center py-16"><Loader2 className="animate-spin text-emerald-600" size={28} /></div>
-          ) : (
-            <div className="max-h-[720px] overflow-y-auto">
-              {groups.map((group) => (
-                <button key={group.group_jid} onClick={() => selectGroup(group, false)} className={`w-full border-b border-[#f0f0f0] px-4 py-4 text-left transition-colors ${selectedGroupJid === group.group_jid && !isCreateMode ? 'bg-emerald-50/70' : 'hover:bg-[#fafafa]'}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900">{group.subject}</div>
-                      <div className="mt-1 break-all text-[11px] text-slate-500">{group.group_jid}</div>
-                    </div>
-                    {group.is_default && <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold uppercase text-blue-700">Padrão</span>}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <MiniPill tone={group.is_active ? 'green' : 'gray'}>{group.is_active ? 'Ativo' : 'Pausado'}</MiniPill>
-                    <MiniPill tone={group.send_offers ? 'blue' : 'gray'}>{group.send_offers ? 'Ofertas ON' : 'Ofertas OFF'}</MiniPill>
-                    <MiniPill tone="gray">{group.member_count || 0} membros</MiniPill>
-                  </div>
-                </button>
-              ))}
-              {!groups.length && <div className="px-4 py-10 text-center text-sm text-slate-500">Nenhum grupo encontrado ainda. Sincronize a Evolution ou crie o primeiro grupo.</div>}
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          <div className="ui-card space-y-4 p-4">
-            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900">{isCreateMode ? 'Novo grupo' : selectedGroup?.subject || 'Detalhes do grupo'}</h3>
-                <p className="mt-1 text-xs text-slate-500">{isCreateMode ? 'Crie o grupo na Evolution e já traga os primeiros participantes.' : 'Edite regras de envio, descrição e status operacional do grupo.'}</p>
-              </div>
-              {!isCreateMode && selectedGroup && (
-                <div className="flex flex-wrap gap-2">
-                  <button onClick={() => runAction('set_default', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={busy} className="rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Tornar padrão</button>
-                  <button onClick={() => runAction('refresh_participants', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={busy} className="rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Atualizar membros</button>
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <Field label="Nome do grupo"><input type="text" value={editor.subject} onChange={(event) => setEditor((prev) => ({ ...prev, subject: event.target.value }))} className="h-11 w-full rounded-md border border-[#e1e1e1] bg-white px-3 text-sm outline-none focus:border-emerald-300" /></Field>
-              <Field label="Tags internas"><input type="text" value={editor.tags} onChange={(event) => setEditor((prev) => ({ ...prev, tags: event.target.value }))} placeholder="vip, ofertas, nicho..." className="h-11 w-full rounded-md border border-[#e1e1e1] bg-white px-3 text-sm outline-none focus:border-emerald-300" /></Field>
-            </div>
-
-            <Field label="Descrição do grupo"><textarea value={editor.description} onChange={(event) => setEditor((prev) => ({ ...prev, description: event.target.value }))} rows={4} className="w-full rounded-md border border-[#e1e1e1] bg-white px-3 py-3 text-sm outline-none focus:border-emerald-300" /></Field>
-            <Field label="Notas operacionais"><textarea value={editor.notes} onChange={(event) => setEditor((prev) => ({ ...prev, notes: event.target.value }))} rows={3} placeholder="Ex.: grupo de atacado, só envia cupons, time responsável..." className="w-full rounded-md border border-[#e1e1e1] bg-white px-3 py-3 text-sm outline-none focus:border-emerald-300" /></Field>
-            {isCreateMode && <Field label="Primeiros números (opcional)"><textarea value={createParticipants} onChange={(event) => setCreateParticipants(event.target.value)} rows={4} placeholder="Cole telefones separados por linha, vírgula ou espaço" className="w-full rounded-md border border-[#e1e1e1] bg-white px-3 py-3 text-sm outline-none focus:border-emerald-300" /></Field>}
-
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
-              <Toggle label="Grupo ativo" active={editor.is_active} onClick={() => setEditor((prev) => ({ ...prev, is_active: !prev.is_active }))} />
-              <Toggle label="Grupo padrão" active={editor.is_default} onClick={() => setEditor((prev) => ({ ...prev, is_default: !prev.is_default }))} />
-              <Toggle label="Recebe ofertas" active={editor.send_offers} onClick={() => setEditor((prev) => ({ ...prev, send_offers: !prev.send_offers }))} />
-              <Toggle label="Recebe cupons" active={editor.send_coupons} onClick={() => setEditor((prev) => ({ ...prev, send_coupons: !prev.send_coupons }))} />
-            </div>
-
-            <div className="flex flex-wrap justify-end gap-2">
-              {isCreateMode && <button onClick={() => { setIsCreateMode(false); if (selectedGroup) hydrateEditor(selectedGroup); }} className="rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancelar</button>}
-              <button onClick={() => void handleSaveGroup()} disabled={busy} className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                {isCreateMode ? 'Criar grupo' : 'Salvar grupo'}
-              </button>
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar grupo..."
+                className="h-11 w-full rounded-xl border border-[#e7e7e7] bg-[#fafafa] pl-10 pr-3 text-sm outline-none"
+              />
             </div>
           </div>
 
-          {!isCreateMode && selectedGroup && (
-            <>
-              <div className="ui-card space-y-4 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">Importação controlada</h3>
-                    <p className="mt-1 text-xs text-slate-500">Importa em sequência com atraso entre números. O lote atual é limitado para reduzir risco operacional.</p>
-                  </div>
-                  <div className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700">
-                    <AlertTriangle size={12} />
-                    Delay seguro
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr),160px]">
-                  <Field label="Lista de números"><textarea value={importNumbers} onChange={(event) => setImportNumbers(event.target.value)} rows={6} placeholder="55 85999999999&#10;55 11999999999&#10;..." className="w-full rounded-md border border-[#e1e1e1] bg-white px-3 py-3 text-sm outline-none focus:border-emerald-300" /></Field>
-                  <Field label="Delay por número (ms)"><input type="number" min={1000} max={15000} step={500} value={importDelay} onChange={(event) => setImportDelay(event.target.value)} className="h-11 w-full rounded-md border border-[#e1e1e1] bg-white px-3 text-sm outline-none focus:border-emerald-300" /></Field>
-                </div>
-
-                <div className="flex flex-wrap justify-end gap-2">
-                  <button onClick={() => void handleExportParticipants()} disabled={busy} className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download size={14} />Exportar números</button>
-                  <button onClick={() => void handleImportParticipants()} disabled={busy || !importNumbers.trim()} className="inline-flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}Importar com delay</button>
-                </div>
+          <div className="max-h-[820px] overflow-y-auto">
+            {loading ? (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 size={28} className="animate-spin text-emerald-600" />
               </div>
+            ) : filteredGroups.length ? (
+              filteredGroups.map((group) => (
+                <button
+                  key={group.group_jid}
+                  onClick={() => selectGroup(group, false)}
+                  className={`w-full border-b border-[#f1f1f1] px-4 py-4 text-left ${
+                    !isCreateMode && selectedGroupJid === group.group_jid ? 'bg-[#edf7f1]' : 'hover:bg-[#fafafa]'
+                  }`}
+                >
+                  <div className="text-sm font-semibold text-slate-900">{group.public_title || group.subject}</div>
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    {group.category_slug || 'geral'} • {group.member_count || 0} membros
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <Pill>{group.is_archived ? 'Arquivado' : group.is_active ? 'Ativo' : 'Pausado'}</Pill>
+                    {group.is_default && <Pill tone="blue">Padrão</Pill>}
+                    {group.is_public && <Pill tone="green">Público</Pill>}
+                  </div>
+                </button>
+              ))
+            ) : (
+              <div className="px-4 py-10 text-sm text-slate-500">Nenhum grupo encontrado.</div>
+            )}
+          </div>
+        </aside>
 
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr),320px]">
-                <div className="ui-card overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-[#efefef] px-4 py-3">
-                    <div>
-                      <h3 className="text-sm font-semibold text-slate-900">Participantes locais</h3>
-                      <p className="mt-1 text-xs text-slate-500">Base sincronizada para busca, exportação e operações manuais.</p>
-                    </div>
-                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold uppercase text-slate-600">{participants.length} itens</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left">
-                      <thead><tr className="border-b border-[#efefef] bg-[#fafafa]"><th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Contato</th><th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Função</th><th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Origem</th><th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Ação</th></tr></thead>
-                      <tbody className="divide-y divide-[#f0f0f0]">
-                        {participants.map((participant) => (
-                          <tr key={participant.id}>
-                            <td className="px-4 py-3"><div className="text-sm font-semibold text-slate-900">{participant.display_name || participant.phone_number || 'Sem nome'}</div><div className="mt-1 text-xs text-slate-500">{participant.phone_number || participant.participant_jid}</div></td>
-                            <td className="px-4 py-3 text-xs text-slate-600">{participant.role || '-'}</td>
-                            <td className="px-4 py-3 text-xs text-slate-600">{participant.source || '-'}</td>
-                            <td className="px-4 py-3 text-right"><button onClick={() => void runAction('remove_participant', { group_jid: selectedGroupJid, participant_jid: participant.participant_jid }).then(() => fetchData(selectedGroupJid, search))} disabled={busy} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={12} />Remover</button></td>
-                          </tr>
-                        ))}
-                        {!participants.length && <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-slate-500">Nenhum participante sincronizado ainda.</td></tr>}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+        <section className="ui-card overflow-hidden">
+          <div className="border-b border-[#ececec] bg-[#f8fbf9] px-4 py-4">
+            <div className="text-base font-semibold text-slate-950">
+              {isCreateMode ? 'Novo grupo' : selectedGroup?.public_title || selectedGroup?.subject || 'Selecione um grupo'}
+            </div>
+            <div className="mt-1 text-xs text-slate-500 break-all">
+              {isCreateMode ? 'Preencha os dados básicos para criar um grupo novo.' : selectedGroup?.group_jid || 'Nenhum grupo selecionado'}
+            </div>
+          </div>
 
-                <div className="space-y-4">
-                  <div className="ui-card space-y-3 p-4">
-                    <div>
-                      <h3 className="text-sm font-semibold text-slate-900">Teste manual</h3>
-                      <p className="mt-1 text-xs text-slate-500">Dispare uma mensagem simples para validar conexão e permissões do grupo.</p>
-                    </div>
-                    <textarea value={testMessage} onChange={(event) => setTestMessage(event.target.value)} rows={5} className="w-full rounded-md border border-[#e1e1e1] bg-white px-3 py-3 text-sm outline-none focus:border-emerald-300" />
-                    <button onClick={() => void runAction('send_test', { group_jid: selectedGroupJid, text: testMessage }).then(() => fetchData(selectedGroupJid, search))} disabled={busy} className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}Enviar teste</button>
-                  </div>
+          <div className="grid gap-4 p-4">
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Nome interno">
+                <input value={editor.subject} onChange={(event) => setEditor((prev) => ({ ...prev, subject: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Título público">
+                <input value={editor.public_title} onChange={(event) => setEditor((prev) => ({ ...prev, public_title: event.target.value }))} className="input-ui" />
+              </Field>
+            </div>
 
-                  <div className="ui-card p-4">
-                    <div><h3 className="text-sm font-semibold text-slate-900">Histórico recente</h3><p className="mt-1 text-xs text-slate-500">Ações administrativas registradas para este grupo.</p></div>
-                    <div className="mt-3 space-y-2">
-                      {actions.map((entry) => (
-                        <div key={entry.id} className="rounded-md border border-[#ececec] bg-[#fafafa] px-3 py-3">
-                          <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{entry.action_type}</span><MiniPill tone={entry.status === 'success' ? 'green' : 'amber'}>{entry.status}</MiniPill></div>
-                          <div className="mt-1 text-sm text-slate-800">{entry.summary || 'Sem resumo.'}</div>
-                          <div className="mt-2 text-[11px] text-slate-500">{new Date(entry.created_at).toLocaleString('pt-BR')}</div>
-                        </div>
-                      ))}
-                      {!actions.length && <div className="rounded-md border border-dashed border-[#e2e2e2] px-3 py-6 text-center text-xs text-slate-500">Sem ações registradas para este grupo ainda.</div>}
-                    </div>
-                  </div>
-                </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              <Field label="Categoria">
+                <input value={editor.category_slug} onChange={(event) => setEditor((prev) => ({ ...prev, category_slug: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Tipo">
+                <input value={editor.group_type} onChange={(event) => setEditor((prev) => ({ ...prev, group_type: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Ordem">
+                <input type="number" value={editor.display_order} onChange={(event) => setEditor((prev) => ({ ...prev, display_order: event.target.value }))} className="input-ui" />
+              </Field>
+            </div>
+
+            <Field label="Descrição pública">
+              <textarea value={editor.public_description} onChange={(event) => setEditor((prev) => ({ ...prev, public_description: event.target.value }))} rows={3} className="textarea-ui" />
+            </Field>
+
+            <Field label="Descrição interna">
+              <textarea value={editor.description} onChange={(event) => setEditor((prev) => ({ ...prev, description: event.target.value }))} rows={3} className="textarea-ui" />
+            </Field>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Link público">
+                <input value={editor.invite_link} onChange={(event) => setEditor((prev) => ({ ...prev, invite_link: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Logo do grupo">
+                <input value={editor.logo_url} onChange={(event) => setEditor((prev) => ({ ...prev, logo_url: event.target.value }))} className="input-ui" />
+              </Field>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Chat ID Telegram">
+                <input value={editor.telegram_chat_id} onChange={(event) => setEditor((prev) => ({ ...prev, telegram_chat_id: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Tags">
+                <input value={editor.tags} onChange={(event) => setEditor((prev) => ({ ...prev, tags: event.target.value }))} className="input-ui" />
+              </Field>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-4">
+              <Field label="Delay WhatsApp">
+                <input type="number" value={editor.whatsapp_delay_minutes} onChange={(event) => setEditor((prev) => ({ ...prev, whatsapp_delay_minutes: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Delay Telegram">
+                <input type="number" value={editor.telegram_delay_minutes} onChange={(event) => setEditor((prev) => ({ ...prev, telegram_delay_minutes: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Capacidade alvo">
+                <input type="number" value={editor.capacity_limit} onChange={(event) => setEditor((prev) => ({ ...prev, capacity_limit: event.target.value }))} className="input-ui" />
+              </Field>
+              <Field label="Capacidade atual">
+                <input type="number" value={editor.capacity_current} onChange={(event) => setEditor((prev) => ({ ...prev, capacity_current: event.target.value }))} className="input-ui" />
+              </Field>
+            </div>
+
+            <Field label="Notas">
+              <textarea value={editor.notes} onChange={(event) => setEditor((prev) => ({ ...prev, notes: event.target.value }))} rows={3} className="textarea-ui" />
+            </Field>
+
+            {isCreateMode && (
+              <Field label="Primeiros participantes">
+                <textarea value={createParticipants} onChange={(event) => setCreateParticipants(event.target.value)} rows={4} className="textarea-ui" />
+              </Field>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
+              <Toggle label="Ativo" active={editor.is_active} onClick={() => setEditor((prev) => ({ ...prev, is_active: !prev.is_active }))} />
+              <Toggle label="Público" active={editor.is_public} onClick={() => setEditor((prev) => ({ ...prev, is_public: !prev.is_public }))} />
+              <Toggle label="Padrão" active={editor.is_default} onClick={() => setEditor((prev) => ({ ...prev, is_default: !prev.is_default }))} />
+              <Toggle label="Arquivado" active={editor.is_archived} onClick={() => setEditor((prev) => ({ ...prev, is_archived: !prev.is_archived }))} />
+              <Toggle label="Auto post" active={editor.allow_auto_post} onClick={() => setEditor((prev) => ({ ...prev, allow_auto_post: !prev.allow_auto_post }))} />
+              <Toggle label="Telegram" active={editor.allow_telegram_post} onClick={() => setEditor((prev) => ({ ...prev, allow_telegram_post: !prev.allow_telegram_post }))} />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#ececec] pt-4">
+              {isCreateMode && (
+                <button onClick={() => setIsCreateMode(false)} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700">
+                  Cancelar
+                </button>
+              )}
+              <button onClick={() => void saveGroup()} disabled={busy} className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white">
+                {busy ? <Loader2 size={15} className="mr-2 inline animate-spin" /> : <Save size={15} className="mr-2 inline" />}
+                Salvar grupo
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <aside className="space-y-4">
+          <section className="ui-card p-4">
+            <div className="text-sm font-semibold text-slate-950">Ações do grupo</div>
+            <div className="mt-4 grid gap-2">
+              <ActionButton onClick={() => void runAction('refresh_participants', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy}>
+                Atualizar membros
+              </ActionButton>
+              <ActionButton onClick={() => void runAction('refresh_invite_link', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy}>
+                Atualizar link
+              </ActionButton>
+              <ActionButton onClick={() => void runAction('apply_group_picture', { group_jid: selectedGroupJid, image_url: editor.logo_url || `${window.location.origin}/logo.png` }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy}>
+                Aplicar foto
+              </ActionButton>
+              <ActionButton onClick={() => void runAction('set_default', { group_jid: selectedGroupJid }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy} tone="blue">
+                <Shield size={12} className="mr-1 inline" />
+                Definir padrão
+              </ActionButton>
+              <ActionButton onClick={() => void runAction('archive_group', { group_jid: selectedGroupJid }).then(() => fetchData('', search))} disabled={!selectedGroupJid || busy} tone="amber">
+                <Archive size={12} className="mr-1 inline" />
+                Arquivar
+              </ActionButton>
+              <ActionButton onClick={() => void runAction('leave_group', { group_jid: selectedGroupJid }).then(() => fetchData('', search))} disabled={!selectedGroupJid || busy} tone="red">
+                Sair do grupo real
+              </ActionButton>
+              <ActionButton onClick={() => void runAction('delete_group_local', { group_jid: selectedGroupJid }).then(() => fetchData('', search))} disabled={!selectedGroupJid || busy} tone="red">
+                <Trash2 size={12} className="mr-1 inline" />
+                Excluir só do painel
+              </ActionButton>
+            </div>
+          </section>
+
+          <section className="ui-card p-4">
+            <div className="text-sm font-semibold text-slate-950">Importar e exportar</div>
+            <div className="mt-4 space-y-3">
+              <Field label="Delay da importação (ms)">
+                <input value={importDelay} onChange={(event) => setImportDelay(event.target.value)} type="number" className="input-ui" />
+              </Field>
+              <Field label="Lista de números">
+                <textarea value={importNumbers} onChange={(event) => setImportNumbers(event.target.value)} rows={5} className="textarea-ui" />
+              </Field>
+              <div className="flex gap-2">
+                <ActionButton onClick={() => void importParticipants()} disabled={!selectedGroupJid || busy} tone="green">
+                  <Upload size={12} className="mr-1 inline" />
+                  Importar
+                </ActionButton>
+                <ActionButton onClick={() => void exportParticipants()} disabled={!selectedGroupJid || busy}>
+                  <Download size={12} className="mr-1 inline" />
+                  Exportar
+                </ActionButton>
               </div>
-            </>
-          )}
-        </div>
-      </div>
+            </div>
+          </section>
+
+          <section className="ui-card p-4">
+            <div className="text-sm font-semibold text-slate-950">Mensagem teste</div>
+            <div className="mt-4 space-y-3">
+              <textarea value={testMessage} onChange={(event) => setTestMessage(event.target.value)} rows={4} className="textarea-ui" />
+              <ActionButton onClick={() => void runAction('send_test', { group_jid: selectedGroupJid, text: testMessage }).then(() => fetchData(selectedGroupJid, search))} disabled={!selectedGroupJid || busy} tone="blue">
+                <Send size={12} className="mr-1 inline" />
+                Enviar teste
+              </ActionButton>
+            </div>
+          </section>
+
+          <section className="ui-card p-4">
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-semibold text-slate-950">Participantes</div>
+              <span className="text-xs text-slate-500">{participants.length}</span>
+            </div>
+            <div className="mt-4 max-h-[220px] space-y-2 overflow-y-auto">
+              {participants.length ? (
+                participants.map((participant) => (
+                  <div key={participant.id} className="rounded-2xl border border-[#edf0f2] bg-white p-3">
+                    <div className="text-sm font-semibold text-slate-900">{participant.display_name || participant.phone_number || 'Sem nome'}</div>
+                    <div className="mt-1 text-xs text-slate-500">{participant.phone_number || participant.participant_jid}</div>
+                    <button onClick={() => void removeParticipant(participant.participant_jid)} className="mt-3 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700">
+                      <UserMinus size={11} className="mr-1 inline" />
+                      Remover
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div className="text-sm text-slate-500">Sem participantes sincronizados.</div>
+              )}
+            </div>
+          </section>
+
+          <section className="ui-card p-4">
+            <div className="text-sm font-semibold text-slate-950">Histórico</div>
+            <div className="mt-4 max-h-[220px] space-y-2 overflow-y-auto">
+              {actions.length ? (
+                actions.map((entry) => (
+                  <div key={entry.id} className="rounded-2xl border border-[#edf0f2] bg-white p-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">{entry.action_type.replaceAll('_', ' ')}</div>
+                    <div className="mt-1 text-sm text-slate-800">{entry.summary || 'Sem resumo.'}</div>
+                    <div className="mt-1 text-[11px] text-slate-400">{formatDateTime(entry.created_at)}</div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-sm text-slate-500">Sem ações registradas.</div>
+              )}
+            </div>
+          </section>
+        </aside>
+      </section>
     </div>
   );
 }
 
-function StatCard({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
-  return <div className="rounded-lg border border-[#ececec] bg-white px-4 py-4"><div className="flex items-center justify-between gap-3"><span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">{label}</span><span className="text-slate-400">{icon}</span></div><div className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">{value}</div></div>;
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-2">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</span>
+      {children}
+    </label>
+  );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block space-y-2"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</span>{children}</label>;
+function StatCard({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</div>
+      <div className="mt-2 text-3xl font-semibold text-slate-950">{value}</div>
+    </div>
+  );
 }
 
 function Toggle({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return <button onClick={onClick} className={`rounded-md border px-3 py-3 text-left ${active ? 'border-emerald-200 bg-emerald-50' : 'border-[#e1e1e1] bg-white'}`}><div className="text-xs font-semibold text-slate-900">{label}</div><div className={`mt-1 text-[11px] ${active ? 'text-emerald-700' : 'text-slate-500'}`}>{active ? 'Ativo' : 'Desligado'}</div></button>;
+  return (
+    <button onClick={onClick} className={`rounded-2xl border px-3 py-3 text-left ${active ? 'border-emerald-200 bg-emerald-50' : 'border-[#e7e7e7] bg-white'}`}>
+      <div className="text-xs font-semibold text-slate-900">{label}</div>
+      <div className={`mt-1 text-[11px] ${active ? 'text-emerald-700' : 'text-slate-500'}`}>{active ? 'Ligado' : 'Desligado'}</div>
+    </button>
+  );
 }
 
-function MiniPill({ children, tone }: { children: React.ReactNode; tone: 'green' | 'blue' | 'gray' | 'amber' }) {
-  const className = tone === 'green' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : tone === 'blue' ? 'border-blue-200 bg-blue-50 text-blue-700' : tone === 'amber' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-slate-50 text-slate-600';
-  return <span className={`rounded-md border px-2 py-1 text-[10px] font-semibold uppercase ${className}`}>{children}</span>;
+function Pill({ children, tone = 'gray' }: { children: React.ReactNode; tone?: 'gray' | 'blue' | 'green' }) {
+  const className =
+    tone === 'blue'
+      ? 'border-blue-200 bg-blue-50 text-blue-700'
+      : tone === 'green'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+      : 'border-slate-200 bg-slate-50 text-slate-600';
+  return <span className={`rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${className}`}>{children}</span>;
+}
+
+function ActionButton({
+  children,
+  onClick,
+  disabled,
+  tone = 'default',
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: 'default' | 'blue' | 'green' | 'amber' | 'red';
+}) {
+  const className =
+    tone === 'blue'
+      ? 'border-blue-200 bg-blue-50 text-blue-700'
+      : tone === 'green'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+      : tone === 'amber'
+      ? 'border-amber-200 bg-amber-50 text-amber-700'
+      : tone === 'red'
+      ? 'border-red-200 bg-red-50 text-red-700'
+      : 'border-slate-200 bg-white text-slate-700';
+
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold text-left disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function formatDateTime(value: string) {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(parsed);
 }

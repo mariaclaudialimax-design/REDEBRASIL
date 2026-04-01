@@ -22,6 +22,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { trackWhatsAppClick } from '@/src/lib/tracking';
 import { AuthModal } from '@/src/components/AuthModal';
+import { SITE_INFO } from '@/src/lib/site';
 
 interface NavbarProps {
   onSearch?: (query: string) => void;
@@ -370,7 +371,7 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                         onClick={() => {
                           setIsNotificationsOpen(false);
                           trackWhatsAppClick();
-                          window.open('https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t', '_blank');
+                          navigate(SITE_INFO.whatsappHubPath);
                         }}
                         className="w-full text-left rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
                       >
@@ -535,7 +536,7 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                     badge="VIP"
                     onClick={() => {
                       trackWhatsAppClick();
-                      window.open('https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t', '_blank');
+                      navigate(SITE_INFO.whatsappHubPath);
                     }}
                   />
                   <MenuLink icon={<ShieldCheck size={20} />} label="Segurança" onClick={() => navigate('/politica-de-privacidade')} />

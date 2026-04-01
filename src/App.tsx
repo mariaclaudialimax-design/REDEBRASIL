@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate, Link } from 'react-router-dom';
 import React, { Suspense, lazy } from 'react';
 import type { ComponentType } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
@@ -14,6 +14,8 @@ import { BannerRenderer } from './components/BannerRenderer';
 import { HeroSlider } from './components/HeroSlider';
 import { useState, useEffect } from 'react';
 import { getSettings, initAdvancedTracking, trackPageView, trackWhatsAppClick } from './lib/tracking';
+import { SITE_INFO } from './lib/site';
+import { GroupsHub } from './pages/GroupsHub';
 
 function lazyWithReload<T extends ComponentType<any>>(
   importer: () => Promise<{ default: T }>,
@@ -95,6 +97,7 @@ function AppContent() {
   const navigate = useNavigate();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isDashboardRoute = location.pathname === '/admin/dashboard';
+  const isGroupsRoute = location.pathname === '/grupos';
   const searchQuery = new URLSearchParams(location.search).get('search')?.trim() || '';
 
   const handleSearch = (query: string) => {
@@ -161,13 +164,11 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-hidden">
-      {!isAdminRoute && (
+      {!isAdminRoute && !isGroupsRoute && (
         <>
           {/* 📣 Barra Global WhatsApp (Pelando Style) */}
-          <a 
-            href="https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t" 
-            target="_blank" 
-            rel="noopener noreferrer"
+          <Link
+            to={SITE_INFO.whatsappHubPath}
             onClick={() => trackWhatsAppClick()}
             className="w-full overflow-hidden bg-[#0B1B4D] text-white py-3 md:py-3.5 px-4 flex items-center justify-center gap-3 md:gap-4 border-b border-white/10 relative z-[60] hover:bg-[#0A1740] transition-colors"
           >
@@ -176,7 +177,7 @@ function AppContent() {
               </div>
              <span className="min-w-0 text-xs md:text-sm font-bold text-white tracking-tight truncate">Ofertas e cupons no seu celular!</span>
              <span className="text-xs font-black text-[#60A5FA] hover:underline shrink-0 hidden sm:block uppercase tracking-widest ml-1">Entrar no Grupo</span>
-          </a>
+          </Link>
           <Navbar 
             onSearch={handleSearch}
             onPlatformSelect={setSelectedPlatform}
@@ -209,6 +210,7 @@ function AppContent() {
               <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
               <Route path="/aviso-legal" element={<Disclaimer />} />
               <Route path="/contato" element={<MainLayout showSidebar={false}><Contact /></MainLayout>} />
+              <Route path="/grupos" element={<GroupsHub />} />
               <Route path="/r/:id" element={<Redirect />} />
               <Route path="/categoria/:categorySlug" element={<MainLayout showSidebar={false}><CategoryPage /></MainLayout>} />
               <Route path="/:slug" element={<ProductDetail />} />
@@ -217,7 +219,7 @@ function AppContent() {
         </RouteErrorBoundary>
       </main>
 
-      {!isAdminRoute && (
+      {!isAdminRoute && !isGroupsRoute && (
         <div className="fixed bottom-0 left-0 right-0 z-[45] lg:hidden mb-2 px-4 pointer-events-none">
            <div className="pointer-events-auto shadow-2xl rounded-2xl overflow-hidden bg-white/50 backdrop-blur-md">
              <BannerRenderer position="mobile_bottom" className="aspect-[21/5] w-full" />
@@ -225,7 +227,7 @@ function AppContent() {
         </div>
       )}
 
-      {!isAdminRoute && <Footer />}
+      {!isAdminRoute && !isGroupsRoute && <Footer />}
     </div>
   );
 }

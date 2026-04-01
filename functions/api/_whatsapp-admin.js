@@ -9,6 +9,16 @@ function unique(values) {
   return Array.from(new Set(values.filter(Boolean)));
 }
 
+function slugify(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
 function ensureArray(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -17,12 +27,27 @@ function toIsoNow() {
   return new Date().toISOString();
 }
 
+function addMinutes(date, minutes) {
+  return new Date(date.getTime() + minutes * 60 * 1000);
+}
+
 function isObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function arrayBufferToBase64(arrayBuffer) {
+  let binary = '';
+  const bytes = new Uint8Array(arrayBuffer);
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
 }
 
 export function clampImportDelay(value) {
@@ -220,6 +245,17 @@ function uniqueBy(list, selector) {
   return Array.from(map.values());
 }
 
+export function normalizeCategorySlug(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' e ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-+/g, '-');
+}
+
 async function parseJsonSafe(response) {
   const text = await response.text().catch(() => '');
   if (!text) return {};
@@ -343,6 +379,49 @@ export async function updateEvolutionGroup(env, groupJid, { subject, description
   }
 }
 
+export async function updateEvolutionGroupPicture(env, groupJid, imageInput) {
+  if (!imageInput) return null;
+
+  let image = imageInput;
+  if (/^https?:\/\//i.test(imageInput)) {
+    const response = await fetch(imageInput);
+    if (!response.ok) {
+      throw new Error(`Falha ao baixar imagem para o grupo: ${response.status}`);
+    }
+    const arrayBuffer = await response.arrayBuffer();
+    image = arrayBufferToBase64(arrayBuffer);
+  }
+
+  return evolutionRequest(env, [
+    { method: 'PUT', path: '/group/updateGroupPicture/{instance}', body: { groupJid, image } },
+    { method: 'PUT', path: `/group/updateGroupPicture/{instance}?groupJid=${encodeURIComponent(groupJid)}`, body: { image } },
+  ], 'atualizacao de foto do grupo');
+}
+
+export async function fetchEvolutionInviteCode(env, groupJid) {
+  const payload = await evolutionRequest(env, [
+    { method: 'GET', path: `/group/inviteCode/{instance}?groupJid=${encodeURIComponent(groupJid)}` },
+    { method: 'GET', path: `/group/getInviteCode/{instance}?groupJid=${encodeURIComponent(groupJid)}` },
+    { method: 'POST', path: '/group/inviteCode/{instance}', body: { groupJid } },
+  ], 'geracao de link do grupo');
+
+  return pickString(
+    payload?.inviteCode,
+    payload?.code,
+    payload?.invite_code,
+    payload?.response?.inviteCode,
+    payload?.response?.code,
+  );
+}
+
+export async function leaveEvolutionGroup(env, groupJid) {
+  return evolutionRequest(env, [
+    { method: 'DELETE', path: `/group/leaveGroup/{instance}?groupJid=${encodeURIComponent(groupJid)}` },
+    { method: 'DELETE', path: '/group/leaveGroup/{instance}', body: { groupJid } },
+    { method: 'POST', path: '/group/leaveGroup/{instance}', body: { groupJid } },
+  ], 'saida do grupo');
+}
+
 export async function updateEvolutionParticipants(env, groupJid, participants, action) {
   const cleanedParticipants = unique((participants || []).map((value) => toParticipantJid(value)));
   if (!cleanedParticipants.length) {
@@ -382,11 +461,16 @@ export async function upsertWhatsappGroups(env, groups) {
   const rows = groups.map((group) => ({
     group_jid: group.group_jid,
     subject: group.subject || 'Grupo sem nome',
+    slug: slugify(group.subject || group.group_jid),
+    public_title: group.subject || 'Grupo sem nome',
+    public_description: group.description ?? null,
     description: group.description ?? null,
     picture_url: group.picture_url ?? null,
+    logo_url: group.picture_url ?? null,
     invite_code: group.invite_code ?? null,
     owner_jid: group.owner_jid ?? null,
     member_count: Number(group.member_count || 0),
+    capacity_current: Number(group.member_count || 0),
     metadata: group.metadata || {},
     last_sync_at: toIsoNow(),
   }));
@@ -443,12 +527,30 @@ export async function updateWhatsappGroupRecord(env, groupJid, changes) {
   const supabase = getSupabaseAdmin(env);
   const payload = {
     subject: changes.subject,
+    slug: changes.slug || slugify(changes.public_title || changes.subject),
+    public_title: changes.public_title ?? changes.subject,
+    public_description: changes.public_description ?? changes.description ?? null,
     description: changes.description ?? null,
+    invite_link: changes.invite_link ?? null,
+    telegram_chat_id: changes.telegram_chat_id ?? null,
+    logo_url: changes.logo_url ?? null,
+    cover_url: changes.cover_url ?? null,
+    category_slug: changes.category_slug ?? null,
+    group_type: changes.group_type ?? 'general',
+    display_order: Number.isFinite(Number(changes.display_order)) ? Number(changes.display_order) : 100,
+    capacity_limit: changes.capacity_limit ? Number(changes.capacity_limit) : null,
+    capacity_current: changes.capacity_current ? Number(changes.capacity_current) : null,
+    is_public: Boolean(changes.is_public),
+    is_archived: Boolean(changes.is_archived),
     is_active: Boolean(changes.is_active),
     is_default: Boolean(changes.is_default),
     send_offers: Boolean(changes.send_offers),
     send_coupons: Boolean(changes.send_coupons),
     send_manual: Boolean(changes.send_manual),
+    allow_auto_post: changes.allow_auto_post !== false,
+    allow_telegram_post: Boolean(changes.allow_telegram_post),
+    whatsapp_delay_minutes: Number.isFinite(Number(changes.whatsapp_delay_minutes)) ? Number(changes.whatsapp_delay_minutes) : 10,
+    telegram_delay_minutes: Number.isFinite(Number(changes.telegram_delay_minutes)) ? Number(changes.telegram_delay_minutes) : 10,
     tags: Array.isArray(changes.tags) ? changes.tags : [],
     notes: changes.notes ?? null,
   };
@@ -497,10 +599,13 @@ export async function getActiveWhatsappTargets(env) {
   const supabase = getSupabaseAdmin(env);
   const { data, error } = await supabase
     .from('whatsapp_groups')
-    .select('group_jid, subject, send_offers, is_active')
+    .select('group_jid, subject, send_offers, is_active, allow_auto_post, category_slug, group_type, whatsapp_delay_minutes, telegram_chat_id, allow_telegram_post, telegram_delay_minutes, is_default')
     .eq('is_active', true)
+    .eq('is_archived', false)
     .eq('send_offers', true)
+    .eq('allow_auto_post', true)
     .order('is_default', { ascending: false })
+    .order('display_order', { ascending: true })
     .order('subject', { ascending: true });
 
   if (error) {
@@ -511,6 +616,13 @@ export async function getActiveWhatsappTargets(env) {
     return data.map((group) => ({
       group_jid: group.group_jid,
       subject: group.subject,
+      category_slug: normalizeCategorySlug(group.category_slug) || null,
+      group_type: group.group_type || 'segment',
+      whatsapp_delay_minutes: group.whatsapp_delay_minutes || 10,
+      telegram_chat_id: group.telegram_chat_id || null,
+      allow_telegram_post: Boolean(group.allow_telegram_post),
+      telegram_delay_minutes: group.telegram_delay_minutes || 10,
+      is_default: Boolean(group.is_default),
     }));
   }
 
@@ -519,6 +631,96 @@ export async function getActiveWhatsappTargets(env) {
   }
 
   return [];
+}
+
+export function resolveWhatsappTargetsForCategory(targets, categoryValue) {
+  const normalizedCategory = normalizeCategorySlug(categoryValue);
+  const generalTargets = targets.filter((group) =>
+    group.group_type === 'general' ||
+    !group.category_slug ||
+    group.category_slug === 'geral' ||
+    group.category_slug === 'general',
+  );
+  const categoryTargets = normalizedCategory
+    ? targets.filter((group) => group.group_type !== 'general' && group.category_slug === normalizedCategory)
+    : [];
+
+  const merged = uniqueBy([...generalTargets, ...categoryTargets], (entry) => `${entry.group_jid}:${entry.telegram_chat_id || ''}`);
+  return merged;
+}
+
+export async function getLatestDispatchLog(env, { groupJid, channel }) {
+  const supabase = getSupabaseAdmin(env);
+  const query = supabase
+    .from('whatsapp_dispatch_logs')
+    .select('*')
+    .eq('channel', channel)
+    .order('sent_at', { ascending: false })
+    .limit(1);
+
+  const scopedQuery = groupJid ? query.eq('group_jid', groupJid) : query.is('group_jid', null);
+  const { data, error } = await scopedQuery;
+
+  if (error) {
+    console.warn('Failed to load dispatch log:', error);
+    return null;
+  }
+
+  return data?.[0] || null;
+}
+
+export async function canDispatchWithDelay(env, { groupJid = null, channel, delayMinutes }) {
+  const latest = await getLatestDispatchLog(env, { groupJid, channel });
+  if (!latest) {
+    return { allowed: true, nextAllowedAt: null, latest: null };
+  }
+
+  const sentAt = latest.sent_at ? new Date(latest.sent_at) : null;
+  if (!sentAt || Number.isNaN(sentAt.getTime())) {
+    return { allowed: true, nextAllowedAt: null, latest };
+  }
+
+  const nextAllowedAt = addMinutes(sentAt, Number(delayMinutes || 0));
+  return {
+    allowed: nextAllowedAt.getTime() <= Date.now(),
+    nextAllowedAt: nextAllowedAt.toISOString(),
+    latest,
+  };
+}
+
+export async function logDispatchAttempt(env, entry) {
+  const supabase = getSupabaseAdmin(env);
+  const { error } = await supabase.from('whatsapp_dispatch_logs').insert({
+    group_jid: entry.group_jid ?? null,
+    channel: entry.channel,
+    product_id: String(entry.product_id),
+    product_slug: entry.product_slug ?? null,
+    category_slug: normalizeCategorySlug(entry.category_slug) || null,
+    status: entry.status ?? 'sent',
+    sent_at: entry.sent_at ?? toIsoNow(),
+    available_after: entry.available_after ?? null,
+    payload: entry.payload ?? {},
+  });
+
+  if (error) {
+    console.warn('Failed to log dispatch attempt:', error);
+  }
+}
+
+export async function getPublicWhatsappGroups(env) {
+  const supabase = getSupabaseAdmin(env);
+  const { data, error } = await supabase
+    .from('whatsapp_groups')
+    .select('group_jid, subject, public_title, public_description, invite_link, logo_url, cover_url, category_slug, group_type, display_order, capacity_limit, capacity_current, member_count, is_default, tags')
+    .eq('is_active', true)
+    .eq('is_archived', false)
+    .eq('is_public', true)
+    .order('display_order', { ascending: true })
+    .order('is_default', { ascending: false })
+    .order('subject', { ascending: true });
+
+  if (error) throw error;
+  return data || [];
 }
 
 export async function importParticipantsWithDelay(env, options) {

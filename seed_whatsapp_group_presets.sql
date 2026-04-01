@@ -1,0 +1,42 @@
+insert into public.whatsapp_groups (
+  group_jid,
+  subject,
+  slug,
+  public_title,
+  public_description,
+  logo_url,
+  category_slug,
+  group_type,
+  display_order,
+  is_public,
+  is_active,
+  send_offers,
+  allow_auto_post,
+  whatsapp_delay_minutes,
+  telegram_delay_minutes
+)
+values
+  ('preset-geral@g.us', 'Rede Brasil Ofertas - Geral', 'rede-brasil-ofertas-geral', 'Grupo de Ofertas Geral', 'Receba ofertas de varias categorias com links, cupons e alertas rapidos.', '/logo.png', 'geral', 'general', 1, true, true, true, true, 10, 10),
+  ('preset-fitness@g.us', 'Rede Brasil Ofertas - Fitness', 'rede-brasil-ofertas-fitness', 'Grupo de Ofertas Fitness', 'Suplementos, academia, treino, esportes e oportunidades para quem acompanha o nicho fitness.', '/logo.png', 'fitness', 'segment', 2, true, true, true, true, 10, 10),
+  ('preset-casa@g.us', 'Rede Brasil Ofertas - Casa', 'rede-brasil-ofertas-casa', 'Grupo de Ofertas Casa', 'Casa, decoracao, cozinha, organizacao e itens de utilidade para o dia a dia.', '/logo.png', 'casa-e-decoracao', 'segment', 3, true, true, true, true, 10, 10),
+  ('preset-eletro@g.us', 'Rede Brasil Ofertas - Eletro', 'rede-brasil-ofertas-eletro', 'Grupo de Ofertas Eletro', 'Eletronicos, gadgets, acessorios e oportunidades de tecnologia em alta.', '/logo.png', 'eletronicos', 'segment', 4, true, true, true, true, 10, 10),
+  ('preset-auto@g.us', 'Rede Brasil Ofertas - Auto', 'rede-brasil-ofertas-auto', 'Grupo de Ofertas Auto', 'Acessorios e ofertas para carro, moto e utilidades automotivas.', '/logo.png', 'automotivo', 'segment', 5, true, true, true, true, 10, 10),
+  ('preset-elas@g.us', 'Rede Brasil Ofertas - Elas', 'rede-brasil-ofertas-elas', 'Grupo de Ofertas Elas', 'Moda, beleza, acessorios e selecoes com forte apelo visual e promocional.', '/logo.png', 'moda-e-acessorios', 'segment', 6, true, true, true, true, 10, 10),
+  ('preset-baby@g.us', 'Rede Brasil Ofertas - Baby', 'rede-brasil-ofertas-baby', 'Grupo de Ofertas Baby', 'Produtos para bebes, infantil e itens de cuidado com foco em necessidade real.', '/logo.png', 'bebes', 'segment', 7, true, true, true, true, 10, 10),
+  ('preset-pet@g.us', 'Rede Brasil Ofertas - Pet', 'rede-brasil-ofertas-pet', 'Grupo de Ofertas Pet', 'Petiscos, cuidados, acessorios e oportunidades para cachorros e gatos.', '/logo.png', 'pet', 'segment', 8, true, true, true, true, 10, 10),
+  ('preset-pesca@g.us', 'Rede Brasil Ofertas - Pesca', 'rede-brasil-ofertas-pesca', 'Grupo de Ofertas Pesca', 'Equipamentos, acessorios e oportunidades do nicho pesca e outdoor.', '/logo.png', 'pesca', 'segment', 9, true, true, true, true, 10, 10)
+on conflict (group_jid) do update set
+  subject = excluded.subject,
+  slug = excluded.slug,
+  public_title = excluded.public_title,
+  public_description = excluded.public_description,
+  logo_url = excluded.logo_url,
+  category_slug = excluded.category_slug,
+  group_type = excluded.group_type,
+  display_order = excluded.display_order,
+  is_public = excluded.is_public,
+  is_active = excluded.is_active,
+  send_offers = excluded.send_offers,
+  allow_auto_post = excluded.allow_auto_post,
+  whatsapp_delay_minutes = excluded.whatsapp_delay_minutes,
+  telegram_delay_minutes = excluded.telegram_delay_minutes;

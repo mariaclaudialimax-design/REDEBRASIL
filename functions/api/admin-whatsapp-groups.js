@@ -12,8 +12,9 @@ export async function onRequestGet(context) {
     let groupQuery = supabase
       .from('whatsapp_groups')
       .select('*')
+      .order('is_archived', { ascending: true })
+      .order('display_order', { ascending: true })
       .order('is_default', { ascending: false })
-      .order('is_active', { ascending: false })
       .order('subject', { ascending: true });
 
     if (search) {

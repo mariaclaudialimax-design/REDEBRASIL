@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Clock3, Flame, Sparkles, Ticket, MessageCircle } from 'lucide-react';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
+import { SITE_INFO } from '@/src/lib/site';
 
 interface HomeEditorialProps {
   products: Product[];
@@ -63,7 +64,7 @@ export function HomeEditorial({
     { label: 'Lojas', href: '#lojas-em-alta' },
     { label: 'Novidades', href: '#feed-ofertas' },
   ];
-  const whatsappGroupUrl = 'https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t';
+  const whatsappGroupUrl = SITE_INFO.whatsappHubPath;
 
   return (
     <div className="w-full space-y-6 md:space-y-8">
@@ -296,15 +297,13 @@ export function HomeEditorial({
               </div>
             </div>
 
-            <a
-              href={whatsappGroupUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to={whatsappGroupUrl}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[var(--color-primary-deep)] shadow-[0_12px_30px_rgba(10,26,68,0.24)]"
             >
               Entrar no grupo
               <ArrowRight size={16} />
-            </a>
+            </Link>
           </div>
         </section>
       )}

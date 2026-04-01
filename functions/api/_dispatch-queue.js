@@ -1,0 +1,429 @@
+import { createClient } from '@supabase/supabase-js';
+import { getSupabaseAdmin } from './_email-audience.js';
+import {
+  canDispatchWithDelay,
+  getActiveWhatsappTargets,
+  logDispatchAttempt,
+  normalizeCategorySlug,
+} from './_whatsapp-admin.js';
+
+const DEFAULT_RETRY_MINUTES = 5;
+const MAX_QUEUE_BATCH = 200;
+
+function toIsoNow() {
+  return new Date().toISOString();
+}
+
+function addMinutes(dateLike, minutes) {
+  const source = dateLike instanceof Date ? dateLike : new Date(dateLike);
+  return new Date(source.getTime() + minutes * 60 * 1000);
+}
+
+function buildTrackedLink(baseUrl, product, prefix) {
+  const shortId = String(product.id || '').slice(0, 10);
+  return `${baseUrl}/r/${prefix}${shortId}`;
+}
+
+function formatMoney(value) {
+  return Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function buildWhatsappMessage(product, productLink, aiCaption) {
+  return `${aiCaption ? `${aiCaption}\n\n` : ''}` +
+    `🔥 *${String(product.name || '').toUpperCase()}*\n\n` +
+    `💰 *VALOR:* *R$ ${formatMoney(product.price)}*\n` +
+    (Number(product.old_price) > Number(product.price) ? `❌ De: ~R$ ${formatMoney(product.old_price)}~\n` : '') +
+    (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
+    `\n🛒 *Compre aqui:*\n${productLink}`;
+}
+
+function buildTelegramMessage(product, productLink) {
+  return `🔥 *${String(product.name || '').toUpperCase()}*\n\n` +
+    `💰 *Por apenas: R$ ${formatMoney(product.price)}*\n` +
+    (Number(product.old_price) > Number(product.price) ? `❌ De: R$ ${formatMoney(product.old_price)}\n` : '') +
+    (product.coupon_code ? `🎟️ *Cupom:* ${product.coupon_code}\n` : '') +
+    `✅ *Compre aqui:* ${productLink}`;
+}
+
+function buildSnapshot(product) {
+  return {
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    price: product.price,
+    old_price: product.old_price,
+    coupon_code: product.coupon_code || null,
+    image_url: product.image_url || null,
+  };
+}
+
+function buildTargetRef(channel, value) {
+  return `${channel}:${value}`;
+}
+
+function retryAvailableAfter() {
+  return addMinutes(new Date(), DEFAULT_RETRY_MINUTES).toISOString();
+}
+
+export function buildDispatchQueueItems({
+  product,
+  baseUrl,
+  categorySlug,
+  aiCaption,
+  whatsappTargets,
+  telegramTargets,
+  fallbackWhatsappGroupId,
+  fallbackTelegramChatId,
+}) {
+  const items = [];
+  const snapshot = buildSnapshot(product);
+  const normalizedCategory = normalizeCategorySlug(categorySlug);
+
+  for (const target of whatsappTargets || []) {
+    items.push({
+      channel: 'whatsapp',
+      target_ref: buildTargetRef('whatsapp', target.group_jid),
+      group_jid: target.group_jid,
+      product_id: String(product.id),
+      product_slug: product.slug || null,
+      category_slug: normalizedCategory || null,
+      payload: {
+        base_url: baseUrl,
+        ai_caption: aiCaption || null,
+        subject: target.subject || null,
+        group_jid: target.group_jid,
+        delay_minutes: Number(target.whatsapp_delay_minutes || 10),
+        product: snapshot,
+      },
+    });
+  }
+
+  if (!items.some((item) => item.channel === 'whatsapp') && fallbackWhatsappGroupId) {
+    items.push({
+      channel: 'whatsapp',
+      target_ref: buildTargetRef('whatsapp', `fallback:${fallbackWhatsappGroupId}`),
+      group_jid: null,
+      product_id: String(product.id),
+      product_slug: product.slug || null,
+      category_slug: normalizedCategory || null,
+      payload: {
+        base_url: baseUrl,
+        ai_caption: aiCaption || null,
+        subject: 'Grupo padrao',
+        group_jid: fallbackWhatsappGroupId,
+        delay_minutes: 10,
+        product: snapshot,
+      },
+    });
+  }
+
+  for (const target of telegramTargets || []) {
+    items.push({
+      channel: 'telegram',
+      target_ref: buildTargetRef('telegram', target.telegram_chat_id),
+      group_jid: target.group_jid || null,
+      product_id: String(product.id),
+      product_slug: product.slug || null,
+      category_slug: normalizedCategory || null,
+      payload: {
+        base_url: baseUrl,
+        chat_id: target.telegram_chat_id,
+        delay_minutes: Number(target.telegram_delay_minutes || 10),
+        product: snapshot,
+      },
+    });
+  }
+
+  if (!items.some((item) => item.channel === 'telegram') && fallbackTelegramChatId) {
+    items.push({
+      channel: 'telegram',
+      target_ref: buildTargetRef('telegram', `fallback:${fallbackTelegramChatId}`),
+      group_jid: null,
+      product_id: String(product.id),
+      product_slug: product.slug || null,
+      category_slug: normalizedCategory || null,
+      payload: {
+        base_url: baseUrl,
+        chat_id: fallbackTelegramChatId,
+        delay_minutes: 10,
+        product: snapshot,
+      },
+    });
+  }
+
+  return items;
+}
+
+export async function enqueueDispatchQueueItems(env, items) {
+  if (!items.length) return [];
+
+  const supabase = getSupabaseAdmin(env);
+  const rows = items.map((item) => ({
+    channel: item.channel,
+    target_ref: item.target_ref,
+    group_jid: item.group_jid ?? null,
+    product_id: String(item.product_id),
+    product_slug: item.product_slug ?? null,
+    category_slug: normalizeCategorySlug(item.category_slug) || null,
+    payload: item.payload ?? {},
+    status: 'pending',
+    available_after: item.available_after ?? toIsoNow(),
+  }));
+
+  const { data, error } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .upsert(rows, { onConflict: 'channel,target_ref,product_id', ignoreDuplicates: true })
+    .select('*');
+
+  if (error) throw error;
+  return data || [];
+}
+
+async function loadPendingQueueRows(env, limit = 100) {
+  const supabase = getSupabaseAdmin(env);
+  const { data, error } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .select('*')
+    .eq('status', 'pending')
+    .lte('available_after', toIsoNow())
+    .order('created_at', { ascending: true })
+    .limit(Math.min(MAX_QUEUE_BATCH, Math.max(1, Number(limit) || 50)));
+
+  if (error) throw error;
+  return data || [];
+}
+
+async function claimQueueRow(env, row) {
+  const supabase = getSupabaseAdmin(env);
+  const { data, error } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .update({
+      status: 'processing',
+      attempt_count: Number(row.attempt_count || 0) + 1,
+      last_attempt_at: toIsoNow(),
+      error_message: null,
+    })
+    .eq('id', row.id)
+    .eq('status', 'pending')
+    .select('*')
+    .single();
+
+  if (error) return null;
+  return data;
+}
+
+async function updateQueueRow(env, rowId, changes) {
+  const supabase = getSupabaseAdmin(env);
+  const { error } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .update(changes)
+    .eq('id', rowId);
+
+  if (error) throw error;
+}
+
+function pickUniqueTargets(rows) {
+  const seen = new Set();
+  const selected = [];
+
+  for (const row of rows) {
+    const key = `${row.channel}:${row.target_ref}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.push(row);
+  }
+
+  return selected;
+}
+
+async function sendWhatsappDispatch(env, row) {
+  const evolutionUrl = String(env.EVOLUTION_API_URL || '').replace(/\/$/, '');
+  const instanceName = encodeURIComponent(env.EVOLUTION_INSTANCE_NAME || '');
+  const payload = row.payload || {};
+  const product = payload.product || {};
+  const groupJid = payload.group_jid || row.group_jid;
+
+  if (!evolutionUrl || !env.EVOLUTION_API_KEY || !instanceName || !groupJid) {
+    throw new Error('Destino do WhatsApp nao configurado.');
+  }
+
+  const message = buildWhatsappMessage(
+    product,
+    buildTrackedLink(payload.base_url, product, 'w'),
+    payload.ai_caption || null,
+  );
+
+  const response = await fetch(`${evolutionUrl}/message/sendMedia/${instanceName}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: env.EVOLUTION_API_KEY,
+    },
+    body: JSON.stringify({
+      number: groupJid,
+      mediatype: 'image',
+      mimetype: 'image/jpeg',
+      caption: message,
+      media: product.image_url,
+      fileName: `${product.slug || product.id || 'produto'}.jpg`,
+      linkPreview: true,
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.response?.message || data?.message || `WhatsApp ${response.status}`);
+  }
+
+  return data;
+}
+
+async function sendTelegramDispatch(env, settings, row) {
+  const payload = row.payload || {};
+  const product = payload.product || {};
+  const chatId = payload.chat_id;
+
+  if (!settings?.telegram_bot_token || !chatId) {
+    throw new Error('Destino do Telegram nao configurado.');
+  }
+
+  const response = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      photo: product.image_url,
+      caption: buildTelegramMessage(product, buildTrackedLink(payload.base_url, product, 't')),
+      parse_mode: 'Markdown',
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.ok === false) {
+    throw new Error(data?.description || `Telegram ${response.status}`);
+  }
+
+  return data;
+}
+
+export async function runDispatchQueue(env, options = {}) {
+  const limit = Math.min(MAX_QUEUE_BATCH, Math.max(1, Number(options.limit) || 40));
+  const supabase = getSupabaseAdmin(env);
+  const settingsClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  const { data: settings } = await settingsClient.from('settings').select('*').eq('id', 'global').single();
+  const targets = await getActiveWhatsappTargets(env);
+  const targetMap = new Map(targets.map((target) => [target.group_jid, target]));
+  const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit));
+
+  const summary = {
+    scanned: pendingRows.length,
+    sent: 0,
+    delayed: 0,
+    failed: 0,
+    cancelled: 0,
+    processed: [],
+  };
+
+  for (const row of pendingRows) {
+    const currentTarget = row.group_jid ? targetMap.get(row.group_jid) : null;
+    const payload = row.payload || {};
+    const delayMinutes = row.channel === 'telegram'
+      ? Number(currentTarget?.telegram_delay_minutes ?? payload.delay_minutes ?? 10)
+      : Number(currentTarget?.whatsapp_delay_minutes ?? payload.delay_minutes ?? 10);
+
+    if (row.group_jid && !currentTarget && payload.group_jid !== row.group_jid) {
+      await updateQueueRow(env, row.id, {
+        status: 'cancelled',
+        error_message: 'Grupo nao esta mais ativo para roteamento.',
+      });
+      summary.cancelled += 1;
+      summary.processed.push({ id: row.id, status: 'cancelled' });
+      continue;
+    }
+
+    const delayState = await canDispatchWithDelay(env, {
+      groupJid: row.group_jid,
+      channel: row.channel,
+      delayMinutes,
+    });
+
+    if (!delayState.allowed) {
+      await updateQueueRow(env, row.id, {
+        available_after: delayState.nextAllowedAt,
+      });
+      summary.delayed += 1;
+      summary.processed.push({ id: row.id, status: 'delayed', next_allowed_at: delayState.nextAllowedAt });
+      continue;
+    }
+
+    const claimed = await claimQueueRow(env, row);
+    if (!claimed) continue;
+
+    try {
+      const responsePayload = row.channel === 'telegram'
+        ? await sendTelegramDispatch(env, settings, claimed)
+        : await sendWhatsappDispatch(env, claimed);
+
+      await updateQueueRow(env, claimed.id, {
+        status: 'sent',
+        sent_at: toIsoNow(),
+        error_message: null,
+      });
+
+      await logDispatchAttempt(env, {
+        group_jid: claimed.group_jid ?? null,
+        channel: claimed.channel,
+        product_id: claimed.product_id,
+        product_slug: claimed.product_slug,
+        category_slug: claimed.category_slug,
+        status: 'sent',
+        payload: {
+          queue_id: claimed.id,
+          target_ref: claimed.target_ref,
+          response: responsePayload,
+        },
+      });
+
+      summary.sent += 1;
+      summary.processed.push({ id: claimed.id, status: 'sent' });
+    } catch (error) {
+      const attempts = Number(claimed.attempt_count || 1);
+      const willFail = attempts >= 3;
+      const nextRetry = retryAvailableAfter();
+
+      await updateQueueRow(env, claimed.id, {
+        status: willFail ? 'failed' : 'pending',
+        available_after: willFail ? claimed.available_after : nextRetry,
+        error_message: error.message,
+      });
+
+      await logDispatchAttempt(env, {
+        group_jid: claimed.group_jid ?? null,
+        channel: claimed.channel,
+        product_id: claimed.product_id,
+        product_slug: claimed.product_slug,
+        category_slug: claimed.category_slug,
+        status: 'failed',
+        available_after: willFail ? null : nextRetry,
+        payload: {
+          queue_id: claimed.id,
+          target_ref: claimed.target_ref,
+          attempt_count: attempts,
+          error: error.message,
+          terminal: willFail,
+        },
+      });
+
+      summary.failed += 1;
+      summary.processed.push({ id: claimed.id, status: willFail ? 'failed' : 'retrying', error: error.message });
+    }
+  }
+
+  const { count } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'pending');
+
+  summary.pending_total = count || 0;
+  return summary;
+}

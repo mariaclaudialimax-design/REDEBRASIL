@@ -87,15 +87,13 @@ export function Footer() {
               <li><Link to="/" className="hover:text-[#2563EB] transition-colors">Início</Link></li>
               <li><Link to="/cupons" className="hover:text-[#2563EB] transition-colors">Cupons de desconto</Link></li>
               <li>
-                <a
-                  href="https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to={SITE_INFO.whatsappHubPath}
                   onClick={() => trackWhatsAppClick()}
                   className="hover:text-[#2563EB] transition-colors text-emerald-600"
                 >
                   Grupo VIP WhatsApp
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

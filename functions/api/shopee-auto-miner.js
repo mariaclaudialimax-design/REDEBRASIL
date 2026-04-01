@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { runDispatchQueue } from './_dispatch-queue.js';
 
 // Robot Miner: Busca, filtra e publica ofertas da Shopee automaticamente.
 // Gatilho: Cron a cada X minutos via shopee-cron Worker.
@@ -164,6 +165,10 @@ export async function onRequestPost(context) {
     });
 
     const saveResult = await saveRes.json();
+    const dispatchResult = await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
+      success: false,
+      error: error.message,
+    }));
 
     // 6. Atualizar Estado da Automação
     await supabase.from('automation_settings')
@@ -174,8 +179,9 @@ export async function onRequestPost(context) {
       success: true,
       product: selectedProduct.productName,
       commission: selectedProduct.commission.toFixed(1) + '%',
-      wa: saveResult.whatsapp?.ok ?? 'skip',
-      tg: saveResult.telegram?.ok ?? 'skip'
+      queued_whatsapp: saveResult.whatsapp?.length || 0,
+      queued_telegram: saveResult.telegram?.length || 0,
+      dispatch: dispatchResult,
     });
 
   } catch (err) {

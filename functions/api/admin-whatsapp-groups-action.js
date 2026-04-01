@@ -2,13 +2,16 @@ import {
   createEvolutionGroup,
   fetchEvolutionGroups,
   fetchEvolutionParticipants,
+  fetchEvolutionInviteCode,
   getWhatsappAdminContext,
   importParticipantsWithDelay,
   json,
+  leaveEvolutionGroup,
   logWhatsappAction,
   replaceWhatsappParticipants,
   sendEvolutionText,
   updateEvolutionGroup,
+  updateEvolutionGroupPicture,
   updateEvolutionParticipants,
   updateWhatsappGroupRecord,
   upsertWhatsappGroups,
@@ -23,6 +26,37 @@ function parseTags(value) {
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean);
+}
+
+function normalizeEditorPayload(body) {
+  return {
+    subject: String(body.subject || '').trim(),
+    public_title: String(body.public_title || body.subject || '').trim(),
+    public_description: String(body.public_description || body.description || '').trim(),
+    description: String(body.description || '').trim(),
+    invite_link: String(body.invite_link || '').trim() || null,
+    telegram_chat_id: String(body.telegram_chat_id || '').trim() || null,
+    logo_url: String(body.logo_url || '').trim() || null,
+    cover_url: String(body.cover_url || '').trim() || null,
+    category_slug: String(body.category_slug || '').trim() || null,
+    group_type: String(body.group_type || 'general').trim() || 'general',
+    display_order: Number(body.display_order || 100),
+    capacity_limit: body.capacity_limit ? Number(body.capacity_limit) : null,
+    capacity_current: body.capacity_current ? Number(body.capacity_current) : null,
+    whatsapp_delay_minutes: Number(body.whatsapp_delay_minutes || 10),
+    telegram_delay_minutes: Number(body.telegram_delay_minutes || 10),
+    is_public: Boolean(body.is_public),
+    is_active: body.is_active !== false,
+    is_archived: Boolean(body.is_archived),
+    is_default: Boolean(body.is_default),
+    send_offers: body.send_offers !== false,
+    send_coupons: Boolean(body.send_coupons),
+    send_manual: body.send_manual !== false,
+    allow_auto_post: body.allow_auto_post !== false,
+    allow_telegram_post: Boolean(body.allow_telegram_post),
+    tags: parseTags(body.tags),
+    notes: String(body.notes || '').trim(),
+  };
 }
 
 export async function onRequestPost(context) {
@@ -49,7 +83,7 @@ export async function onRequestPost(context) {
 
     if (action === 'refresh_participants') {
       const groupJid = String(body.group_jid || '');
-      if (!groupJid) throw new Error('group_jid Ã© obrigatÃ³rio.');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
 
       const participants = await fetchEvolutionParticipants(env, groupJid);
       await replaceWhatsappParticipants(env, groupJid, participants);
@@ -66,28 +100,19 @@ export async function onRequestPost(context) {
     }
 
     if (action === 'create_group') {
-      const subject = String(body.subject || '').trim();
-      const description = String(body.description || '').trim();
+      const editor = normalizeEditorPayload(body);
       const participants = Array.isArray(body.participants) ? body.participants : [];
-      const tags = parseTags(body.tags);
-      const notes = String(body.notes || '').trim();
 
-      if (!subject) throw new Error('Informe o nome do grupo.');
+      if (!editor.subject) throw new Error('Informe o nome do grupo.');
 
-      const remoteGroup = await createEvolutionGroup(env, { subject, description, participants });
-      const [savedGroup] = await upsertWhatsappGroups(env, [remoteGroup]);
-
-      await updateWhatsappGroupRecord(env, remoteGroup.group_jid, {
-        subject,
-        description,
-        is_active: body.is_active !== false,
-        is_default: Boolean(body.is_default),
-        send_offers: body.send_offers !== false,
-        send_coupons: Boolean(body.send_coupons),
-        send_manual: body.send_manual !== false,
-        tags,
-        notes,
+      const remoteGroup = await createEvolutionGroup(env, {
+        subject: editor.subject,
+        description: editor.description,
+        participants,
       });
+
+      const [savedGroup] = await upsertWhatsappGroups(env, [remoteGroup]);
+      await updateWhatsappGroupRecord(env, remoteGroup.group_jid, editor);
 
       if (participants.length) {
         const participantList = await fetchEvolutionParticipants(env, remoteGroup.group_jid).catch(() => []);
@@ -98,49 +123,138 @@ export async function onRequestPost(context) {
         group_jid: remoteGroup.group_jid,
         action_type: 'create_group',
         initiated_by: user.id,
-        summary: `Grupo ${subject} criado`,
+        summary: `Grupo ${editor.subject} criado`,
         payload: { participants_count: participants.length },
       });
 
       return json({ ok: true, group: savedGroup || remoteGroup });
     }
 
+    if (action === 'create_preset_groups') {
+      const { data: presets, error: presetsError } = await supabase
+        .from('whatsapp_groups')
+        .select('*')
+        .ilike('group_jid', 'preset-%')
+        .order('display_order', { ascending: true });
+
+      if (presetsError) throw presetsError;
+      if (!presets?.length) throw new Error('Nenhum preset encontrado para criacao em lote.');
+
+      const created = [];
+
+      for (const preset of presets) {
+        const subject = String(preset.subject || '').trim();
+        if (!subject) continue;
+
+        const { data: existing } = await supabase
+          .from('whatsapp_groups')
+          .select('group_jid, subject')
+          .eq('subject', subject)
+          .not('group_jid', 'ilike', 'preset-%')
+          .limit(1);
+
+        if (existing?.length) {
+          created.push({ subject, skipped: true, reason: 'already_exists', group_jid: existing[0].group_jid });
+          continue;
+        }
+
+        const remoteGroup = await createEvolutionGroup(env, {
+          subject,
+          description: preset.description || preset.public_description || '',
+          participants: [],
+        });
+
+        await upsertWhatsappGroups(env, [remoteGroup]);
+
+        const inviteCode = await fetchEvolutionInviteCode(env, remoteGroup.group_jid).catch(() => '');
+        const inviteLink = inviteCode ? `https://chat.whatsapp.com/${inviteCode}` : null;
+
+        await updateWhatsappGroupRecord(env, remoteGroup.group_jid, {
+          ...preset,
+          invite_link: inviteLink,
+          is_archived: false,
+        });
+
+        const pictureSource = preset.logo_url || `${String(env.PUBLIC_SITE_URL || env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '')}/logo.png`;
+        await updateEvolutionGroupPicture(env, remoteGroup.group_jid, pictureSource).catch((error) => {
+          console.warn('Failed to update group picture:', remoteGroup.group_jid, error?.message || error);
+        });
+
+        created.push({ subject, skipped: false, group_jid: remoteGroup.group_jid, invite_link: inviteLink });
+      }
+
+      await logWhatsappAction(env, {
+        action_type: 'create_preset_groups',
+        initiated_by: user.id,
+        summary: `${created.filter((item) => !item.skipped).length} grupos tematicos criados`,
+        payload: { created },
+      });
+
+      return json({ ok: true, created });
+    }
+
     if (action === 'save_group') {
       const groupJid = String(body.group_jid || '');
-      if (!groupJid) throw new Error('group_jid Ã© obrigatÃ³rio.');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
 
-      const subject = String(body.subject || '').trim();
-      const description = String(body.description || '').trim();
-      const tags = parseTags(body.tags);
-      const notes = String(body.notes || '').trim();
-
-      await updateEvolutionGroup(env, groupJid, { subject, description });
-
-      const updated = await updateWhatsappGroupRecord(env, groupJid, {
-        subject,
-        description,
-        is_active: body.is_active !== false,
-        is_default: Boolean(body.is_default),
-        send_offers: body.send_offers !== false,
-        send_coupons: Boolean(body.send_coupons),
-        send_manual: body.send_manual !== false,
-        tags,
-        notes,
+      const editor = normalizeEditorPayload(body);
+      await updateEvolutionGroup(env, groupJid, {
+        subject: editor.subject,
+        description: editor.description,
       });
+
+      const updated = await updateWhatsappGroupRecord(env, groupJid, editor);
 
       await logWhatsappAction(env, {
         group_jid: groupJid,
         action_type: 'save_group',
         initiated_by: user.id,
-        summary: `Grupo ${subject || groupJid} atualizado`,
+        summary: `Grupo ${editor.subject || groupJid} atualizado`,
       });
 
       return json({ ok: true, group: updated });
     }
 
+    if (action === 'refresh_invite_link') {
+      const groupJid = String(body.group_jid || '');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
+
+      const inviteCode = await fetchEvolutionInviteCode(env, groupJid);
+      const inviteLink = inviteCode ? `https://chat.whatsapp.com/${inviteCode}` : null;
+      const updated = await updateWhatsappGroupRecord(env, groupJid, { invite_link: inviteLink });
+
+      await logWhatsappAction(env, {
+        group_jid: groupJid,
+        action_type: 'refresh_invite_link',
+        initiated_by: user.id,
+        summary: 'Link publico atualizado',
+        payload: { invite_link: inviteLink },
+      });
+
+      return json({ ok: true, group: updated });
+    }
+
+    if (action === 'apply_group_picture') {
+      const groupJid = String(body.group_jid || '');
+      const imageUrl = String(body.image_url || body.logo_url || '').trim();
+      if (!groupJid || !imageUrl) throw new Error('group_jid e image_url são obrigatórios.');
+
+      await updateEvolutionGroupPicture(env, groupJid, imageUrl);
+
+      await logWhatsappAction(env, {
+        group_jid: groupJid,
+        action_type: 'apply_group_picture',
+        initiated_by: user.id,
+        summary: 'Foto do grupo atualizada',
+        payload: { image_url: imageUrl },
+      });
+
+      return json({ ok: true });
+    }
+
     if (action === 'set_default') {
       const groupJid = String(body.group_jid || '');
-      if (!groupJid) throw new Error('group_jid Ã© obrigatÃ³rio.');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
 
       await supabase.from('whatsapp_groups').update({ is_default: false }).neq('group_jid', groupJid);
       const { data, error } = await supabase
@@ -156,7 +270,76 @@ export async function onRequestPost(context) {
         group_jid: groupJid,
         action_type: 'set_default',
         initiated_by: user.id,
-        summary: 'Grupo marcado como padrÃ£o',
+        summary: 'Grupo marcado como padrão',
+      });
+
+      return json({ ok: true, group: data });
+    }
+
+    if (action === 'archive_group') {
+      const groupJid = String(body.group_jid || '');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
+
+      const { data, error } = await supabase
+        .from('whatsapp_groups')
+        .update({ is_archived: true, is_active: false, is_public: false })
+        .eq('group_jid', groupJid)
+        .select('*')
+        .single();
+
+      if (error) throw error;
+
+      await logWhatsappAction(env, {
+        group_jid: groupJid,
+        action_type: 'archive_group',
+        initiated_by: user.id,
+        summary: 'Grupo arquivado no painel',
+      });
+
+      return json({ ok: true, group: data });
+    }
+
+    if (action === 'delete_group_local') {
+      const groupJid = String(body.group_jid || '');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
+
+      const { error } = await supabase
+        .from('whatsapp_groups')
+        .delete()
+        .eq('group_jid', groupJid);
+
+      if (error) throw error;
+
+      await logWhatsappAction(env, {
+        group_jid: groupJid,
+        action_type: 'delete_group_local',
+        initiated_by: user.id,
+        summary: 'Grupo removido do painel',
+      });
+
+      return json({ ok: true });
+    }
+
+    if (action === 'leave_group') {
+      const groupJid = String(body.group_jid || '');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
+
+      await leaveEvolutionGroup(env, groupJid);
+
+      const { data, error } = await supabase
+        .from('whatsapp_groups')
+        .update({ is_active: false, is_archived: true })
+        .eq('group_jid', groupJid)
+        .select('*')
+        .single();
+
+      if (error) throw error;
+
+      await logWhatsappAction(env, {
+        group_jid: groupJid,
+        action_type: 'leave_group',
+        initiated_by: user.id,
+        summary: 'Instancia saiu do grupo',
       });
 
       return json({ ok: true, group: data });
@@ -165,7 +348,7 @@ export async function onRequestPost(context) {
     if (action === 'send_test') {
       const groupJid = String(body.group_jid || '');
       const text = String(body.text || '').trim() || 'Teste manual enviado pelo painel RedeBrasil Ofertas.';
-      if (!groupJid) throw new Error('group_jid Ã© obrigatÃ³rio.');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
 
       const response = await sendEvolutionText(env, groupJid, text);
 
@@ -184,8 +367,8 @@ export async function onRequestPost(context) {
       const groupJid = String(body.group_jid || '');
       const rawNumbers = String(body.numbers || '');
       const delayMs = body.delay_ms;
-      if (!groupJid) throw new Error('group_jid Ã© obrigatÃ³rio.');
-      if (!rawNumbers.trim()) throw new Error('Cole ao menos um nÃºmero para importar.');
+      if (!groupJid) throw new Error('group_jid é obrigatório.');
+      if (!rawNumbers.trim()) throw new Error('Cole ao menos um número para importar.');
 
       const numbers = rawNumbers
         .split(/\r?\n|,|;|\s+/)
@@ -211,7 +394,7 @@ export async function onRequestPost(context) {
       const groupJid = String(body.group_jid || '');
       const participantJid = String(body.participant_jid || '');
       if (!groupJid || !participantJid) {
-        throw new Error('group_jid e participant_jid sÃ£o obrigatÃ³rios.');
+        throw new Error('group_jid e participant_jid são obrigatórios.');
       }
 
       await updateEvolutionParticipants(env, groupJid, [participantJid], 'remove');
@@ -234,9 +417,9 @@ export async function onRequestPost(context) {
       return json({ ok: true });
     }
 
-    throw new Error('AÃ§Ã£o nÃ£o suportada.');
+    throw new Error('Ação não suportada.');
   } catch (error) {
     console.error('admin-whatsapp-groups-action POST error:', error);
-    return json({ error: error.message || 'Falha ao executar aÃ§Ã£o.' }, 500);
+    return json({ error: error.message || 'Falha ao executar ação.' }, 500);
   }
 }

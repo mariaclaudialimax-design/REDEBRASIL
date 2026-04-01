@@ -4,6 +4,8 @@ import {
 } from 'lucide-react';
 import { trackWhatsAppClick } from '@/src/lib/tracking';
 import { BannerRenderer } from './BannerRenderer';
+import { Link } from 'react-router-dom';
+import { SITE_INFO } from '@/src/lib/site';
 
 export function Sidebar() {
   return (
@@ -15,15 +17,13 @@ export function Sidebar() {
         </div>
         <h3 className="font-black text-xl mb-2 relative z-10">Ofertas no WhatsApp! 🔥</h3>
         <p className="text-sm text-emerald-50 mb-6 relative z-10 opacity-90">Receba as promos mais insanas direto no seu celular antes que acabem.</p>
-        <a
-          href="https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq?mode=gi_t"
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          to={SITE_INFO.whatsappHubPath}
           onClick={trackWhatsAppClick}
           className="block w-full bg-white text-emerald-600 py-3 rounded-2xl font-bold text-center hover:bg-emerald-50 transition-all relative z-10"
         >
           Entrar no Grupo
-        </a>
+        </Link>
       </div>
 
       {/* Featured Stores */}
