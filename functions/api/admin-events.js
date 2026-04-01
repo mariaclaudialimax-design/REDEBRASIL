@@ -25,25 +25,32 @@ export async function onRequestGet(context) {
     }
 
     const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-    let query = supabase
-      .from('events')
-      .gte('created_at', from)
-      .lte('created_at', to);
-
-    if (eventType) {
-      query = query.eq('event_type', eventType);
-    }
-
     if (countOnly) {
-      const { count, error } = await query.select('event_type', { count: 'exact', head: true });
+      let countQuery = supabase
+        .from('events')
+        .select('event_type', { count: 'exact', head: true })
+        .gte('created_at', from)
+        .lte('created_at', to);
+      if (eventType) {
+        countQuery = countQuery.eq('event_type', eventType);
+      }
+      const { count, error } = await countQuery;
       if (error) return json({ success: false, error: error.message }, 500);
       return json({ success: true, count: Number(count || 0) });
     }
 
-    const { data, error } = await query
+    let dataQuery = supabase
+      .from('events')
       .select('event_type,product_id,event_source_url,gclid,fbp,fbc,value,created_at')
+      .gte('created_at', from)
+      .lte('created_at', to)
       .order('created_at', { ascending: false })
       .limit(limit);
+    if (eventType) {
+      dataQuery = dataQuery.eq('event_type', eventType);
+    }
+
+    const { data, error } = await dataQuery;
 
     if (error) return json({ success: false, error: error.message }, 500);
     return json({ success: true, data: data || [] });
@@ -51,4 +58,3 @@ export async function onRequestGet(context) {
     return json({ success: false, error: String(error?.message || error) }, 500);
   }
 }
-
