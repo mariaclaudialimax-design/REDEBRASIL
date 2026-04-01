@@ -8,6 +8,38 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle, ChevronRight, Share2 } from 'lucide-react';
 import { ProductListCard } from '@/src/components/ProductListCard';
 
+function titleCaseStore(value: string | null | undefined) {
+  const normalized = String(value || '').trim().toLowerCase();
+  const known: Record<string, string> = {
+    shopee: 'Shopee',
+    amazon: 'Amazon',
+    'mercado livre': 'Mercado Livre',
+    mercadolivre: 'Mercado Livre',
+    aliexpress: 'AliExpress',
+    magalu: 'Magalu',
+    samsung: 'Samsung',
+  };
+  return known[normalized] || String(value || '').trim();
+}
+
+function cleanProductDescription(value: string | null | undefined) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  const blocked = new Set([
+    'Oferta importada automaticamente pelo Robô Rede Brasil.',
+    'Oferta publicada na Rede Brasil Ofertas.',
+  ]);
+  return blocked.has(text) ? '' : text;
+}
+
+function trimDescription(value: string, maxLength = 158) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (text.length <= maxLength) return text;
+  const trimmed = text.slice(0, maxLength - 1);
+  const safe = trimmed.slice(0, Math.max(0, trimmed.lastIndexOf(' '))).trim();
+  return `${safe || trimmed}…`;
+}
+
 export function ProductDetail() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -107,12 +139,28 @@ export function ProductDetail() {
     const imageUrl = product.image_url?.startsWith('http')
       ? product.image_url
       : `${window.location.origin}${product.image_url?.startsWith('/') ? '' : '/'}${product.image_url}`;
+    const storeName = titleCaseStore(product.platform);
+    const cleanDbDescription = cleanProductDescription(product.description);
+    const generatedDescription = trimDescription(
+      [
+        `${product.name} por R$ ${priceStr}.`,
+        discount > 0 ? `Aproveite ${discount}% OFF.` : '',
+        storeName ? `Oferta na ${storeName}.` : '',
+        product.category ? `${product.category} em destaque.` : '',
+        product.coupon_code ? `Cupom: ${product.coupon_code}.` : '',
+        'Compare e aproveite enquanto estiver disponível.',
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim(),
+    );
 
     return {
-      title: `${product.name} por R$ ${priceStr}${discountSuffix} - Rede Brasil Ofertas`,
-      description: `${product.name} por R$ ${priceStr}${discount > 0 ? ` com ${discount}% OFF` : ''} na ${product.platform}.`,
+      title: `${product.name} por R$ ${priceStr}${discountSuffix} | ${storeName || 'Rede Brasil Ofertas'}`,
+      description: cleanDbDescription ? trimDescription(cleanDbDescription) : generatedDescription,
       image: imageUrl,
       url: canonicalUrl,
+      storeName,
     };
   }, [product]);
 
@@ -124,9 +172,9 @@ export function ProductDetail() {
       '@type': 'Product',
       name: product.name,
       image: [seoData.image],
-      description: product.description || seoData.description,
+      description: seoData.description,
       sku: product.id,
-      brand: { '@type': 'Brand', name: product.platform },
+      brand: seoData.storeName ? { '@type': 'Brand', name: seoData.storeName } : undefined,
       offers: {
         '@type': 'Offer',
         url: seoData.url,

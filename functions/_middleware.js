@@ -47,6 +47,44 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function titleCaseStore(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  const known = {
+    shopee: 'Shopee',
+    amazon: 'Amazon',
+    'mercado livre': 'Mercado Livre',
+    mercadolivre: 'Mercado Livre',
+    aliexpress: 'AliExpress',
+    magalu: 'Magalu',
+    samsung: 'Samsung',
+  };
+  return known[normalized] || String(value || '').trim();
+}
+
+function cleanProductDescription(value) {
+  const text = String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!text) return '';
+
+  const blocked = [
+    'Oferta importada automaticamente pelo Robô Rede Brasil.',
+    'Oferta publicada na Rede Brasil Ofertas.',
+  ];
+
+  if (blocked.includes(text)) return '';
+  return text;
+}
+
+function trimDescription(value, maxLength = 158) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (text.length <= maxLength) return text;
+  const trimmed = text.slice(0, maxLength - 1);
+  const safe = trimmed.slice(0, Math.max(0, trimmed.lastIndexOf(' '))).trim();
+  return `${safe || trimmed}…`;
+}
+
 function buildSeoPayload(product, origin) {
   const price = Number(product.price || 0);
   const oldPrice = Number(product.old_price || 0);
@@ -56,29 +94,37 @@ function buildSeoPayload(product, origin) {
     : null;
   const canonicalUrl = `${origin}/${product.slug || product.id}`;
   const imageUrl = absoluteUrl(product.image_url, origin);
+  const storeName = titleCaseStore(product.platform);
+  const cleanDbDescription = cleanProductDescription(product.description);
   const title = priceText
-    ? `${product.name} por R$ ${priceText}${discount > 0 ? ` | ${discount}% OFF` : ''} - Rede Brasil Ofertas`
+    ? `${product.name} por R$ ${priceText}${discount > 0 ? ` | ${discount}% OFF` : ''} | ${storeName || 'Rede Brasil Ofertas'}`
     : `${product.name} - Rede Brasil Ofertas`;
-  const description = [
-    priceText ? `${product.name} por R$ ${priceText}` : product.name,
-    discount > 0 ? `com ${discount}% OFF` : '',
-    product.platform ? `na ${product.platform}` : '',
-    product.category ? `Categoria: ${product.category}.` : '',
-    'Oferta publicada na Rede Brasil Ofertas.',
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .trim();
+  const generatedDescription = trimDescription(
+    [
+      priceText ? `${product.name} por R$ ${priceText}.` : `${product.name}.`,
+      discount > 0 ? `Aproveite ${discount}% OFF.` : '',
+      storeName ? `Oferta na ${storeName}.` : '',
+      product.category ? `${product.category} em destaque.` : '',
+      product.coupon_code ? `Cupom: ${product.coupon_code}.` : '',
+      'Compare e aproveite enquanto estiver disponível.',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trim(),
+  );
+  const description = cleanDbDescription
+    ? trimDescription(cleanDbDescription)
+    : generatedDescription;
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
     image: imageUrl ? [imageUrl] : [],
-    description: product.description || description,
+    description,
     sku: product.id,
     category: product.category || undefined,
-    brand: product.platform ? { '@type': 'Brand', name: product.platform } : undefined,
+    brand: storeName ? { '@type': 'Brand', name: storeName } : undefined,
     offers: {
       '@type': 'Offer',
       url: canonicalUrl,
