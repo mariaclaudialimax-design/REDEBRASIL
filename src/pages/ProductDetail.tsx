@@ -210,7 +210,7 @@ export function ProductDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-[1.02fr_0.98fr] gap-4 lg:gap-6">
           <div className="ui-card p-2 md:p-3 lg:sticky lg:top-24 h-fit">
             <div className="min-h-[260px] md:min-h-[520px] flex items-center justify-center overflow-hidden rounded-[10px] bg-white">
-              <img src={product.image_url} alt={product.name} className="max-h-[520px] w-full object-contain" />
+              <img src={product.image_url} alt={product.name} className="max-h-[520px] object-contain" />
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Product } from '@/src/types';
@@ -140,7 +140,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       Samsung: ['samsung'],
     };
 
-    const platformSet = new Set<string>(['amazon', 'shopee', 'c&a', 'c & a', 'cea', 'c e a']);
+    const platformSet = new Set<string>(['amazon', 'shopee', 'c&a', 'c & a', 'cea', 'c e a', 'magalu', 'magazineluiza', 'magazine luiza']);
 
     if (Array.isArray(platformsList)) {
       for (const raw of platformsList) {

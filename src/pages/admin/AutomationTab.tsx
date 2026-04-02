@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Check, ChevronRight, Clock3, Loader2, Save, Settings2, ShoppingBag, Store, Zap } from 'lucide-react';
 
@@ -41,6 +41,22 @@ export function AutomationTab() {
     post_telegram: false,
   });
 
+  const [magaluSettings, setMagaluSettings] = useState({
+    active: false,
+    interval: 10,
+    categories: [] as string[],
+    post_whatsapp: false,
+    post_telegram: false,
+  });
+
+  const [amazonSettings, setAmazonSettings] = useState({
+    active: false,
+    interval: 10,
+    categories: [] as string[],
+    post_whatsapp: false,
+    post_telegram: false,
+  });
+
   useEffect(() => {
     fetchSettings();
   }, []);
@@ -49,9 +65,20 @@ export function AutomationTab() {
     setLoading(true);
     setErrorMessage(null);
     try {
-      const [settingsRes, awinRes] = await Promise.all([fetchShopeeSettings(), fetchAwinStatus()]);
+      const [settingsRes, magaluRes, amazonRes, awinRes] = await Promise.all([
+        fetchShopeeSettings(),
+        fetchMagaluSettings(),
+        fetchAmazonSettings(),
+        fetchAwinStatus()
+      ]);
       if (settingsRes) {
         setSettings(settingsRes);
+      }
+      if (magaluRes) {
+        setMagaluSettings(magaluRes);
+      }
+      if (amazonRes) {
+        setAmazonSettings(amazonRes);
       }
       if (awinRes) {
         setAwinStatus(awinRes);
@@ -72,6 +99,34 @@ export function AutomationTab() {
       active: data.is_active,
       interval: data.interval_min,
       min_commission: data.min_commission,
+      categories: Array.isArray(data.categories) ? data.categories : [],
+      post_whatsapp: data.post_whatsapp,
+      post_telegram: data.post_telegram,
+    };
+  }
+
+  async function fetchMagaluSettings() {
+    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'magalu_bot').single();
+    if (error && error.code !== 'PGRST116') throw error;
+    if (!data) return null;
+
+    return {
+      active: data.is_active,
+      interval: data.interval_min,
+      categories: Array.isArray(data.categories) ? data.categories : [],
+      post_whatsapp: data.post_whatsapp,
+      post_telegram: data.post_telegram,
+    };
+  }
+
+  async function fetchAmazonSettings() {
+    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'amazon_bot').single();
+    if (error && error.code !== 'PGRST116') throw error;
+    if (!data) return null;
+
+    return {
+      active: data.is_active,
+      interval: data.interval_min,
       categories: Array.isArray(data.categories) ? data.categories : [],
       post_whatsapp: data.post_whatsapp,
       post_telegram: data.post_telegram,
@@ -122,7 +177,7 @@ export function AutomationTab() {
 
   async function handleSave() {
     setSaving(true);
-    const { error } = await supabase
+    const { error: shopeeError } = await supabase
       .from('automation_settings')
       .update({
         is_active: settings.active,
@@ -135,10 +190,34 @@ export function AutomationTab() {
       })
       .eq('id', 'shopee_bot');
 
-    if (!error) {
+    const { error: magaluError } = await supabase
+      .from('automation_settings')
+      .update({
+        is_active: magaluSettings.active,
+        interval_min: magaluSettings.interval,
+        categories: magaluSettings.categories,
+        post_whatsapp: magaluSettings.post_whatsapp,
+        post_telegram: magaluSettings.post_telegram,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', 'magalu_bot');
+
+    const { error: amazonError } = await supabase
+      .from('automation_settings')
+      .update({
+        is_active: amazonSettings.active,
+        interval_min: amazonSettings.interval,
+        categories: amazonSettings.categories,
+        post_whatsapp: amazonSettings.post_whatsapp,
+        post_telegram: amazonSettings.post_telegram,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', 'amazon_bot');
+
+    if (!shopeeError && !magaluError && !amazonError) {
       alert('Configuracoes salvas.');
     } else {
-      alert('Erro ao salvar: ' + error.message);
+      alert('Erro ao salvar: ' + (shopeeError?.message || magaluError?.message || amazonError?.message));
     }
 
     setSaving(false);
@@ -169,10 +248,11 @@ export function AutomationTab() {
             <p className="text-xs text-slate-500">Cada fonte de ofertas tem sua propria caixa de configuracao, status e regras.</p>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
             <MiniStatusCard label="Shopee" value={settings.active ? 'Ativo' : 'Pausado'} tone={settings.active ? 'green' : 'slate'} />
+            <MiniStatusCard label="Magalu" value={magaluSettings.active ? 'Ativo' : 'Pausado'} tone={magaluSettings.active ? 'green' : 'slate'} />
+            <MiniStatusCard label="Amazon" value={amazonSettings.active ? 'Ativo' : 'Pausado'} tone={amazonSettings.active ? 'green' : 'slate'} />
             <MiniStatusCard label="AWIN" value="Backend ativo" tone="green" />
-            <MiniStatusCard label="Amazon" value="Em breve" tone="amber" />
           </div>
         </div>
       </div>
@@ -304,28 +384,158 @@ export function AutomationTab() {
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
         <section className="ui-card p-4 space-y-4">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-md border border-[#ffe7bf] bg-[#fff7e6] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#b56a00]">
-              <Store size={12} />
-              Amazon
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
+                <Store size={12} />
+                Parceiro Magalu
+              </div>
+              <h3 className="mt-2 text-base font-semibold text-slate-900">Bot Magalu (Mineração)</h3>
+              <p className="text-xs text-slate-500">Minerador direto da vitrine Magazine Você (Sem API).</p>
             </div>
-            <h3 className="mt-2 text-base font-semibold text-slate-900">Bot Amazon</h3>
-            <p className="text-xs text-slate-500">Caixa reservada para a integracao futura da Amazon e outras APIs.</p>
+            <button
+              onClick={() => setMagaluSettings((prev) => ({ ...prev, active: !prev.active }))}
+              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
+                magaluSettings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
+              }`}
+            >
+              {magaluSettings.active ? 'Ativo' : 'Inativo'}
+            </button>
           </div>
 
-          <div className="space-y-2">
-            <DataPoint label="Status" value="Nao configurado" />
-            <DataPoint label="Tipo" value="Slot pronto para nova API" />
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min="1"
+                  max="120"
+                  step="1"
+                  value={magaluSettings.interval}
+                  onChange={(e) => setMagaluSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
+                  className="w-full accent-blue-600"
+                />
+                <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
+                  {magaluSettings.interval}m
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias a minerar</label>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORY_OPTIONS.map((category) => {
+                  const active = magaluSettings.categories.includes(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() =>
+                        setMagaluSettings((prev) => ({
+                          ...prev,
+                          categories: active
+                            ? prev.categories.filter((item) => item !== category)
+                            : [...prev.categories, category],
+                        }))
+                      }
+                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                        active
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
+                {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                {saving ? 'Salvando...' : 'Salvar configurações Magalu'}
+              </button>
+            </div>
+          </div>
+        </section>
+        <section className="ui-card p-4 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-md border border-[#ffe7bf] bg-[#fff7e6] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#b56a00]">
+                <Store size={12} />
+                Amazon Brasil
+              </div>
+              <h3 className="mt-2 text-base font-semibold text-slate-900">Bot Amazon (Mineração)</h3>
+              <p className="text-xs text-slate-500">Minerador direto de ofertas com sua Tag de afiliado.</p>
+            </div>
+            <button
+              onClick={() => setAmazonSettings((prev) => ({ ...prev, active: !prev.active }))}
+              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
+                amazonSettings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
+              }`}
+            >
+              {amazonSettings.active ? 'Ativo' : 'Inativo'}
+            </button>
           </div>
 
-          <button
-            type="button"
-            disabled
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400"
-          >
-            Em breve
-            <ChevronRight size={15} />
-          </button>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min="1"
+                  max="120"
+                  step="1"
+                  value={amazonSettings.interval}
+                  onChange={(e) => setAmazonSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
+                  className="w-full accent-blue-600"
+                />
+                <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
+                  {amazonSettings.interval}m
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias a minerar</label>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORY_OPTIONS.map((category) => {
+                  const active = amazonSettings.categories.includes(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() =>
+                        setAmazonSettings((prev) => ({
+                          ...prev,
+                          categories: active
+                            ? prev.categories.filter((item) => item !== category)
+                            : [...prev.categories, category],
+                        }))
+                      }
+                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                        active
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
+                {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                {saving ? 'Salvando...' : 'Salvar configurações Amazon'}
+              </button>
+            </div>
+          </div>
         </section>
 
         <section className="ui-card p-4 space-y-4 xl:col-span-2">
