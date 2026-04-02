@@ -109,7 +109,7 @@ export function CategoryPage() {
           <Sparkles size={12} />
           Categoria
         </div>
-        <h1 className="mt-3 text-2xl md:text-4xl font-semibold tracking-tight text-slate-900">
+        <h1 className="display-hero mt-3 text-[1.75rem] text-slate-900 md:text-[2.75rem]">
           {canonicalCategory}
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-600">

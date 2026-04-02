@@ -216,7 +216,7 @@ export function ProductDetail() {
 
           <div className="space-y-4">
             <div className="ui-card p-4 md:p-5">
-              <h1 className="text-xl md:text-[27px] leading-tight font-semibold tracking-tight text-slate-900">
+              <h1 className="display-card text-[1.05rem] md:text-[1.6rem] text-slate-900">
                 {product.name}
               </h1>
 
@@ -312,7 +312,7 @@ export function ProductDetail() {
 
         {relatedProducts.length > 0 && (
           <section className="mt-8">
-            <h2 className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-900 mb-4">
+            <h2 className="display-section text-[1.35rem] md:text-[2rem] text-slate-900 mb-4">
               Produtos relacionados
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

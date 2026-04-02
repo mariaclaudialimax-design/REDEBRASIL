@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sora", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   /* Color system (coherent):
      1) Base Trust: Blue (primary brand)
      2) Warm Accent: Amber (economia/ação)
@@ -61,6 +62,7 @@ body,
 
 .brand-wordmark-title {
   font-size: 1.42rem;
+  font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.045em;
   line-height: 0.93;
@@ -86,12 +88,43 @@ body,
 .brand-wordmark-subtitle {
   margin-top: 0.16rem;
   font-size: 0.58rem;
+  font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: 0.34em;
   line-height: 1;
   color: #93a4ba;
   text-transform: uppercase;
   text-align: center;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.display-hero {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 0.96;
+}
+
+.display-section {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+}
+
+.display-card {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+
+.text-lead-muted {
+  color: var(--color-text-secondary);
+  line-height: 1.65;
 }
 
 @layer components {

@@ -114,6 +114,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   const [hasMore, setHasMore] = useState(true);
   const location = useLocation();
   const pageSize = 20;
+  const [lastAppliedPlatform, setLastAppliedPlatform] = useState<string | null>(null);
 
   const { ref: loadMoreRef, inView } = useInView({
     threshold: 0,
@@ -168,9 +169,17 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   useEffect(() => {
     if (location.state?.platform !== undefined && onPlatformSelect) {
       onPlatformSelect(location.state.platform);
+      setLastAppliedPlatform(location.state.platform);
       window.history.replaceState({}, document.title);
     }
   }, [location.state, onPlatformSelect]);
+
+  useEffect(() => {
+    if (selectedPlatform === lastAppliedPlatform && selectedPlatform !== null) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setLastAppliedPlatform(null);
+    }
+  }, [selectedPlatform, lastAppliedPlatform]);
 
   useEffect(() => {
     async function fetchCoupons() {

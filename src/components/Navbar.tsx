@@ -20,9 +20,8 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { trackWhatsAppClick } from '@/src/lib/tracking';
+import { useWhatsAppGroupsModal } from '@/src/components/WhatsAppGroupsModal';
 import { AuthModal } from '@/src/components/AuthModal';
-import { SITE_INFO } from '@/src/lib/site';
 
 interface NavbarProps {
   onSearch?: (query: string) => void;
@@ -78,6 +77,7 @@ const MenuLink = ({
 );
 
 export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarProps) {
+  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalInitialStep, setAuthModalInitialStep] = useState<'initial' | 'email-entry'>('initial');
@@ -245,16 +245,30 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
           </div>
 
           <div className="relative shrink-0">
-            <button
-              onClick={() => setIsCategoriesOpen((value) => !value)}
-              className="h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-sm hover:bg-white hover:border-blue-200 transition-all"
-              aria-label="Abrir categorias"
-              title="Categorias"
-            >
-              <LayoutGrid size={18} className="text-blue-600" />
-              <span className="hidden lg:inline">Categorias</span>
-              <ChevronDown size={16} className={`transition-transform ${isCategoriesOpen ? 'rotate-180' : ''}`} />
-            </button>
+            <div className="inline-flex h-11 items-center gap-1 rounded-full border border-slate-200 bg-slate-50/90 px-1.5 shadow-[0_3px_10px_rgba(15,23,42,0.03)]">
+              <button
+                onClick={() => setIsCategoriesOpen((value) => !value)}
+                className="inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-semibold text-slate-700 transition-all hover:bg-white hover:text-slate-900"
+                aria-label="Abrir categorias"
+                title="Categorias"
+              >
+                <LayoutGrid size={17} className="text-blue-600" />
+                <span className="hidden lg:inline">Categorias</span>
+                <ChevronDown size={16} className={`text-slate-400 transition-transform ${isCategoriesOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              <span className="h-4 w-px bg-slate-200" />
+
+              <Link
+                to="/contato"
+                className="inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-semibold text-slate-600 transition-all hover:bg-white hover:text-slate-800"
+                aria-label="Contato"
+                title="Contato"
+              >
+                <MessageCircle size={16} className="text-slate-500" />
+                <span className="hidden xl:inline">Contato</span>
+              </Link>
+            </div>
 
             <AnimatePresence>
               {isCategoriesOpen && (
@@ -264,24 +278,31 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                     initial={{ opacity: 0, y: 8, scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                    className="absolute right-0 top-full mt-3 z-[60] w-[520px] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white shadow-lg p-4"
+                    className="absolute right-0 top-full mt-3 z-[60] w-[560px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_24px_60px_rgba(15,23,42,0.14)]"
                   >
-                    <div className="flex justify-end pb-3">
+                    <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-[linear-gradient(135deg,#f8fbff_0%,#ffffff_55%,#f8fafc_100%)] px-5 py-4">
+                      <div>
+                        <div className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-blue-600">Explorar por categoria</div>
+                        <div className="mt-1 text-sm font-medium text-slate-500">
+                          Acesse rápido os temas mais fortes do feed de ofertas.
+                        </div>
+                      </div>
                       <button
                         onClick={() => setIsCategoriesOpen(false)}
-                        className="w-9 h-9 rounded-md bg-slate-50 flex items-center justify-center text-slate-500 hover:bg-slate-100 transition-colors"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50"
                       >
                         <X size={16} />
                       </button>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+
+                    <div className="grid grid-cols-2 gap-2 p-4">
                       {PRODUCT_CATEGORIES.map((category) => (
                         <button
                           key={category}
                           onClick={() => handleCategoryClick(category)}
-                          className="text-left rounded-md border border-slate-200 bg-slate-50 px-4 py-3 hover:bg-blue-50 hover:border-blue-200 transition-all"
+                          className="text-left rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50/70"
                         >
-                          <span className="block text-sm font-semibold text-slate-800 leading-snug">{category}</span>
+                          <span className="block text-sm font-semibold leading-snug text-slate-800">{category}</span>
                         </button>
                       ))}
                     </div>
@@ -290,16 +311,6 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
               )}
             </AnimatePresence>
           </div>
-
-          <Link
-            to="/contato"
-            className="h-11 inline-flex items-center gap-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-sm hover:bg-white hover:border-blue-200 transition-all shrink-0"
-            aria-label="Contato"
-            title="Contato"
-          >
-            <MessageCircle size={16} className="text-blue-600" />
-            <span>Contato</span>
-          </Link>
         </div>
 
         <div className="flex items-center gap-2 md:gap-3 shrink-0">
@@ -361,8 +372,7 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                       <button
                         onClick={() => {
                           setIsNotificationsOpen(false);
-                          trackWhatsAppClick();
-                          navigate(SITE_INFO.whatsappHubPath);
+                          openWhatsAppGroupsModal();
                         }}
                         className="w-full text-left rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
                       >
@@ -526,8 +536,8 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                     label="Grupo WhatsApp"
                     badge="VIP"
                     onClick={() => {
-                      trackWhatsAppClick();
-                      navigate(SITE_INFO.whatsappHubPath);
+                      setIsMenuOpen(false);
+                      openWhatsAppGroupsModal();
                     }}
                   />
                   <MenuLink icon={<ShieldCheck size={20} />} label="Segurança" onClick={() => navigate('/politica-de-privacidade')} />

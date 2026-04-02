@@ -10,9 +10,10 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { SITE_INFO, formatAddress } from '@/src/lib/site';
-import { trackWhatsAppClick } from '@/src/lib/tracking';
+import { useWhatsAppGroupsModal } from '@/src/components/WhatsAppGroupsModal';
 
 export function Footer() {
+  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const address = formatAddress();
 
   return (
@@ -87,13 +88,13 @@ export function Footer() {
               <li><Link to="/" className="hover:text-[#2563EB] transition-colors">Início</Link></li>
               <li><Link to="/cupons" className="hover:text-[#2563EB] transition-colors">Cupons de desconto</Link></li>
               <li>
-                <Link
-                  to={SITE_INFO.whatsappHubPath}
-                  onClick={() => trackWhatsAppClick()}
+                <button
+                  type="button"
+                  onClick={openWhatsAppGroupsModal}
                   className="hover:text-[#2563EB] transition-colors text-emerald-600"
                 >
                   Grupo VIP WhatsApp
-                </Link>
+                </button>
               </li>
             </ul>
           </div>

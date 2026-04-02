@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Copy, ExternalLink, Flame, MessageCircle, Store, Ticket, TrendingUp, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { trackWhatsAppClick } from '@/src/lib/tracking';
 import { BannerRenderer } from './BannerRenderer';
-import { SITE_INFO } from '@/src/lib/site';
 import { supabase } from '@/src/lib/supabase';
+import { useWhatsAppGroupsModal } from './WhatsAppGroupsModal';
 
 type CouponItem = {
   id: string;
@@ -24,7 +23,8 @@ const PARTNER_STORES = [
   { name: 'C&A', logo: '/logos/cea.png' },
 ];
 
-export function Sidebar() {
+export const Sidebar = React.memo(function Sidebar() {
+  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [selectedCoupon, setSelectedCoupon] = useState<CouponItem | null>(null);
   const [copied, setCopied] = useState(false);
@@ -94,16 +94,16 @@ export function Sidebar() {
             <MessageCircle size={12} />
             Comunidade
           </div>
-          <h3 className="mt-3 text-[1.65rem] leading-[1.02] font-extrabold tracking-tight">Ofertas no WhatsApp</h3>
+          <h3 className="display-section mt-3 text-[1.52rem] text-white">Ofertas no WhatsApp</h3>
           <p className="mt-2 text-sm text-white/90">Alertas de promo e cupom antes de esfriarem.</p>
-          <Link
-            to={SITE_INFO.whatsappHubPath}
-            onClick={trackWhatsAppClick}
+          <button
+            type="button"
+            onClick={openWhatsAppGroupsModal}
             className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-extrabold text-emerald-600 transition-colors hover:bg-emerald-50"
           >
             Entrar no grupo
             <ArrowRight size={16} />
-          </Link>
+          </button>
         </section>
 
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -167,6 +167,7 @@ export function Sidebar() {
                 key={store.name}
                 to="/"
                 state={{ platform: store.name }}
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 transition-colors hover:border-blue-200 hover:bg-blue-50"
               >
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
@@ -266,7 +267,7 @@ export function Sidebar() {
       )}
     </>
   );
-}
+});
 
 function getDiscountScore(rawValue: string | undefined) {
   const clean = String(rawValue || '').replace(',', '.');

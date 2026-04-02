@@ -84,7 +84,7 @@ export function Coupons() {
               <Zap size={11} />
               Cupons ativos
             </div>
-            <h1 className="mt-2 text-[1.8rem] leading-[1.03] font-extrabold tracking-tight text-slate-950 md:text-[2.15rem]">Cupons e ofertas para usar agora</h1>
+            <h1 className="display-hero mt-2 text-[1.68rem] text-slate-950 md:text-[2.05rem]">Cupons e ofertas para usar agora</h1>
           </div>
           <div className="inline-flex items-center gap-1 rounded-full border border-[#d7e6f8] bg-[#eef5ff] px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8]">
             <Ticket size={12} />

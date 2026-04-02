@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Clock3, Copy, ExternalLink, Flame, Sparkles, Ticket, MessageCircle, X } from 'lucide-react';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
-import { SITE_INFO } from '@/src/lib/site';
+import { useWhatsAppGroupsModal } from '@/src/components/WhatsAppGroupsModal';
 interface HomeEditorialProps {
   products: Product[];
   loading: boolean;
@@ -36,6 +36,7 @@ export function HomeEditorial({
   loadMoreRef,
   renderMode = 'full',
 }: HomeEditorialProps) {
+  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const [selectedFeaturedCoupon, setSelectedFeaturedCoupon] = useState<any | null>(null);
   const [featuredCouponCopied, setFeaturedCouponCopied] = useState(false);
   const isFilteredMode = Boolean(selectedPlatform || searchQuery.trim());
@@ -67,8 +68,6 @@ export function HomeEditorial({
   }, [heroUsedIds, isFilteredMode, visibleProducts]);
 
   const visibleFeedProducts = useMemo(() => feedProducts, [feedProducts]);
-
-  const whatsappGroupUrl = SITE_INFO.whatsappHubPath;
 
   const selectedFeaturedStore = selectedFeaturedCoupon?.store || selectedFeaturedCoupon?.platform || 'Loja parceira';
   const selectedFeaturedTitle = String(
@@ -115,12 +114,12 @@ export function HomeEditorial({
                 Curadoria em destaque
               </div>
               <div className="space-y-2">
-                <h1 className="text-[1.95rem] leading-[0.98] font-semibold tracking-tight text-slate-950">
+                <h1 className="display-hero text-[1.82rem] text-slate-950">
                   Ofertas verificadas
                   <br />
                   para economizar de verdade.
                 </h1>
-                <p className="text-[14px] leading-relaxed text-slate-600">
+                <p className="text-lead-muted max-w-[30ch] text-[14px]">
                   As melhores oportunidades das lojas mais buscadas, atualizadas em tempo real.
                 </p>
               </div>
@@ -205,12 +204,12 @@ export function HomeEditorial({
               </div>
 
               <div className="space-y-2">
-                <h1 className="text-[1.7rem] md:text-[2.45rem] xl:text-[2.7rem] leading-[0.95] font-semibold tracking-tight text-slate-950">
+                <h1 className="display-hero text-[1.7rem] md:text-[2.35rem] xl:text-[2.55rem] text-slate-950">
                   As melhores ofertas do dia,
                   <br />
                   em um só lugar.
                 </h1>
-                <p className="max-w-[42ch] text-[13px] md:text-[15px] leading-relaxed text-slate-600">
+                <p className="text-lead-muted max-w-[42ch] text-[13px] md:text-[15px]">
                   Encontre promoções verificadas, filtre por loja e acesse rápido a página oficial da oferta.
                 </p>
               </div>
@@ -284,7 +283,7 @@ export function HomeEditorial({
                   <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-promo)]">
                     Em alta
                   </div>
-                  <div className="text-xl font-semibold tracking-tight text-slate-950">Destaques agora</div>
+                  <div className="display-section text-[1.15rem] text-slate-950">Destaques agora</div>
                 </div>
                 <div className="ui-badge-accent rounded-md p-2 text-[var(--color-promo)]">
                   <Flame size={18} />
@@ -330,10 +329,10 @@ export function HomeEditorial({
                 Comunidade no WhatsApp
               </div>
               <div className="space-y-1.5">
-                <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-white">
+                <h2 className="display-section text-[1.15rem] md:text-[1.65rem] text-white">
                   Receba alertas de ofertas antes delas esfriarem.
                 </h2>
-                <p className="max-w-[62ch] text-sm md:text-[15px] leading-relaxed text-white/82">
+                <p className="max-w-[62ch] text-sm md:text-[15px] leading-[1.65] text-white/82">
                   Cupons, Promoções relâmpago e links rápidos enviados direto na comunidade da RedeBrasil Ofertas.
                 </p>
               </div>
@@ -344,13 +343,14 @@ export function HomeEditorial({
               </div>
             </div>
 
-            <Link
-              to={whatsappGroupUrl}
+            <button
+              type="button"
+              onClick={openWhatsAppGroupsModal}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[var(--color-primary-deep)] shadow-[0_12px_30px_rgba(10,26,68,0.24)]"
             >
               Entrar no grupo
               <ArrowRight size={16} />
-            </Link>
+            </button>
           </div>
         </section>
       )}
@@ -360,7 +360,7 @@ export function HomeEditorial({
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-600/80">Cupons</div>
-              <h2 className="text-[1.15rem] font-semibold tracking-tight text-slate-950">Cupons em destaque</h2>
+              <h2 className="display-section text-[1.08rem] text-slate-950">Cupons em destaque</h2>
             </div>
             <Link to="/cupons" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-blue-600">
               Ver todos
@@ -409,7 +409,7 @@ export function HomeEditorial({
               <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
                 {isSearchMode ? 'Busca' : 'Feed'}
               </div>
-              <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
+              <h2 className="display-section text-[1.15rem] md:text-[1.7rem] text-slate-950">
                 {isSearchMode ? `Resultados para "${searchQuery.trim()}"` : 'Ofertas de hoje'}
               </h2>
               <div className="mt-1 text-xs text-slate-500">
@@ -553,7 +553,7 @@ function SpotlightDealCard({ product, showBadge = true }: { product: Product; sh
               Destaque do momento
             </div>
           )}
-          <h3 className="line-clamp-3 capitalize text-[1.16rem] md:text-[1.7rem] leading-[1.05] font-semibold tracking-tight text-slate-900">
+          <h3 className="font-display line-clamp-3 capitalize text-[1.16rem] md:text-[1.7rem] leading-[1.05] font-semibold tracking-tight text-slate-900">
             {product.name}
           </h3>
           <div className="flex items-baseline gap-1.5">

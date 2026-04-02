@@ -28,7 +28,7 @@ interface BannerRendererProps {
   index?: number; 
 }
 
-export function BannerRenderer({ position, className = '', index = 0 }: BannerRendererProps) {
+export const BannerRenderer = React.memo(function BannerRenderer({ position, className = '', index = 0 }: BannerRendererProps) {
   // SWR puxa os banners cacheados no Edge
   const { data: allBanners } = useSWR<Banner[]>('/api/banners', fetcher, {
     revalidateOnFocus: true,
@@ -77,4 +77,4 @@ export function BannerRenderer({ position, className = '', index = 0 }: BannerRe
   }
 
   return content;
-}
+});

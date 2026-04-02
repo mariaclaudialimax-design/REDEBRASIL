@@ -79,7 +79,7 @@ export function Contact() {
           <ShieldCheck size={12} />
           Contato comercial
         </div>
-        <h1 className="text-2xl md:text-[2.4rem] leading-tight font-semibold tracking-tight text-slate-950">
+        <h1 className="display-hero text-[1.7rem] text-slate-950 md:text-[2.3rem]">
           Formulário para marcas e parceiros
         </h1>
         <p className="text-sm text-slate-600 max-w-2xl">
