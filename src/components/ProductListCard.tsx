@@ -50,13 +50,13 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
 
         <div className="min-w-0 flex-1">
           <Link to={productPath} className="block">
-            <h3 className="line-clamp-2 capitalize text-[14px] md:text-[15px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-blue-700">
+            <h3 className="line-clamp-2 capitalize text-[14px] md:text-[15px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-slate-700">
               {product.name}
             </h3>
           </Link>
 
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <div className="flex items-end gap-1 text-blue-700">
+            <div className="flex items-end gap-1 text-slate-900">
               <span className="text-[11px] font-semibold">R$</span>
               <span className="text-[28px] md:text-[30px] leading-none font-semibold tracking-tight">
                 {whole}

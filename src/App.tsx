@@ -163,7 +163,7 @@ function AppContent() {
   }, [location.pathname, isAdminRoute]);
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-hidden">
+    <div className="min-h-screen flex flex-col">
       {!isAdminRoute && !isGroupsRoute && (
         <>
           {/* 📣 Barra Global WhatsApp (Pelando Style) */}

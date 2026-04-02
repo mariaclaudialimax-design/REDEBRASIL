@@ -1,98 +1,143 @@
 import React, { useState } from 'react';
-import { Copy, ExternalLink, CheckCircle2, Ticket } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { CheckCircle2, Copy, ExternalLink, Ticket, X } from 'lucide-react';
+import { motion } from 'motion/react';
 
 interface CouponCardProps {
   coupon: {
     id: string;
     code: string;
-    description: string;
-    store: string;
+    title?: string;
+    description?: string;
+    store?: string;
+    platform?: string;
     affiliate_url: string;
     discount_value?: string;
+    expiry_date?: string;
+    created_at?: string;
   };
 }
 
 export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const handleCopyAndGo = () => {
-    navigator.clipboard.writeText(coupon.code);
+  const storeName = coupon.store || coupon.platform || 'Loja parceira';
+  const title = String(coupon.title || coupon.description || 'Oferta com beneficio').trim();
+  const code = String(coupon.code || '').trim();
+  const hasCode = isCodeCoupon(code);
+  const benefit = formatBenefit(coupon.discount_value || '', hasCode);
+
+  const openStore = () => {
+    window.open(`/api/redirect?coupon_id=${coupon.id}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const copyAndOpen = async () => {
+    if (!hasCode) {
+      openStore();
+      return;
+    }
+
+    await navigator.clipboard.writeText(code);
     setCopied(true);
-    
-    // Open store in new tab after a short delay
-    setTimeout(() => {
-      window.open(coupon.affiliate_url, '_blank');
-      setCopied(false);
-    }, 1500);
+    openStore();
+    window.setTimeout(() => setCopied(false), 1400);
   };
 
   return (
-    <motion.div
-      whileHover={{ y: -4 }}
-      className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:shadow-primary/10 transition-all flex flex-col md:flex-row items-center gap-6 group"
-    >
-      {/* Store Logo/Icon */}
-      <div className="w-20 h-20 bg-gray-50 rounded-2xl flex items-center justify-center shrink-0 border border-gray-100 group-hover:border-primary/30 transition-colors">
-        <div className="text-primary-dark opacity-40 group-hover:opacity-100 transition-opacity">
-          <Ticket size={32} />
-        </div>
-      </div>
+    <>
+      <motion.article
+        whileTap={{ scale: 0.97 }}
+        className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_22px_rgba(8,36,60,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(8,36,60,0.12)]"
+      >
+        <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between md:gap-5">
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              {storeName}
+            </div>
+            <h3 className="mt-1 line-clamp-2 text-[16px] font-semibold leading-[1.25] text-slate-900 md:text-[18px]">
+              {title}
+            </h3>
+          </div>
 
-      {/* Content */}
-      <div className="flex-grow text-center md:text-left">
-        <div className="flex items-center justify-center md:justify-start gap-2 mb-1">
-          <span className="text-[10px] font-black uppercase tracking-widest text-primary-dark bg-primary/10 px-2 py-0.5 rounded-full">
-            {coupon.store}
-          </span>
-          {coupon.discount_value && (
-            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-              {coupon.discount_value} OFF
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="w-full md:w-auto md:min-w-[176px]"
+          >
+            <span className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#00bf63] px-4 text-[15px] font-extrabold text-white transition-colors hover:bg-[#00a857]">
+              {hasCode ? 'Ver cupom' : 'Ativar oferta'}
             </span>
-          )}
+          </button>
         </div>
-        <h3 className="text-lg font-bold text-gray-900 mb-2 line-clamp-1">{coupon.description}</h3>
-        <p className="text-xs text-gray-400 font-medium">Válido para produtos selecionados</p>
-      </div>
+      </motion.article>
 
-      {/* Action */}
-      <div className="shrink-0 w-full md:w-auto">
-        <button
-          onClick={handleCopyAndGo}
-          className={`w-full md:w-48 py-4 px-6 rounded-2xl font-black text-sm flex items-center justify-center gap-3 transition-all relative overflow-hidden ${
-            copied 
-              ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-100' 
-              : 'bg-gray-900 text-white hover:bg-gray-800 shadow-lg shadow-gray-200'
-          }`}
-        >
-          <AnimatePresence mode="wait">
-            {copied ? (
-              <motion.span
-                key="copied"
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: -20, opacity: 0 }}
-                className="flex items-center gap-2"
+      {open && (
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/45 p-3 md:items-center">
+          <button className="absolute inset-0" aria-label="Fechar" onClick={() => setOpen(false)} />
+
+          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+            <button
+              onClick={() => setOpen(false)}
+              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500"
+              aria-label="Fechar popup"
+            >
+              <X size={16} />
+            </button>
+
+            <div className="pr-8">
+              <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{storeName}</div>
+              <h4 className="mt-1 text-lg font-semibold leading-tight text-slate-900">{title}</h4>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="text-xs text-slate-500">Beneficio</div>
+              <div className="mt-1 inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Ticket size={14} />
+                {benefit}
+              </div>
+              {hasCode && (
+                <div className="mt-2 rounded-lg border border-[#cfe4ff] bg-[#edf5ff] px-3 py-2 font-mono text-base font-bold text-[#0a2942]">
+                  {code}
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={copyAndOpen}
+              className={`mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-extrabold text-white ${
+                copied ? 'bg-emerald-600' : 'bg-[#00bf63] hover:bg-[#00a857]'
+              }`}
+            >
+              {hasCode ? (copied ? 'Copiado, abrindo loja' : 'Copiar e ir para loja') : 'Ir para oferta'}
+              {hasCode ? copied ? <CheckCircle2 size={16} /> : <Copy size={16} /> : <ExternalLink size={16} />}
+            </button>
+
+            {hasCode && (
+              <button
+                onClick={openStore}
+                className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Copiado! <CheckCircle2 size={18} />
-              </motion.span>
-            ) : (
-              <motion.span
-                key="copy"
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: -20, opacity: 0 }}
-                className="flex items-center gap-2"
-              >
-                {coupon.code} <Copy size={18} />
-              </motion.span>
+                Abrir loja sem copiar
+                <ExternalLink size={15} />
+              </button>
             )}
-          </AnimatePresence>
-        </button>
-        <p className="text-[10px] text-center text-gray-400 mt-2 font-bold uppercase tracking-tighter">
-          Clique para copiar e ir à loja
-        </p>
-      </div>
-    </motion.div>
+          </div>
+        </div>
+      )}
+    </>
   );
+};
+
+function isCodeCoupon(code: string) {
+  const normalized = String(code || '').trim().toUpperCase();
+  return normalized.length > 0 && normalized !== 'ATIVAR OFERTA';
+}
+
+function formatBenefit(rawBenefit: string, hasCopyableCode: boolean) {
+  const clean = String(rawBenefit || '').replace(/\s+/g, ' ').trim();
+  const percentMatch = clean.match(/(\d{1,2})\s*%/);
+  if (percentMatch) return `${percentMatch[1]}% OFF`;
+  const currencyMatch = clean.match(/R\$\s*([\d.,]+)/i);
+  if (currencyMatch) return `R$ ${currencyMatch[1]}`;
+  return hasCopyableCode ? 'CUPOM' : 'OFERTA';
 }

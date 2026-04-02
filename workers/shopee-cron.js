@@ -23,12 +23,16 @@ async function runScheduledTasks(env, mode = 'auto') {
   const minute = new Date().getUTCMinutes();
 
   const shouldRunMiner = mode === 'all' || mode === 'miner' || mode === 'auto';
+  const shouldRunAwinMiner = mode === 'all' || mode === 'awin' || (mode === 'auto' && minute % 10 === 0);
+  const shouldRunAwinTransactions = mode === 'all' || mode === 'awin-transactions' || (mode === 'auto' && minute % 15 === 5);
   const shouldRunDispatchQueue = mode === 'all' || mode === 'queue' || mode === 'auto';
   const shouldRunRollup = mode === 'all' || mode === 'analytics' || (mode === 'auto' && minute % 5 === 0);
   const shouldRunAlerts = mode === 'all' || mode === 'alerts' || (mode === 'auto' && minute % 30 === 5);
 
   const tasks = [];
   if (shouldRunMiner) tasks.push(runMiner(env, appUrl));
+  if (shouldRunAwinMiner) tasks.push(runAwinMiner(env, appUrl));
+  if (shouldRunAwinTransactions) tasks.push(runAwinTransactions(env, appUrl));
   if (shouldRunDispatchQueue) tasks.push(runDispatchQueue(env, appUrl));
   if (shouldRunRollup) tasks.push(runAnalyticsRollup(env, appUrl));
   if (shouldRunAlerts) tasks.push(runAnalyticsAlerts(env, appUrl));
@@ -50,6 +54,40 @@ async function runMiner(env, appUrl) {
     console.log('[Cron] Miner resposta:', text);
   } catch (error) {
     console.error('[Cron] Erro no minerador:', error.message);
+  }
+}
+
+async function runAwinMiner(env, appUrl) {
+  console.log(`[Cron] Disparando minerador AWIN: ${appUrl}`);
+  try {
+    const response = await fetch(`${appUrl}/api/awin-auto-miner`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Cron-Secret': env.CRON_SECRET || '',
+      },
+    });
+    const text = await response.text();
+    console.log('[Cron] Miner Awin resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro no minerador AWIN:', error.message);
+  }
+}
+
+async function runAwinTransactions(env, appUrl) {
+  console.log(`[Cron] Disparando sync de transacoes AWIN: ${appUrl}`);
+  try {
+    const response = await fetch(`${appUrl}/api/awin-transactions-sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Cron-Secret': env.CRON_SECRET || '',
+      },
+    });
+    const text = await response.text();
+    console.log('[Cron] Sync transacoes AWIN resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro no sync de transacoes AWIN:', error.message);
   }
 }
 

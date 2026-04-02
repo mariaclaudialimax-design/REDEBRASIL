@@ -9,10 +9,18 @@ export interface Product {
   description: string;
   bullet_points: string[];
   affiliate_url: string;
+  product_link?: string;
   platform: string;
   category?: string;
   whatsapp_notify?: boolean; // Flag to trigger WA broadcast
   coupon_code?: string; // Optional coupon code for the product
+  source_network?: string;
+  awin_advertiser_id?: number;
+  awin_product_id?: string;
+  awin_merchant_product_id?: string;
+  awin_destination_url?: string;
+  awin_tracking_url?: string;
+  awin_currency?: string;
   created_at: string;
 }
 
@@ -45,8 +53,17 @@ export interface Coupon {
   code: string;
   description?: string;
   discount_value?: string;
+  store?: string;
   platform: string;
   affiliate_url: string;
+  source_network?: string;
+  awin_advertiser_id?: number;
+  awin_promotion_id?: string;
+  awin_destination_url?: string;
+  awin_tracking_url?: string;
+  awin_type?: string;
+  awin_exclusive?: boolean;
+  awin_attributable?: boolean;
   expiry_date?: string;
   created_at: string;
 }

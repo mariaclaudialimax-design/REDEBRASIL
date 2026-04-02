@@ -1,10 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock3, Flame, Sparkles, Ticket, MessageCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock3, Copy, ExternalLink, Flame, Sparkles, Ticket, MessageCircle, X } from 'lucide-react';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { SITE_INFO } from '@/src/lib/site';
-
 interface HomeEditorialProps {
   products: Product[];
   loading: boolean;
@@ -16,6 +15,7 @@ interface HomeEditorialProps {
   selectedPlatform?: string | null;
   onPlatformSelect?: (platform: string | null) => void;
   loadMoreRef: React.RefCallback<Element>;
+  renderMode?: 'full' | 'hero' | 'feed';
 }
 
 const money = new Intl.NumberFormat('pt-BR', {
@@ -34,7 +34,10 @@ export function HomeEditorial({
   selectedPlatform,
   onPlatformSelect,
   loadMoreRef,
+  renderMode = 'full',
 }: HomeEditorialProps) {
+  const [selectedFeaturedCoupon, setSelectedFeaturedCoupon] = useState<any | null>(null);
+  const [featuredCouponCopied, setFeaturedCouponCopied] = useState(false);
   const isFilteredMode = Boolean(selectedPlatform || searchQuery.trim());
   const isSearchMode = Boolean(searchQuery.trim());
 
@@ -63,49 +66,73 @@ export function HomeEditorial({
     return visibleProducts.filter((product) => !heroUsedIds.has(product.id));
   }, [heroUsedIds, isFilteredMode, visibleProducts]);
 
-  const visibleFeedProducts = useMemo(() => {
-    if (isSearchMode || isFilteredMode) return feedProducts;
-    const progressiveLimit = Math.max(6, feedPage * 6);
-    return feedProducts.slice(0, progressiveLimit);
-  }, [feedPage, feedProducts, isFilteredMode, isSearchMode]);
+  const visibleFeedProducts = useMemo(() => feedProducts, [feedProducts]);
 
-  const tabs = [
-    { label: 'Destaques', href: '#quentes-agora' },
-    { label: 'Cupons', href: '#cupons-hoje' },
-    { label: 'Lojas', href: '#lojas-em-alta' },
-    { label: 'Feed', href: '#feed-ofertas' },
-  ];
   const whatsappGroupUrl = SITE_INFO.whatsappHubPath;
 
+  const selectedFeaturedStore = selectedFeaturedCoupon?.store || selectedFeaturedCoupon?.platform || 'Loja parceira';
+  const selectedFeaturedTitle = String(
+    selectedFeaturedCoupon?.title || selectedFeaturedCoupon?.description || 'Oferta com benefício'
+  ).trim();
+  const selectedFeaturedCode = String(selectedFeaturedCoupon?.code || '').trim();
+  const selectedFeaturedHasCode = isCodeCoupon(selectedFeaturedCode);
+  const selectedFeaturedBenefit = formatCouponBenefit(
+    selectedFeaturedCoupon?.discount_value || '',
+    selectedFeaturedHasCode
+  );
+  const showHero = renderMode !== 'feed';
+  const showFeed = renderMode !== 'hero';
+  const showMobileSections = renderMode === 'full';
+
+  const openFeaturedCouponStore = () => {
+    if (!selectedFeaturedCoupon?.id) return;
+    window.open(`/api/redirect?coupon_id=${selectedFeaturedCoupon.id}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const copyFeaturedCouponAndOpen = async () => {
+    if (!selectedFeaturedCoupon) return;
+
+    if (!selectedFeaturedHasCode) {
+      openFeaturedCouponStore();
+      return;
+    }
+
+    await navigator.clipboard.writeText(selectedFeaturedCode);
+    setFeaturedCouponCopied(true);
+    openFeaturedCouponStore();
+    window.setTimeout(() => setFeaturedCouponCopied(false), 1400);
+  };
+
   return (
+    <>
     <div className="w-full space-y-6 md:space-y-8">
-      {!isSearchMode && (
+      {showHero && !isSearchMode && (
         <section className="ui-card ui-hero-hybrid overflow-hidden">
           <div className="md:hidden space-y-4 px-3 py-4">
             <div className="space-y-3 rounded-xl border border-[#ece7dc] bg-white/90 p-3.5 shadow-[0_12px_30px_rgba(16,33,63,0.06)]">
               <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
-                <Sparkles size={14} className="text-[var(--color-cta)]" />
-                Seleção do dia
+                <Sparkles size={14} className="text-[var(--color-promo)]" />
+                Curadoria em destaque
               </div>
               <div className="space-y-2">
                 <h1 className="text-[1.95rem] leading-[0.98] font-semibold tracking-tight text-slate-950">
-                  Ofertas do dia.
+                  Ofertas verificadas
                   <br />
-                  Preço baixo de verdade.
+                  para economizar de verdade.
                 </h1>
                 <p className="text-[14px] leading-relaxed text-slate-600">
-                  Produtos em alta para você economizar sem perder tempo.
+                  As melhores oportunidades das lojas mais buscadas, atualizadas em tempo real.
                 </p>
               </div>
               <Link
                 to="/cupons"
                 className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
               >
-                Ver cupons do dia
+                Ver cupons em destaque
                 <Ticket size={14} />
               </Link>
               <span className="inline-flex items-center rounded-full bg-[var(--color-primary-soft)] px-4 py-2 text-[11px] font-semibold text-[var(--color-primary-deep)]">
-                Cupons, ofertas e avisos em tempo real
+                Ofertas e cupons atualizados ao longo do dia
               </span>
             </div>
 
@@ -147,10 +174,10 @@ export function HomeEditorial({
             ) : spotlight ? (
               <div className="space-y-3" id="quentes-agora">
                 <div className="flex items-center justify-between">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-cta-dark)]">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-promo)]">
                     Destaques agora
                   </div>
-                  <div className="ui-badge-accent rounded-md p-2 text-[var(--color-cta)]">
+                  <div className="ui-badge-accent rounded-md p-2 text-[var(--color-promo)]">
                     <Flame size={16} />
                   </div>
                 </div>
@@ -171,64 +198,73 @@ export function HomeEditorial({
           </div>
 
           <div className="hidden md:grid gap-4 px-5 py-4 xl:grid-cols-[0.96fr_1.04fr]">
-            <div className="order-1 space-y-3">
+            <div className="order-1 space-y-4">
               <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
-                <Sparkles size={14} className="text-[var(--color-cta)]" />
-                Seleção do dia
+                <Sparkles size={14} className="text-[var(--color-promo)]" />
+                Ofertas verificadas
               </div>
 
               <div className="space-y-2">
-                <h1 className="text-[1.7rem] md:text-[2.9rem] xl:text-[3.05rem] leading-[0.93] font-semibold tracking-tight text-slate-950">
-                  Ofertas do dia.
+                <h1 className="text-[1.7rem] md:text-[2.45rem] xl:text-[2.7rem] leading-[0.95] font-semibold tracking-tight text-slate-950">
+                  As melhores ofertas do dia,
                   <br />
-                  Preço baixo de verdade.
+                  em um só lugar.
                 </h1>
                 <p className="max-w-[42ch] text-[13px] md:text-[15px] leading-relaxed text-slate-600">
-                  Produtos em alta, selecionados todo dia para você economizar sem perder tempo.
+                  Encontre promoções verificadas, filtre por loja e acesse rápido a página oficial da oferta.
                 </p>
               </div>
 
-              <Link
-                to="/cupons"
-                className="inline-flex items-center gap-2 rounded-full bg-[var(--color-primary-deep)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white w-fit"
-              >
-                Ver cupons do dia
-                <Ticket size={14} />
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                  Atualizações em tempo real
+                </span>
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                  Acesso direto às lojas
+                </span>
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+                  Cupons e ofertas verificados
+                </span>
+              </div>
 
-              <div className="hidden md:flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {tabs.map((tab) => (
-                  <a
-                    key={tab.label}
-                    href={tab.href}
-                    className="ui-chip shrink-0 bg-[#f7f7f7] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] hover:bg-[#efefef]"
-                  >
-                    {tab.label}
-                  </a>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="#feed-ofertas"
+                  className="ui-btn-primary inline-flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em]"
+                >
+                  Explorar feed
+                  <ArrowRight size={14} />
+                </a>
+                <Link
+                  to="/cupons"
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-700 hover:bg-slate-50"
+                >
+                  Ver cupons
+                  <Ticket size={14} />
+                </Link>
               </div>
 
               {availablePlatforms.length > 0 && (
                 <div id="lojas-em-alta" className="space-y-1.5">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-                    Lojas em alta
+                    Filtrar por loja
                   </div>
-                  <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => onPlatformSelect?.(null)}
-                      className={`ui-chip shrink-0 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                      className={`ui-chip px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
                         !selectedPlatform ? 'border-blue-600 bg-blue-600 text-white' : 'hover:bg-[#f2f6ff]'
                       }`}
                     >
                       Todas
                     </button>
-                    {availablePlatforms.slice(0, 4).map((platform) => (
+                    {availablePlatforms.slice(0, 5).map((platform) => (
                       <button
                         key={platform.name}
                         type="button"
                         onClick={() => onPlatformSelect?.(platform.name)}
-                        className={`ui-chip shrink-0 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                        className={`ui-chip px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${
                           selectedPlatform === platform.name
                             ? 'border-blue-600 bg-blue-600 text-white'
                             : 'hover:bg-[#f2f6ff]'
@@ -245,12 +281,12 @@ export function HomeEditorial({
             <div className="order-2 space-y-2.5" id="quentes-agora">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-cta-dark)]">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-promo)]">
                     Em alta
                   </div>
                   <div className="text-xl font-semibold tracking-tight text-slate-950">Destaques agora</div>
                 </div>
-                <div className="ui-badge-accent rounded-md p-2 text-[var(--color-cta)]">
+                <div className="ui-badge-accent rounded-md p-2 text-[var(--color-promo)]">
                   <Flame size={18} />
                 </div>
               </div>
@@ -285,8 +321,8 @@ export function HomeEditorial({
         </section>
       )}
 
-      {!isSearchMode && !selectedPlatform && (
-        <section className="ui-community-strip px-5 py-4 md:px-6 md:py-5 text-white">
+      {showMobileSections && !isSearchMode && !selectedPlatform && (
+        <section className="ui-community-strip px-5 py-4 md:px-6 md:py-5 text-white lg:hidden">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-3">
               <div className="ui-community-pill inline-flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
@@ -298,7 +334,7 @@ export function HomeEditorial({
                   Receba alertas de ofertas antes delas esfriarem.
                 </h2>
                 <p className="max-w-[62ch] text-sm md:text-[15px] leading-relaxed text-white/82">
-                  Cupons, promoções relâmpago e links rápidos enviados direto na comunidade da RedeBrasil Ofertas.
+                  Cupons, Promoções relâmpago e links rápidos enviados direto na comunidade da RedeBrasil Ofertas.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 text-[11px] font-medium text-white/78">
@@ -319,92 +355,171 @@ export function HomeEditorial({
         </section>
       )}
 
-      {!isSearchMode && !selectedPlatform && !loading && featuredCoupons.length > 0 && (
-        <section id="cupons-hoje" className="ui-card px-4 py-5 md:px-6 md:py-6">
-          <div className="mb-4 flex items-end justify-between gap-4">
+      {showMobileSections && !isSearchMode && !selectedPlatform && !loading && featuredCoupons.length > 0 && (
+        <section id="cupons-hoje" className="ui-card px-4 py-4 lg:hidden">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">Cupons</div>
-              <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">Cupons em destaque</h2>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-600/80">Cupons</div>
+              <h2 className="text-[1.15rem] font-semibold tracking-tight text-slate-950">Cupons em destaque</h2>
             </div>
-            <Link to="/cupons" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600">
+            <Link to="/cupons" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-blue-600">
               Ver todos
-              <ArrowRight size={16} />
+              <ArrowRight size={15} />
             </Link>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="space-y-2.5">
             {featuredCoupons.slice(0, 3).map((coupon) => (
-              <Link
+              <button
                 key={coupon.id}
-                to="/cupons"
-                className="ui-card-muted p-4 transition-colors hover:border-[#d8d8d8] hover:bg-[#f2f6ff]"
+                type="button"
+                onClick={() => {
+                  setFeaturedCouponCopied(false);
+                  setSelectedFeaturedCoupon(coupon);
+                }}
+                className="block w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left transition-colors hover:border-[#d8d8d8] hover:bg-[#f8fbff]"
               >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                    {coupon.store || coupon.platform}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                      {coupon.store || coupon.platform}
+                    </div>
+                    <div className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900">
+                      {coupon.title || coupon.description}
+                    </div>
                   </div>
-                  <Ticket size={14} className="text-blue-500" />
+                  <Ticket size={14} className="mt-0.5 shrink-0 text-blue-500" />
                 </div>
-                <div className="mt-2 line-clamp-2 text-sm font-semibold leading-snug text-slate-900">
-                  {coupon.description}
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <span className="rounded-md border border-[#e1e1e1] bg-white px-2.5 py-1 text-[10px] font-mono font-semibold text-slate-700">
-                    {coupon.code}
-                  </span>
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-600">
-                    {coupon.discount_value} OFF
+
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center justify-center rounded-full bg-[var(--color-cta)] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">
+                    {coupon.code === 'ATIVAR OFERTA' ? 'Ativar oferta' : 'Ver cupom'}
                   </span>
                 </div>
-              </Link>
+              </button>
             ))}
           </div>
         </section>
       )}
 
-      <section className="space-y-5" id="feed-ofertas">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
-              {isSearchMode ? 'Busca' : 'Feed'}
+      {showFeed && (
+      <section className="min-w-0 space-y-5" id="feed-ofertas">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-600/80">
+                {isSearchMode ? 'Busca' : 'Feed'}
+              </div>
+              <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
+                {isSearchMode ? `Resultados para "${searchQuery.trim()}"` : 'Ofertas de hoje'}
+              </h2>
+              <div className="mt-1 text-xs text-slate-500">
+                {isSearchMode ? `${feedProducts.length} resultados encontrados` : `${visibleFeedProducts.length} ofertas carregadas`}
+              </div>
             </div>
-            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-slate-950">
-              {isSearchMode ? `Resultados para "${searchQuery.trim()}"` : 'Ofertas de hoje'}
-            </h2>
-            <div className="mt-1 text-xs text-slate-500">
-              {isSearchMode ? `${feedProducts.length} resultados encontrados` : `${visibleFeedProducts.length} ofertas carregadas`}
+            <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-500">
+              <Clock3 size={16} className="text-[var(--color-promo)]" />
+              Atualizações em tempo real
             </div>
           </div>
-          <div className="hidden md:flex items-center gap-2 text-sm font-semibold text-slate-500">
-            <Clock3 size={16} className="text-[var(--color-cta)]" />
-            Atualizado em tempo real
-          </div>
-        </div>
 
-        {loading ? (
-          <div className="grid gap-4 xl:grid-cols-2">
-            {[0, 1, 2].map((item) => (
-              <div key={item} className="h-40 animate-pulse rounded-xl border border-[#ececec] bg-white" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid gap-4 xl:grid-cols-2">
-            {visibleFeedProducts.map((product) => (
-              <ProductListCard key={product.id} product={product} ctaLabel="Ver oferta" />
-            ))}
-          </div>
-        )}
-
-        <div ref={loadMoreRef} className="py-4">
-          {loadingMore && (
-            <div className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-500">
-              <Flame size={16} className="text-[var(--color-cta)]" />
-              Carregando mais ofertas...
+          {loading ? (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {[0, 1, 2].map((item) => (
+                <div key={item} className="h-40 animate-pulse rounded-xl border border-[#ececec] bg-white" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {visibleFeedProducts.map((product) => (
+                <ProductListCard key={product.id} product={product} ctaLabel="Ver oferta" />
+              ))}
             </div>
           )}
-        </div>
+
+          <div ref={loadMoreRef} className="py-4">
+            {loadingMore && (
+              <div className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-500">
+                <Flame size={16} className="text-[var(--color-promo)]" />
+                Carregando mais ofertas...
+              </div>
+            )}
+          </div>
       </section>
+      )}
+
     </div>
+    {selectedFeaturedCoupon && (
+      <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/45 p-3 md:items-center">
+        <button
+          className="absolute inset-0"
+          aria-label="Fechar"
+          onClick={() => {
+            setSelectedFeaturedCoupon(null);
+            setFeaturedCouponCopied(false);
+          }}
+        />
+
+        <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+          <button
+            onClick={() => {
+              setSelectedFeaturedCoupon(null);
+              setFeaturedCouponCopied(false);
+            }}
+            className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500"
+            aria-label="Fechar popup"
+          >
+            <X size={16} />
+          </button>
+
+          <div className="pr-8">
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{selectedFeaturedStore}</div>
+            <h4 className="mt-1 text-lg font-semibold leading-tight text-slate-900">{selectedFeaturedTitle}</h4>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="text-xs text-slate-500">Benefício</div>
+            <div className="mt-1 inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Ticket size={14} />
+              {selectedFeaturedBenefit}
+            </div>
+            {selectedFeaturedHasCode && (
+              <div className="mt-2 rounded-lg border border-[#cfe4ff] bg-[#edf5ff] px-3 py-2 font-mono text-base font-bold text-[#0a2942]">
+                {selectedFeaturedCode}
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={copyFeaturedCouponAndOpen}
+            className={`mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-extrabold text-white ${
+              featuredCouponCopied ? 'bg-emerald-600' : 'bg-[#00bf63] hover:bg-[#00a857]'
+            }`}
+          >
+            {selectedFeaturedHasCode
+              ? featuredCouponCopied
+                ? 'Copiado, abrindo loja'
+                : 'Copiar e ir para loja'
+              : 'Ir para oferta'}
+            {selectedFeaturedHasCode ? (
+              featuredCouponCopied ? <CheckCircle2 size={16} /> : <Copy size={16} />
+            ) : (
+              <ExternalLink size={16} />
+            )}
+          </button>
+
+          {selectedFeaturedHasCode && (
+            <button
+              onClick={openFeaturedCouponStore}
+              className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Abrir loja sem copiar
+              <ExternalLink size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -434,7 +549,7 @@ function SpotlightDealCard({ product, showBadge = true }: { product: Product; sh
         <div className="min-w-0 space-y-2.5">
           {showBadge && (
             <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]">
-              <Flame size={12} className="text-[var(--color-cta)]" />
+              <Flame size={12} className="text-[var(--color-promo)]" />
               Destaque do momento
             </div>
           )}
@@ -446,8 +561,8 @@ function SpotlightDealCard({ product, showBadge = true }: { product: Product; sh
             <div className="text-sm font-semibold leading-none capitalize text-slate-900">{product.platform}</div>
           </div>
           <div className="flex items-end gap-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">R$</span>
-            <span className="text-[1.9rem] md:text-[2.2rem] leading-none font-semibold tracking-tight text-blue-700">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-700">R$</span>
+            <span className="text-[1.9rem] md:text-[2.2rem] leading-none font-semibold tracking-tight text-slate-900">
               {formatPrice(product.price)}
             </span>
           </div>
@@ -471,7 +586,7 @@ function QuickDealCard({ product }: { product: Product }) {
         <img src={product.image_url} alt={product.name} className="h-full w-full object-contain" loading="eager" decoding="async" />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="line-clamp-2 capitalize text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-blue-600">
+        <h3 className="line-clamp-2 capitalize text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-slate-700">
           {product.name}
         </h3>
         <div className="mt-1 flex items-baseline gap-1.5">
@@ -481,7 +596,7 @@ function QuickDealCard({ product }: { product: Product }) {
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
-            <span className="text-[1.3rem] leading-none font-semibold tracking-tight text-blue-600">
+            <span className="text-[1.3rem] leading-none font-semibold tracking-tight text-slate-900">
               {formatPrice(product.price)}
             </span>
           </div>
@@ -494,3 +609,23 @@ function QuickDealCard({ product }: { product: Product }) {
     </Link>
   );
 }
+
+function isCodeCoupon(code: string) {
+  const normalized = String(code || '').trim().toUpperCase();
+  return normalized.length > 0 && normalized !== 'ATIVAR OFERTA';
+}
+
+function formatCouponBenefit(rawBenefit: string, hasCopyableCode: boolean) {
+  const clean = String(rawBenefit || '').replace(/\s+/g, ' ').trim();
+  const percentMatch = clean.match(/(\d{1,2})\s*%/);
+  if (percentMatch) return `${percentMatch[1]}% OFF`;
+  const currencyMatch = clean.match(/R\$\s*([\d.,]+)/i);
+  if (currencyMatch) return `R$ ${currencyMatch[1]}`;
+  return hasCopyableCode ? 'CUPOM' : 'OFERTA';
+}
+
+
+
+
+
+

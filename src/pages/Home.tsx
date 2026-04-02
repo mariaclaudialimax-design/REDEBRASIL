@@ -12,6 +12,7 @@ import { useInView } from 'react-intersection-observer';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { BannerRenderer } from '@/src/components/BannerRenderer';
 import { HomeEditorial } from '@/src/components/home/HomeEditorial';
+import { Sidebar } from '@/src/components/Sidebar';
 import useSWR from 'swr';
 
 const fetcher = async (url: string) => {
@@ -25,19 +26,22 @@ const fetcher = async (url: string) => {
       .replace(/^-+|-+$/g, '')
       .replace(/-+/g, '-');
 
-  const platformPatterns = (input: string) => {
-    const value = String(input || '').toLowerCase().trim();
-    if (!value) return [];
-    const map: Record<string, string> = {
-      amazon: '%amazon%',
-      shopee: '%shopee%',
-      'mercado livre': '%mercado%',
-      aliexpress: '%ali%',
-      magalu: '%mag%',
-      samsung: '%samsung%',
+    const platformPatterns = (input: string) => {
+      const value = String(input || '').toLowerCase().trim();
+      if (!value) return [];
+      const map: Record<string, string> = {
+        amazon: '%amazon%',
+        shopee: '%shopee%',
+        'c&a': '%c&a%',
+        'cea': '%cea%',
+        'c a': '%c&a%',
+        'mercado livre': '%mercado%',
+        aliexpress: '%ali%',
+        magalu: '%mag%',
+        samsung: '%samsung%',
+      };
+      return map[value] || `%${value}%`;
     };
-    return map[value] || `%${value}%`;
-  };
 
   try {
     const res = await fetch(url);
@@ -109,7 +113,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [hasMore, setHasMore] = useState(true);
   const location = useLocation();
-  const pageSize = !selectedPlatform && !searchQuery.trim() ? 48 : 20;
+  const pageSize = 20;
 
   const { ref: loadMoreRef, inView } = useInView({
     threshold: 0,
@@ -150,9 +154,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         });
       }
       
-      if (productsData.data.length < pageSize) {
-        setHasMore(false);
-      }
+      setHasMore(productsData.data.length >= pageSize);
     }
   }, [pageSize, productsData, page]);
 
@@ -183,6 +185,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
       { name: 'Amazon', icon: 'https://www.google.com/s2/favicons?domain=amazon.com.br&sz=32' },
       { name: 'Mercado Livre', icon: 'https://www.google.com/s2/favicons?domain=mercadolivre.com.br&sz=32' },
       { name: 'Shopee', icon: 'https://www.google.com/s2/favicons?domain=shopee.com.br&sz=32' },
+      { name: 'C&A', icon: 'https://www.google.com/s2/favicons?domain=cea.com.br&sz=32' },
       { name: 'AliExpress', icon: 'https://www.google.com/s2/favicons?domain=aliexpress.com&sz=32' },
       { name: 'Magalu', icon: 'https://www.google.com/s2/favicons?domain=magazineluiza.com.br&sz=32' },
       { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
@@ -193,19 +196,21 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
+        .replace(/\s*&\s*/g, ' & ')
         .replace(/\s+/g, ' ')
         .trim();
 
     const aliasMap: Record<string, string[]> = {
       Amazon: ['amazon'],
       Shopee: ['shopee'],
+      'C&A': ['c&a', 'c & a', 'cea', 'c a', 'c&a brasil', 'c e a'],
       'Mercado Livre': ['mercado livre', 'mercadolivre'],
       AliExpress: ['aliexpress', 'ali express'],
       Magalu: ['magalu', 'magazineluiza', 'magazine luiza'],
       Samsung: ['samsung'],
     };
 
-    const platformSet = new Set<string>(['amazon', 'shopee']);
+    const platformSet = new Set<string>(['amazon', 'shopee', 'c&a', 'c & a', 'cea', 'c e a']);
 
     if (Array.isArray(platformsList)) {
       for (const raw of platformsList) {
@@ -249,18 +254,61 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
             {JSON.stringify(websiteSchema)}
           </script>
         </Helmet>
-        <HomeEditorial
-          products={products}
-          loading={loading}
-          loadingMore={loadingMore}
-          feedPage={page}
-          searchQuery={searchQuery}
-          featuredCoupons={featuredCoupons}
-          availablePlatforms={availablePlatforms}
-          selectedPlatform={selectedPlatform}
-          onPlatformSelect={onPlatformSelect}
-          loadMoreRef={loadMoreRef}
-        />
+        <div className="lg:hidden">
+          <HomeEditorial
+            products={products}
+            loading={loading}
+            loadingMore={loadingMore}
+            feedPage={page}
+            searchQuery={searchQuery}
+            featuredCoupons={featuredCoupons}
+            availablePlatforms={availablePlatforms}
+            selectedPlatform={selectedPlatform}
+            onPlatformSelect={onPlatformSelect}
+            loadMoreRef={loadMoreRef}
+            renderMode="full"
+          />
+        </div>
+
+        <div className="hidden lg:block space-y-6">
+          <HomeEditorial
+            products={products}
+            loading={loading}
+            loadingMore={loadingMore}
+            feedPage={page}
+            searchQuery={searchQuery}
+            featuredCoupons={featuredCoupons}
+            availablePlatforms={availablePlatforms}
+            selectedPlatform={selectedPlatform}
+            onPlatformSelect={onPlatformSelect}
+            loadMoreRef={loadMoreRef}
+            renderMode="hero"
+          />
+
+          <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+            <div className="min-w-0">
+              <HomeEditorial
+                products={products}
+                loading={loading}
+                loadingMore={loadingMore}
+                feedPage={page}
+                searchQuery={searchQuery}
+                featuredCoupons={featuredCoupons}
+                availablePlatforms={availablePlatforms}
+                selectedPlatform={selectedPlatform}
+                onPlatformSelect={onPlatformSelect}
+                loadMoreRef={loadMoreRef}
+                renderMode="feed"
+              />
+            </div>
+
+            <aside className="min-w-0 h-full">
+              <div className="sticky top-24">
+                <Sidebar />
+              </div>
+            </aside>
+          </div>
+        </div>
       </div>
     );
   }

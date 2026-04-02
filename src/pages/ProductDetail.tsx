@@ -216,13 +216,13 @@ export function ProductDetail() {
 
           <div className="space-y-4">
             <div className="ui-card p-4 md:p-5">
-              <h1 className="text-2xl md:text-[32px] leading-tight font-semibold tracking-tight text-slate-900">
+              <h1 className="text-xl md:text-[27px] leading-tight font-semibold tracking-tight text-slate-900">
                 {product.name}
               </h1>
 
-              <div className="mt-4 flex items-end gap-2 text-blue-700">
+              <div className="mt-3 flex items-end gap-2 text-slate-900">
                 <span className="text-sm md:text-base font-semibold">R$</span>
-                <span className="text-[32px] md:text-[50px] leading-none font-semibold tracking-tight">
+                <span className="text-[28px] md:text-[40px] leading-none font-semibold tracking-tight">
                   {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
               </div>
@@ -231,10 +231,10 @@ export function ProductDetail() {
                 Vendido por <span className="font-semibold text-slate-800 capitalize">{product.platform}</span>
               </div>
 
-              <div className="mt-4">
+              <div className="mt-3">
                 <button
                   onClick={handleBuyClick}
-                  className="ui-btn-primary w-full flex-nowrap px-5 py-3 text-base"
+                  className="ui-btn-primary w-full flex-nowrap px-5 py-3.5 text-[17px] font-bold"
                 >
                   <span className="leading-none">Comprar agora</span>
                   <ChevronRight size={20} className="block shrink-0" />

@@ -13,11 +13,11 @@
   --color-primary-soft: #e8f1ff;
   --color-brand-green: #0f8a49;
   --color-brand-green-dark: #0b6c39;
-  --color-cta: #ff6a00;
-  --color-cta-dark: #e85e00;
-  --color-promo: #ffc400;
-  --color-promo-soft: #fff6cc;
-  --color-promo-border: #ffd766;
+  --color-cta: #00bf63;
+  --color-cta-dark: #00a857;
+  --color-promo: #0f766e;
+  --color-promo-soft: #ecfdf5;
+  --color-promo-border: #a7f3d0;
   --color-surface: #ffffff;
   --color-surface-muted: #fbf8f1;
   --color-surface-page: #f7f5ef;
@@ -57,7 +57,6 @@ body,
 #root {
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
 }
 
 .brand-wordmark-title {
@@ -142,13 +141,13 @@ body,
   .ui-badge-accent {
     border: 1px solid var(--color-promo-border);
     background-color: var(--color-promo-soft);
-    color: #8a5b00;
+    color: var(--color-promo);
   }
 
   .ui-hero-hybrid {
     background:
-      radial-gradient(circle at 14% 14%, rgba(255, 196, 0, 0.1), transparent 16%),
-      radial-gradient(circle at 88% 18%, rgba(23, 111, 183, 0.07), transparent 18%),
+      radial-gradient(circle at 88% 18%, rgba(23, 111, 183, 0.06), transparent 20%),
+      radial-gradient(circle at 12% 82%, rgba(37, 99, 235, 0.04), transparent 22%),
       linear-gradient(135deg, #fffefb 0%, #ffffff 62%, #f8fbff 100%);
     border: 1px solid #ece7dc;
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
@@ -156,7 +155,7 @@ body,
 
   .ui-community-card {
     background:
-      radial-gradient(circle at 0% 0%, rgba(255, 196, 0, 0.22), transparent 28%),
+      radial-gradient(circle at 0% 0%, rgba(239, 68, 68, 0.18), transparent 28%),
       radial-gradient(circle at 100% 100%, rgba(23, 111, 183, 0.2), transparent 32%),
       linear-gradient(135deg, #0d2356 0%, #176fb7 100%);
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -166,12 +165,12 @@ body,
 
   .ui-community-strip {
     background:
-      radial-gradient(circle at 0% 50%, rgba(255, 196, 0, 0.14), transparent 22%),
-      radial-gradient(circle at 100% 50%, rgba(23, 111, 183, 0.18), transparent 28%),
-      linear-gradient(135deg, #10213f 0%, #163768 100%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+      radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.14), transparent 24%),
+      radial-gradient(circle at 100% 100%, rgba(4, 14, 22, 0.08), transparent 32%),
+      linear-gradient(135deg, #10b981 0%, #00bf63 100%);
+    border: 1px solid rgba(16, 185, 129, 0.22);
     border-radius: 16px;
-    box-shadow: 0 14px 34px rgba(16, 33, 63, 0.14);
+    box-shadow: 0 14px 34px rgba(16, 185, 129, 0.18);
   }
 
   .ui-community-pill {
@@ -231,3 +230,4 @@ body,
     display: none;
   }
 }
+

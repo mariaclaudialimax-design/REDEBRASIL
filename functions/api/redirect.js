@@ -1,5 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { shouldHardBlockByCountry, shouldSkipHeavyTracking } from '../_utils/request-guards.js';
+import {
+  buildAwinClickRef,
+  generateAwinTrackingLink,
+  getAwinAdvertiserByPlatform,
+  isLikelyAwinEntity,
+  resolveAwinDestinationUrl,
+} from './_awin.js';
 
 function readCookie(cookieHeader, name) {
   const match = String(cookieHeader || '').match(new RegExp(`(?:^|; )${name}=([^;]+)`));
@@ -88,26 +95,46 @@ async function generateShopeeShortLink(env, originUrl, traceId) {
 export async function onRequestGet(context) {
   const { request, env } = context;
   if (shouldHardBlockByCountry({ request, env })) {
-    return new Response('Acesso indisponível para esta região.', { status: 403 });
+    return new Response('Acesso indisponivel para esta regiao.', { status: 403 });
   }
+
   const url = new URL(request.url);
   const productId = url.searchParams.get('id');
+  const couponId = url.searchParams.get('coupon_id');
 
-  if (!productId) {
-    return new Response('Produto nao especificado.', { status: 400 });
+  if (!productId && !couponId) {
+    return new Response('Destino nao especificado.', { status: 400 });
   }
 
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
 
   try {
-    const { data: product, error } = await supabase
-      .from('products')
-      .select('id, affiliate_url, product_link, name, price, old_price, coupon_code, platform')
-      .eq('id', productId)
-      .single();
+    let entity = null;
+    let entityType = 'product';
 
-    if (error || !product) {
-      return new Response('Produto nao encontrado.', { status: 404 });
+    if (productId) {
+      const { data: product, error } = await supabase
+        .from('products')
+        .select('id,affiliate_url,product_link,name,price,old_price,coupon_code,platform,source_network,awin_advertiser_id,awin_destination_url')
+        .eq('id', productId)
+        .single();
+
+      if (error || !product) {
+        return new Response('Produto nao encontrado.', { status: 404 });
+      }
+      entity = product;
+    } else {
+      entityType = 'coupon';
+      const { data: coupon, error } = await supabase
+        .from('coupons')
+        .select('id,affiliate_url,title,description,code,platform,store,source_network,awin_advertiser_id,awin_destination_url')
+        .eq('id', couponId)
+        .single();
+
+      if (error || !coupon) {
+        return new Response('Cupom nao encontrado.', { status: 404 });
+      }
+      entity = coupon;
     }
 
     const cookieHeader = request.headers.get('Cookie') || '';
@@ -123,20 +150,30 @@ export async function onRequestGet(context) {
     const postalCode = cf.postalCode || request.headers.get('cf-postal-code');
     const country = request.headers.get('cf-ipcountry') || cf.country;
 
-    const traceId = `RB${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
-
+    const traceId = buildAwinClickRef('RB');
     const skipHeavy = shouldSkipHeavyTracking({ request, env });
+    const isAwin = isLikelyAwinEntity(entity, env);
+    const isShopee = String(entity.platform || entity.store || '').toLowerCase().includes('shopee');
+    const awinAdvertiser = Number(entity?.awin_advertiser_id || 0) > 0
+      ? { id: Number(entity.awin_advertiser_id) }
+      : getAwinAdvertiserByPlatform(entity?.platform || entity?.store, env);
+    const awinClickRef = isAwin ? traceId : null;
+    const shopeeSubId = isShopee ? traceId : null;
 
     if (!skipHeavy) {
       try {
         await supabase.from('clicks_tracking').insert({
-          product_id: productId,
-          platform: product.platform || 'unknown',
+          product_id: entityType === 'product' ? productId : null,
+          coupon_id: entityType === 'coupon' ? couponId : null,
+          platform: entity.platform || entity.store || 'unknown',
           fbp,
           fbc,
           ip_address: ip,
           user_agent: ua,
-          shopee_subid: traceId,
+          shopee_subid: shopeeSubId,
+          external_click_ref: traceId,
+          awin_click_ref: awinClickRef,
+          awin_advertiser_id: awinAdvertiser?.id || null,
           city,
           region,
           postal_code: postalCode,
@@ -147,10 +184,11 @@ export async function onRequestGet(context) {
       }
     }
 
-    const originUrl = product.product_link || product.affiliate_url;
-    let redirectUrl = product.affiliate_url || originUrl;
+    const originUrl = entityType === 'product'
+      ? entity.product_link || entity.awin_destination_url || entity.affiliate_url
+      : entity.awin_destination_url || entity.affiliate_url;
+    let redirectUrl = entity.affiliate_url || originUrl;
 
-    const isShopee = String(product.platform || '').toLowerCase().includes('shopee');
     if (isShopee && !skipHeavy) {
       try {
         const shortLink = await generateShopeeShortLink(env, originUrl, traceId);
@@ -160,12 +198,35 @@ export async function onRequestGet(context) {
       }
     }
 
-    const delay = product.coupon_code ? 5000 : 1800;
-    const platformName = product.platform
-      ? product.platform.charAt(0).toUpperCase() + product.platform.slice(1)
-      : 'Loja parceira';
+    if (isAwin && awinAdvertiser?.id && !skipHeavy) {
+      try {
+        const awinDestinationUrl = resolveAwinDestinationUrl(entity) || originUrl;
+        const generatedUrl = await generateAwinTrackingLink({
+          env,
+          advertiserId: awinAdvertiser.id,
+          destinationUrl: awinDestinationUrl,
+          clickRef: traceId,
+          campaign: entityType === 'coupon' ? 'coupon' : 'product',
+        });
+        if (generatedUrl) {
+          redirectUrl = generatedUrl;
+          await supabase
+            .from('clicks_tracking')
+            .update({ awin_redirect_url: generatedUrl })
+            .eq('external_click_ref', traceId);
+        }
+      } catch (err) {
+        console.error('[Redirect] generateAwinTrackingLink failed:', err?.message || err);
+      }
+    }
 
-    const safeProductName = String(product.name || 'Oferta');
+    const couponCode = entityType === 'product' ? entity.coupon_code : entity.code;
+    const delay = couponCode ? 5000 : 1800;
+    const platformName = String(entity.platform || entity.store || 'Loja parceira');
+    const safeName = entityType === 'product'
+      ? String(entity.name || 'Oferta')
+      : String(entity.title || entity.description || 'Cupom');
+
     const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -189,12 +250,8 @@ export async function onRequestGet(context) {
   <div class="card">
     <div class="loader"></div>
     <h1>Indo para ${platformName}</h1>
-    <p>${safeProductName}</p>
-    ${
-      product.coupon_code
-        ? `<div class="coupon"><div>Cupom</div><div class="coupon-code" id="coupon">${product.coupon_code}</div><button class="btn" onclick="copyCoupon()">Copiar cupom</button></div>`
-        : ''
-    }
+    <p>${safeName}</p>
+    ${couponCode ? `<div class="coupon"><div>Cupom</div><div class="coupon-code" id="coupon">${couponCode}</div><button class="btn" onclick="copyCoupon()">Copiar cupom</button></div>` : ''}
     <div class="timer">Redirecionando em <span id="secs">${Math.round(delay / 1000)}</span>s...</div>
   </div>
   <script>
