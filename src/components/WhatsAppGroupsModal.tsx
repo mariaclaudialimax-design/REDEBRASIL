@@ -1,7 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+﻿import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, ExternalLink, MessageCircle, Users, X } from 'lucide-react';
+import { ArrowRight, ExternalLink, MessageCircle, X } from 'lucide-react';
 import { getPublicWhatsappGroups, type PublicWhatsappGroup } from '@/src/lib/whatsappGroups';
 import { SITE_INFO } from '@/src/lib/site';
 import { trackWhatsAppClick } from '@/src/lib/tracking';
@@ -18,23 +17,20 @@ export function WhatsAppGroupsModalProvider({ children }: { children: React.Reac
   const [groups, setGroups] = useState<PublicWhatsappGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasLoaded, setHasLoaded] = useState(false);
 
   const loadGroups = useCallback(async () => {
-    if (hasLoaded) return;
     try {
       setLoading(true);
       const nextGroups = await getPublicWhatsappGroups();
-      setGroups(Array.isArray(nextGroups) && nextGroups.length ? nextGroups : buildFallbackGroups());
+      setGroups(mergeGroupsWithCatalog(nextGroups));
       setError(null);
     } catch (err: any) {
       setGroups(buildFallbackGroups());
       setError(err?.message || 'Falha ao carregar grupos.');
     } finally {
       setLoading(false);
-      setHasLoaded(true);
     }
-  }, [hasLoaded]);
+  }, []);
 
   const openWhatsAppGroupsModal = useCallback(() => {
     setOpen(true);
@@ -136,52 +132,68 @@ export function WhatsAppGroupsModalProvider({ children }: { children: React.Reac
                       ? Array.from({ length: 4 }).map((_, index) => (
                           <div key={index} className="h-[92px] animate-pulse rounded-[22px] bg-slate-100" />
                         ))
-                      : sortedGroups.map((group) => (
-                          <a
-                            key={group.group_jid}
-                            href={group.invite_link || '#'}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={() => {
-                              trackWhatsAppClick();
-                              closeWhatsAppGroupsModal();
-                            }}
-                            className="group flex items-center justify-between gap-3 rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-4 transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/60"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold leading-snug text-slate-900">
-                                {group.public_title || group.subject || 'Grupo oficial'}
-                              </div>
-                              <div className="mt-1 text-xs leading-relaxed text-slate-500">
-                                {group.public_description || 'Receba ofertas e promoções direto no WhatsApp.'}
-                              </div>
-                              {typeof group.member_count === 'number' && group.member_count > 0 && (
-                                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-500">
-                                  <Users size={12} />
-                                  {group.member_count.toLocaleString('pt-BR')} membros
-                                </div>
-                              )}
-                            </div>
+                      : sortedGroups.map((group) => {
+                          const hasInvite = Boolean(group.invite_link && group.invite_link !== '#');
 
-                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-cta)] px-3.5 py-2 text-xs font-bold text-white transition-colors group-hover:bg-[var(--color-cta-dark)]">
-                              Entrar
-                              <ArrowRight size={14} />
-                            </span>
-                          </a>
-                        ))}
+                          return (
+                            <a
+                              key={group.group_jid}
+                              href={hasInvite ? group.invite_link || '#' : undefined}
+                              target={hasInvite ? '_blank' : undefined}
+                              rel={hasInvite ? 'noreferrer' : undefined}
+                              onClick={(event) => {
+                                if (!hasInvite) {
+                                  event.preventDefault();
+                                  return;
+                                }
+                                trackWhatsAppClick();
+                                closeWhatsAppGroupsModal();
+                              }}
+                              className={`group flex items-center justify-between gap-3 rounded-[22px] border px-4 py-4 transition-all ${
+                                hasInvite
+                                  ? 'border-slate-200 bg-slate-50 hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/60'
+                                  : 'cursor-default border-slate-200 bg-slate-50/70 opacity-80'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold leading-snug text-slate-900">
+                                  {group.public_title || group.subject || 'Grupo oficial'}
+                                </div>
+                                <div className="mt-1 text-xs leading-relaxed text-slate-500">
+                                  {group.public_description || 'Receba ofertas e promoções direto no WhatsApp.'}
+                                </div>
+                              </div>
+
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold ${
+                                  hasInvite
+                                    ? 'bg-[var(--color-cta)] text-white transition-colors group-hover:bg-[var(--color-cta-dark)]'
+                                    : 'border border-slate-200 bg-white text-slate-500'
+                                }`}
+                              >
+                                {hasInvite ? 'Entrar' : 'Em breve'}
+                                {hasInvite ? <ArrowRight size={14} /> : null}
+                              </span>
+                            </a>
+                          );
+                        })}
                   </div>
                 </div>
 
-                <div className="border-t border-slate-100 px-4 py-4 md:px-5">
-                  <Link
-                    to={SITE_INFO.whatsappHubPath}
-                    onClick={closeWhatsAppGroupsModal}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-                  >
-                    Ver todas as comunidades
-                    <ExternalLink size={15} />
-                  </Link>
-                </div>
+                {SITE_INFO.telegramUrl && (
+                  <div className="border-t border-slate-100 px-4 py-4 md:px-5">
+                    <a
+                      href={SITE_INFO.telegramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={closeWhatsAppGroupsModal}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563eb] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1d4ed8]"
+                    >
+                      Nosso grupo no Telegram
+                      <ExternalLink size={15} />
+                    </a>
+                  </div>
+                )}
               </motion.div>
             </div>
           </>
@@ -199,14 +211,111 @@ export function useWhatsAppGroupsModal() {
   return context;
 }
 
+function mergeGroupsWithCatalog(groups: PublicWhatsappGroup[]) {
+  const catalog = buildFallbackGroups();
+  const realGroups = Array.isArray(groups) ? groups : [];
+  const byKey = new Map<string, PublicWhatsappGroup>();
+
+  for (const group of catalog) {
+    byKey.set(String(group.category_slug || group.group_jid), group);
+  }
+
+  for (const group of realGroups) {
+    const key = String(group.category_slug || group.group_jid);
+    const previous = byKey.get(key);
+    byKey.set(key, {
+      ...previous,
+      ...group,
+      public_title: previous?.public_title || group.public_title || group.subject,
+      public_description: previous?.public_description || group.public_description || null,
+      invite_link: group.invite_link || previous?.invite_link || null,
+    });
+  }
+
+  return Array.from(byKey.values());
+}
+
 function buildFallbackGroups(): PublicWhatsappGroup[] {
   return [
+    {
+      group_jid: 'fitness',
+      subject: 'Grupo de Ofertas Fitness',
+      public_title: 'Grupo de Ofertas Fitness',
+      public_description: 'Achados de esportes, suplementos e bem-estar.',
+      invite_link: '#',
+      category_slug: 'esportes-e-lazer',
+      display_order: 2,
+    },
+    {
+      group_jid: 'casa',
+      subject: 'Grupo de Ofertas Casa',
+      public_title: 'Grupo de Ofertas Casa',
+      public_description: 'Ofertas de casa, cozinha e organização.',
+      invite_link: '#',
+      category_slug: 'casa-e-decoracao',
+      display_order: 3,
+    },
+    {
+      group_jid: 'eletro',
+      subject: 'Grupo de Ofertas Eletro',
+      public_title: 'Grupo de Ofertas Eletro',
+      public_description: 'Promoções de eletrônicos e utilidades tech.',
+      invite_link: '#',
+      category_slug: 'eletronicos',
+      display_order: 4,
+    },
+    {
+      group_jid: 'auto',
+      subject: 'Grupo de Ofertas Auto',
+      public_title: 'Grupo de Ofertas Auto',
+      public_description: 'Achados de automotivo e acessórios.',
+      invite_link: '#',
+      category_slug: 'automotivo',
+      display_order: 5,
+    },
+    {
+      group_jid: 'baby',
+      subject: 'Grupo de Ofertas Baby',
+      public_title: 'Grupo de Ofertas Baby',
+      public_description: 'Ofertas para bebês e infância.',
+      invite_link: '#',
+      category_slug: 'bebes',
+      display_order: 7,
+    },
+    {
+      group_jid: 'elas',
+      subject: 'Grupo de Ofertas Elas',
+      public_title: 'Grupo de Ofertas Elas',
+      public_description: 'Moda, beleza, acessórios e seleções com forte apelo visual e promocional.',
+      invite_link: '#',
+      category_slug: 'moda-e-acessorios',
+      display_order: 6,
+    },
+    {
+      group_jid: 'pet',
+      subject: 'Grupo de Ofertas Pet',
+      public_title: 'Grupo de Ofertas Pet',
+      public_description: 'Ração, acessórios e promoções para pets.',
+      invite_link: '#',
+      category_slug: 'pet',
+      display_order: 8,
+    },
+    {
+      group_jid: 'pesca',
+      subject: 'Grupo de Ofertas Pesca',
+      public_title: 'Grupo de Ofertas Pesca',
+      public_description: 'Equipamentos, acessórios e oportunidades do nicho pesca e outdoor.',
+      invite_link: '#',
+      category_slug: 'pesca',
+      display_order: 9,
+    },
     {
       group_jid: 'geral',
       subject: 'Grupo de Ofertas Geral',
       public_title: 'Grupo de Ofertas Geral',
-      public_description: 'As melhores promoções do dia em um só lugar.',
+      public_description: 'Receba ofertas de várias categorias com links, cupons e alertas rápidos.',
       invite_link: SITE_INFO.whatsappUrl,
+      category_slug: 'geral',
       display_order: 1,
     },
   ];

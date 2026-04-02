@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS banners (
   image_url TEXT NOT NULL,
   image_mobile_url TEXT,
   target_url TEXT,
-  position TEXT NOT NULL CHECK (position IN ('home_top', 'feed_inline', 'sidebar', 'mobile_bottom')),
+  position TEXT NOT NULL CHECK (position IN ('home_top', 'hero_feature', 'feed_inline', 'sidebar', 'mobile_bottom')),
   active BOOLEAN DEFAULT true,
   order_index INTEGER DEFAULT 0,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),

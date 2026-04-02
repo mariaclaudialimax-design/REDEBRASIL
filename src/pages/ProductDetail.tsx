@@ -179,14 +179,14 @@ export function ProductDetail() {
 
   if (loading || !product) {
     return (
-      <div className="min-h-screen bg-[#f9f9f9] flex items-center justify-center">
+      <div className="min-h-screen bg-[#f5f5f5] flex items-center justify-center">
         <div className="h-10 w-10 rounded-full border-4 border-[#ece8df] border-t-blue-600 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f9f9f9]">
+    <div className="min-h-screen bg-[#f5f5f5]">
       {seoData && (
         <Helmet>
           <title>{seoData.title}</title>
@@ -220,7 +220,7 @@ export function ProductDetail() {
                 {product.name}
               </h1>
 
-              <div className="mt-3 flex items-end gap-2 text-slate-900">
+              <div className="mt-3 flex items-end gap-0.5 text-slate-900">
                 <span className="text-sm md:text-base font-semibold">R$</span>
                 <span className="text-[28px] md:text-[40px] leading-none font-semibold tracking-tight">
                   {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}

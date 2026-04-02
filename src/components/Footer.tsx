@@ -115,7 +115,7 @@ export function Footer() {
               <span className="text-sm font-semibold text-slate-800 uppercase tracking-tight">100% Seguro</span>
             </div>
             <p className="text-slate-500 text-[11px] leading-relaxed">
-              O RedeBrasilOfertas faz curadoria de ofertas. A compra acontece na loja parceira, com segurança da plataforma de destino.
+              O RedeBrasilOfertas faz seleção de ofertas. A compra acontece na loja parceira, com segurança da plataforma de destino.
             </p>
           </div>
         </div>

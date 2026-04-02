@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { supabase } from '@/src/lib/supabase';
 import { Search, Ticket, Zap } from 'lucide-react';
 import { CouponCard } from '@/src/components/CouponCard';
 
@@ -25,11 +24,6 @@ function normalizeText(value: string) {
     .trim();
 }
 
-function isCouponWithCode(code: string) {
-  const normalized = String(code || '').trim().toUpperCase();
-  return normalized.length > 0 && normalized !== 'ATIVAR OFERTA';
-}
-
 export function Coupons() {
   const [coupons, setCoupons] = useState<CouponRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,9 +33,13 @@ export function Coupons() {
   useEffect(() => {
     async function fetchCoupons() {
       setLoading(true);
-      const { data, error } = await supabase.from('coupons').select('*').order('created_at', { ascending: false });
-      if (!error && data) {
-        setCoupons((data as CouponRow[]) || []);
+      try {
+        const response = await fetch('/api/public-coupons?limit=100');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Falha ao carregar cupons.');
+        setCoupons((payload?.coupons as CouponRow[]) || []);
+      } catch (_error) {
+        setCoupons([]);
       }
       setLoading(false);
     }
@@ -73,7 +71,7 @@ export function Coupons() {
     <div className="mx-auto w-full max-w-[1240px] space-y-5 py-2 md:space-y-6 md:py-4">
       <Helmet>
         <title>Cupons quentes | Rede Brasil Ofertas</title>
-        <meta name="description" content="Cupons e ofertas com ativação rápida para clicar e economizar." />
+        <meta name="description" content="Cupons e ofertas com ativacao rapida para clicar e economizar." />
         <link rel="canonical" href={`${window.location.origin}/cupons`} />
       </Helmet>
 
@@ -88,7 +86,7 @@ export function Coupons() {
           </div>
           <div className="inline-flex items-center gap-1 rounded-full border border-[#d7e6f8] bg-[#eef5ff] px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8]">
             <Ticket size={12} />
-            {filteredCoupons.length} disponíveis
+            {filteredCoupons.length} disponiveis
           </div>
         </div>
 
@@ -98,7 +96,7 @@ export function Coupons() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar loja, cupom ou benefício"
+            placeholder="Buscar loja, cupom ou beneficio"
             className="h-11 w-full rounded-xl border border-slate-200 bg-[#f8fafc] pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors focus:border-[#90b7e9] focus:bg-white"
           />
         </div>

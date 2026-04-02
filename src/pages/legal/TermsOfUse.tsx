@@ -35,7 +35,7 @@ export function TermsOfUse() {
           <section>
             <h2 className="text-xl font-bold text-gray-900 mb-4">2. Natureza do Serviço</h2>
             <p>
-              O RedeBrasilOfertas é um portal de curadoria de promoções. Atuamos como intermediadores, divulgando
+              O RedeBrasilOfertas é um portal de divulgação de promoções. Atuamos como intermediadores, divulgando
               ofertas de lojas parceiras.
             </p>
             <p>

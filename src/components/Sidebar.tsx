@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Copy, ExternalLink, Flame, MessageCircle, Store, Ticket, TrendingUp, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BannerRenderer } from './BannerRenderer';
-import { supabase } from '@/src/lib/supabase';
 import { useWhatsAppGroupsModal } from './WhatsAppGroupsModal';
 
 type CouponItem = {
@@ -31,29 +30,15 @@ export const Sidebar = React.memo(function Sidebar() {
 
   useEffect(() => {
     async function loadCoupons() {
-      const { data, error } = await supabase
-        .from('coupons')
-        .select('id,title,description,store,platform,code,discount_value,affiliate_url,created_at')
-        .order('created_at', { ascending: false })
-        .limit(20);
-
-      if (error) {
-        console.error('[Sidebar] coupon load error:', error.message);
+      try {
+        const response = await fetch('/api/public-coupons?featured=1&limit=3');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Falha ao carregar cupons.');
+        setCoupons(Array.isArray(payload?.coupons) ? (payload.coupons as CouponItem[]) : []);
+      } catch (error: any) {
+        console.error('[Sidebar] coupon load error:', error?.message || error);
         setCoupons([]);
-        return;
       }
-
-      const rows = Array.isArray(data) ? (data as CouponItem[]) : [];
-      const sorted = rows
-        .filter((item) => item.affiliate_url)
-        .sort((a, b) => {
-          const byDiscount = getDiscountScore(b.discount_value) - getDiscountScore(a.discount_value);
-          if (byDiscount !== 0) return byDiscount;
-          return (b.created_at || '').localeCompare(a.created_at || '');
-        })
-        .slice(0, 3);
-
-      setCoupons(sorted);
     }
 
     loadCoupons();
@@ -137,7 +122,7 @@ export const Sidebar = React.memo(function Sidebar() {
                       {formatBenefit(coupon.discount_value)}
                     </span>
                     <span className="text-[10px] font-semibold text-slate-500">
-                      {isCodeCoupon(coupon.code) ? 'Copiar codigo' : 'Ativar oferta'}
+                      {isCodeCoupon(coupon.code) ? 'Copiar código' : 'Ativar oferta'}
                     </span>
                   </div>
                 </button>
@@ -159,7 +144,7 @@ export const Sidebar = React.memo(function Sidebar() {
             <h3 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-slate-800">Lojas rápidas</h3>
           </div>
           <p className="mb-3 text-xs leading-relaxed text-slate-500">
-            Clique em uma marca para abrir a home ja filtrada pela loja.
+            Clique em uma marca para abrir a home já filtrada pela loja.
           </p>
           <div className="grid grid-cols-1 gap-2">
             {PARTNER_STORES.map((store) => (
@@ -269,15 +254,6 @@ export const Sidebar = React.memo(function Sidebar() {
   );
 });
 
-function getDiscountScore(rawValue: string | undefined) {
-  const clean = String(rawValue || '').replace(',', '.');
-  const percentMatch = clean.match(/(\d{1,2}(?:\.\d+)?)\s*%/);
-  if (percentMatch) return Number(percentMatch[1]);
-  const brlMatch = clean.match(/R\$\s*([\d.]+)/i);
-  if (brlMatch) return Number(brlMatch[1]) / 4;
-  return 0;
-}
-
 function isCodeCoupon(code: string | undefined) {
   const raw = String(code || '').trim().toUpperCase();
   return raw.length > 0 && raw !== 'ATIVAR OFERTA';
@@ -286,9 +262,11 @@ function isCodeCoupon(code: string | undefined) {
 function formatBenefit(rawValue: string | undefined) {
   const clean = String(rawValue || '').trim();
   if (!clean) return 'Oferta ativa';
-  const percentMatch = clean.match(/(\d{1,2})\s*%/);
+  const percentMatch = clean.match(/(\d{1,3})\s*%/);
   if (percentMatch) return `${percentMatch[1]}% OFF`;
   const moneyMatch = clean.match(/R\$\s*([\d.,]+)/i);
   if (moneyMatch) return `R$ ${moneyMatch[1]}`;
   return clean;
 }
+
+

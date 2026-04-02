@@ -70,16 +70,20 @@ export function BannersTab() {
     else setUploadingImage(true);
     try {
       const compressedBlob = await compressImage(file);
-      const fileName = `banners/${Date.now()}_${Math.random().toString(36).substring(7)}.webp`;
-      const { error: uploadError } = await supabase.storage.from('images').upload(fileName, compressedBlob, {
-        contentType: 'image/webp',
-        upsert: false,
+      const uploadFile = new File([compressedBlob], `${file.name.replace(/\.[^.]+$/, '') || 'banner'}.webp`, {
+        type: 'image/webp',
       });
-      if (uploadError) throw uploadError;
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('images').getPublicUrl(fileName);
-      setEditingBanner((prev) => (prev ? { ...prev, [targetField]: publicUrl } : null));
+      const body = new FormData();
+      body.append('file', uploadFile);
+      body.append('folder', 'banners');
+
+      const response = await fetch('/api/upload-image', {
+        method: 'POST',
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Falha no upload');
+      setEditingBanner((prev) => (prev ? { ...prev, [targetField]: result.url } : null));
     } catch (err: any) {
       alert('Erro no upload: ' + err.message);
     } finally {
@@ -98,7 +102,7 @@ export function BannersTab() {
         image_url: editingBanner.image_url,
         image_mobile_url: editingBanner.image_mobile_url || null,
         target_url: editingBanner.target_url || null,
-        position: editingBanner.position || 'home_top',
+        position: editingBanner.position || 'hero_feature',
         active: editingBanner.active ?? true,
         order_index: editingBanner.order_index || 0,
       };
@@ -157,7 +161,7 @@ export function BannersTab() {
         </div>
         <button
           onClick={() => {
-            setEditingBanner({ position: 'home_top', active: true, order_index: 0 });
+            setEditingBanner({ position: 'hero_feature', active: true, order_index: 0 });
             setImageSourceMode('upload');
             setIsModalOpen(true);
           }}
@@ -181,7 +185,7 @@ export function BannersTab() {
               <div className="p-3 space-y-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 line-clamp-1">{banner.title}</h3>
-                  <p className="text-xs text-slate-500">{banner.position}</p>
+                  <p className="text-xs text-slate-500">{formatBannerPosition(banner.position)}</p>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -237,9 +241,9 @@ export function BannersTab() {
                 <Field label="Título" value={editingBanner?.title || ''} onChange={(v) => setEditingBanner({ ...editingBanner, title: v })} required />
                 <SelectField
                   label="Posição"
-                  value={editingBanner?.position || 'home_top'}
+                  value={editingBanner?.position || 'hero_feature'}
                   onChange={(v) => setEditingBanner({ ...editingBanner, position: v as any })}
-                  options={['home_top', 'feed_inline', 'sidebar', 'mobile_bottom']}
+                  options={['hero_feature', 'home_top', 'feed_inline', 'sidebar', 'mobile_bottom']}
                 />
 
                 <div className="ui-card-muted p-3 space-y-3">
@@ -339,6 +343,18 @@ function Field({
   );
 }
 
+const BANNER_POSITION_LABELS: Record<string, string> = {
+  hero_feature: 'Hero em destaque',
+  home_top: 'Topo da home',
+  feed_inline: 'Entre ofertas do feed',
+  sidebar: 'Sidebar',
+  mobile_bottom: 'Faixa mobile inferior',
+};
+
+function formatBannerPosition(position: string) {
+  return BANNER_POSITION_LABELS[position] || position;
+}
+
 function SelectField({
   label,
   value,
@@ -360,7 +376,7 @@ function SelectField({
       >
         {options.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {formatBannerPosition(option)}
           </option>
         ))}
       </select>

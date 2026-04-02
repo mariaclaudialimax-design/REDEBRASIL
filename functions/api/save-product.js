@@ -2,6 +2,16 @@ import { createClient } from '@supabase/supabase-js';
 import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct } from './category-utils.js';
 import { buildDispatchQueueItems, enqueueDispatchQueueItems } from './_dispatch-queue.js';
 import { getActiveWhatsappTargets, normalizeCategorySlug, resolveWhatsappTargetsForCategory } from './_whatsapp-admin.js';
+import { bumpProductsCacheVersion } from './cache-utils.js';
+
+const R2_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
+async function sha256Hex(buffer) {
+  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 async function captureRemoteImageIfNeeded(env, supabase, productData) {
   if (!productData.image_url || productData.image_url.includes(env.SUPABASE_URL) || productData.image_url.includes('pub-')) {
@@ -18,10 +28,16 @@ async function captureRemoteImageIfNeeded(env, supabase, productData) {
     const contentType = imageRes.headers.get('content-type') || 'image/jpeg';
     const ext = contentType.split('/')[1] || 'jpg';
     const arrayBuffer = await imageRes.arrayBuffer();
-    const fileName = `remote/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const hash = (await sha256Hex(arrayBuffer)).slice(0, 20);
+    const fileName = `remote/${hash}.${ext}`;
 
     if (env.IMAGES_BUCKET && env.R2_PUBLIC_DOMAIN) {
-      await env.IMAGES_BUCKET.put(fileName, arrayBuffer, { httpMetadata: { contentType } });
+      await env.IMAGES_BUCKET.put(fileName, arrayBuffer, {
+        httpMetadata: {
+          contentType,
+          cacheControl: R2_CACHE_CONTROL,
+        },
+      });
       productData.image_url = `${String(env.R2_PUBLIC_DOMAIN || '').replace(/\/$/, '')}/${fileName}`;
       return;
     }
@@ -175,6 +191,7 @@ export async function onRequestPost(context) {
     const productToSave = id ? { ...productData, id } : productData;
     const { data: product, error: saveError } = await supabase.from('products').upsert([productToSave], { onConflict: 'id' }).select().single();
     if (saveError) throw saveError;
+    await bumpProductsCacheVersion(env);
 
     const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
     const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');

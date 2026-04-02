@@ -38,7 +38,7 @@ export function Disclaimer() {
           <section>
             <h2 className="text-xl font-bold text-gray-900 mb-4">2. Isenção de Responsabilidade</h2>
             <p>
-              Publicamos ofertas com objetivo informativo. Apesar do cuidado com a curadoria, não garantimos disponibilidade,
+              Publicamos ofertas com objetivo informativo. Apesar do cuidado com a seleção, não garantimos disponibilidade,
               preço final, desempenho ou qualidade dos itens ofertados por terceiros.
             </p>
           </section>

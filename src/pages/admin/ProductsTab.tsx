@@ -37,6 +37,42 @@ async function queryWithTimeout<T>(promise: Promise<T>, ms: number, message: str
   }
 }
 
+const compressImage = (file: File): Promise<Blob> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target?.result as string;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 1600;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > MAX_WIDTH) {
+          height = Math.round((height * MAX_WIDTH) / width);
+          width = MAX_WIDTH;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas indisponivel'));
+
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error('Falha ao comprimir imagem'))),
+          'image/webp',
+          0.84
+        );
+      };
+      img.onerror = (error) => reject(error);
+    };
+    reader.onerror = (error) => reject(error);
+  });
+
 export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,18 +178,22 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   async function processFile(file: File) {
     setUploading(true);
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `products/${fileName}`;
+      const compressedBlob = await compressImage(file);
+      const uploadFile = new File([compressedBlob], `${file.name.replace(/\.[^.]+$/, '') || 'product'}.webp`, {
+        type: 'image/webp',
+      });
+      const body = new FormData();
+      body.append('file', uploadFile);
+      body.append('folder', 'products');
 
-      const { error: uploadError } = await supabase.storage.from('images').upload(filePath, file);
-      if (uploadError) throw uploadError;
+      const response = await fetch('/api/upload-image', {
+        method: 'POST',
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Falha no upload');
 
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('images').getPublicUrl(filePath);
-
-      setEditingProduct({ ...editingProduct, image_url: publicUrl });
+      setEditingProduct({ ...editingProduct, image_url: result.url });
     } catch (err: any) {
       alert('Erro no upload: ' + err.message);
     } finally {

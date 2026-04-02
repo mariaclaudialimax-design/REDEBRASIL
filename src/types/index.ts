@@ -84,7 +84,7 @@ export interface Banner {
   image_url: string;
   image_mobile_url?: string;
   target_url?: string;
-  position: 'home_top' | 'feed_inline' | 'sidebar' | 'mobile_bottom';
+  position: 'home_top' | 'hero_feature' | 'feed_inline' | 'sidebar' | 'mobile_bottom';
   active: boolean;
   order_index: number;
   created_at: string;

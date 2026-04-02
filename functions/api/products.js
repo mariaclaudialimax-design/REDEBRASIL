@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { getCacheBinding, getProductsCacheVersion } from './cache-utils.js';
 
 function platformPatterns(input) {
   const value = String(input || '').toLowerCase().trim();
@@ -36,9 +37,35 @@ export async function onRequestGet(context) {
   const page = Math.max(parseInt(url.searchParams.get('page') || '1'), 1);
   const offset = (page - 1) * limit;
   const selectFields = 'id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,created_at';
+  const cacheVersion = await getProductsCacheVersion(env);
+  const kv = getCacheBinding(env);
+  const cacheKey = [
+    'products',
+    cacheVersion,
+    platform || 'all',
+    category || 'all',
+    search || 'all',
+    page,
+    limit,
+  ].join(':');
 
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_KEY);
   try {
+    if (kv?.get) {
+      const cached = await kv.get(cacheKey);
+      if (cached) {
+        return new Response(cached, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=20, s-maxage=90, stale-while-revalidate=300',
+            'X-Cache': 'HIT',
+            'X-Cache-Version': cacheVersion,
+          },
+        });
+      }
+    }
+
     let query = supabase
       .from('products')
       .select(selectFields)
@@ -71,11 +98,18 @@ export async function onRequestGet(context) {
           .slice(offset, offset + limit)
       : (data || []);
 
-    return new Response(JSON.stringify({ data: filteredData, total: filteredData.length, from_cache: false }), {
+    const payload = JSON.stringify({ data: filteredData, total: filteredData.length, from_cache: false });
+    if (kv?.put) {
+      await kv.put(cacheKey, payload, { expirationTtl: 120 });
+    }
+
+    return new Response(payload, {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=30, s-maxage=60'
+        'Cache-Control': 'public, max-age=20, s-maxage=90, stale-while-revalidate=300',
+        'X-Cache': 'MISS',
+        'X-Cache-Version': cacheVersion,
       }
     });
 

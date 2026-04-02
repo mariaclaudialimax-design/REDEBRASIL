@@ -777,7 +777,7 @@ export async function getPublicWhatsappGroups(env) {
   const supabase = getSupabaseAdmin(env);
   const { data, error } = await supabase
     .from('whatsapp_groups')
-    .select('group_jid, subject, public_title, public_description, invite_link, logo_url, cover_url, category_slug, group_type, display_order, capacity_limit, capacity_current, member_count, is_default, tags')
+    .select('group_jid, subject, public_title, public_description, invite_link, invite_code, logo_url, cover_url, category_slug, group_type, display_order, capacity_limit, capacity_current, member_count, is_default, tags')
     .not('group_jid', 'ilike', 'preset-%')
     .eq('is_active', true)
     .eq('is_archived', false)
@@ -787,7 +787,54 @@ export async function getPublicWhatsappGroups(env) {
     .order('subject', { ascending: true });
 
   if (error) throw error;
-  return data || [];
+
+  const groups = Array.isArray(data) ? data : [];
+  if (!groups.length) return [];
+
+  const groupsNeedingInvite = groups.filter((group) => !sanitizeWhatsappInviteLink(group.invite_link) && !group.invite_code);
+
+  if (!groupsNeedingInvite.length) {
+    return groups.map((group) => ({
+      ...group,
+      invite_link: sanitizeWhatsappInviteLink(group.invite_link) || (group.invite_code ? `https://chat.whatsapp.com/${group.invite_code}` : null),
+    }));
+  }
+
+  const refreshedByGroup = new Map();
+
+  await Promise.all(
+    groupsNeedingInvite.map(async (group) => {
+      try {
+        const inviteCode = await fetchEvolutionInviteCode(env, group.group_jid);
+        if (!inviteCode) return;
+
+        const inviteLink = `https://chat.whatsapp.com/${inviteCode}`;
+        refreshedByGroup.set(group.group_jid, inviteLink);
+
+        await supabase
+          .from('whatsapp_groups')
+          .update({
+            invite_code: inviteCode,
+            invite_link: inviteLink,
+            last_sync_at: toIsoNow(),
+          })
+          .eq('group_jid', group.group_jid);
+      } catch (refreshError) {
+        console.warn('Failed to refresh public invite link:', group.group_jid, refreshError?.message || refreshError);
+      }
+    }),
+  );
+
+  return groups.map((group) => {
+    const refreshedInvite = refreshedByGroup.get(group.group_jid);
+    const storedInvite = sanitizeWhatsappInviteLink(group.invite_link);
+    const codeInvite = group.invite_code ? `https://chat.whatsapp.com/${group.invite_code}` : null;
+
+    return {
+      ...group,
+      invite_link: refreshedInvite || storedInvite || codeInvite || null,
+    };
+  });
 }
 
 export async function importParticipantsWithDelay(env, options) {

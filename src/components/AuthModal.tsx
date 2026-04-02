@@ -52,7 +52,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
   const handleGoogleLogin = () => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
     if (!clientId) {
-      setError('ConfiguraÃ§Ã£o do Google ausente. Adicione VITE_GOOGLE_CLIENT_ID.');
+      setError('Configuração do Google ausente. Adicione VITE_GOOGLE_CLIENT_ID.');
       return;
     }
     const redirectUri = `${window.location.origin}/api/auth/callback`;
@@ -71,10 +71,10 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
 
     try {
       const normalizedEmail = email.trim().toLowerCase();
-      console.log('Verificando existÃªncia do e-mail:', normalizedEmail);
+      console.log('Verificando existência do e-mail:', normalizedEmail);
       
       // Verificamos se o e-mail existe na tabela profiles
-      // Importante: a tabela profiles deve ter uma polÃ­tica SELECT pÃºblica
+      // Importante: a tabela profiles deve ter uma política SELECT pública
       const { data, error: profileError } = await supabase
         .from('profiles')
         .select('id, email')
@@ -83,20 +83,20 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
 
       if (profileError) {
         console.error('Erro ao verificar perfil:', profileError);
-        // Se houver erro de permissÃ£o ou outro, tentamos prosseguir para login por padrÃ£o
-        // para evitar que usuÃ¡rios existentes fiquem presos no registro
+        // Se houver erro de permissão ou outro, tentamos prosseguir para login por padrão
+        // para evitar que usuários existentes fiquem presos no registro
         setStep('login');
       } else if (data) {
-        console.log('UsuÃ¡rio encontrado no profiles:', data);
+        console.log('Usuário encontrado no profiles:', data);
         // Se encontrou o perfil, vai para a tela de login (pedir senha)
         setStep('login');
       } else {
-        console.log('UsuÃ¡rio nÃ£o encontrado no profiles, indo para registro');
-        // Se nÃ£o encontrar no perfil, Ã© um usuÃ¡rio novo
+        console.log('Usuário não encontrado no profiles, indo para registro');
+        // Se não encontrar no perfil, é um usuário novo
         setStep('register');
       }
     } catch (err) {
-      console.error('Erro inesperado na verificaÃ§Ã£o:', err);
+      console.error('Erro inesperado na verificação:', err);
       setStep('login'); // Fallback para login em caso de erro fatal
     } finally {
       setLoading(false);
@@ -105,11 +105,11 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
 
   const handleSignUp = async () => {
     if (password !== confirmPassword) {
-      setError('As senhas nÃ£o coincidem');
+      setError('As senhas não coincidem');
       return;
     }
     if (!agreed) {
-      setError('VocÃª precisa aceitar os termos');
+      setError('Você precisa aceitar os termos');
       return;
     }
 
@@ -129,7 +129,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
     if (signUpError) {
       setError(signUpError.message);
     } else if (signUpData.user) {
-      // Criamos o perfil manualmente para garantir que a verificaÃ§Ã£o de e-mail funcione depois
+      // Criamos o perfil manualmente para garantir que a verificação de e-mail funcione depois
       await supabase.from('profiles').upsert({
         id: signUpData.user.id,
         email: normalizedEmail,
@@ -171,7 +171,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
       setError('Senha incorreta ou erro ao entrar. Verifique se seu e-mail foi confirmado.');
     } else if (signInData.user) {
       // Garantir que o perfil existe no banco ao logar
-      // Isso ajuda a sincronizar usuÃ¡rios antigos que nÃ£o tinham registro no profiles
+      // Isso ajuda a sincronizar usuários antigos que não tinham registro no profiles
       await supabase.from('profiles').upsert({
         id: signInData.user.id,
         email: email.trim().toLowerCase(),
@@ -255,7 +255,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 className="text-center"
               >
                 <h2 className="mb-4 text-xl font-semibold leading-tight text-slate-950">
-                  Libere o seu acesso gratuito e <br /> ilimitado Ã s melhores promoÃ§Ãµes
+                  Libere o seu acesso gratuito e <br /> ilimitado às melhores promoções
                 </h2>
 
                 <p className="mb-6 text-sm leading-relaxed text-slate-600">
@@ -284,8 +284,8 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 </button>
 
                 <p className="text-[11px] font-medium text-slate-400">
-                  Ao continuar, vocÃª concorda com os <br />
-                  <a href="/termos-de-uso" className="underline">Termos de uso</a> e <a href="/politica-de-privacidade" className="underline">PolÃ­tica de privacidade</a>
+                  Ao continuar, você concorda com os <br />
+                  <a href="/termos-de-uso" className="underline">Termos de uso</a> e <a href="/politica-de-privacidade" className="underline">Política de privacidade</a>
                 </p>
               </motion.div>
             )}
@@ -352,7 +352,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢"
+                      placeholder="••••••••"
                       className="h-14 w-full rounded-xl border border-slate-200 bg-white px-5 font-bold text-slate-800 outline-none focus:border-blue-300 focus:bg-white"
                     />
                     <button 
@@ -370,7 +370,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                         type={showPassword ? 'text' : 'password'}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢Ã¢â‚¬Â¢"
+                        placeholder="••••••••"
                         className="h-14 w-full rounded-xl border border-slate-200 bg-white px-5 font-bold text-slate-800 outline-none focus:border-blue-300 focus:bg-white"
                       />
                     </div>
@@ -392,7 +392,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                         className="mt-1 w-5 h-5 rounded border-2 border-gray-200 text-primary focus:ring-primary" 
                       />
                       <span className="text-[11px] text-gray-500 font-medium leading-tight">
-                        Confirmo que li, aceito e concordo com os <a href="/termos-de-uso" className="underline font-bold text-gray-900">Termos de uso</a> e a <a href="/politica-de-privacidade" className="underline font-bold text-gray-900">PolÃ­tica de privacidade</a> da Rede Brasil Ofertas.
+                        Confirmo que li, aceito e concordo com os <a href="/termos-de-uso" className="underline font-bold text-gray-900">Termos de uso</a> e a <a href="/politica-de-privacidade" className="underline font-bold text-gray-900">Política de privacidade</a> da Rede Brasil Ofertas.
                       </span>
                     </label>
                   )}
@@ -420,8 +420,8 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 </div>
                 <h2 className="text-2xl font-black text-gray-900 mb-4">Confirme seu email</h2>
                 <p className="text-gray-500 font-medium mb-8 leading-relaxed">
-                  OlÃ¡! Tudo bem por aÃ­? Esperamos que sim!<br /><br />
-                  Para ativarmos a sua conta na <strong>Rede Brasil Ofertas</strong>, precisamos que vocÃª confirme o seu endereÃ§o de email: <strong>{email}</strong>
+                  Olá! Tudo bem por aí? Esperamos que sim!<br /><br />
+                  Para ativarmos a sua conta na <strong>Rede Brasil Ofertas</strong>, precisamos que você confirme o seu endereço de email: <strong>{email}</strong>
                 </p>
                 <div className="mb-8 rounded-xl bg-yellow-50 p-4">
                   <p className="text-xs text-yellow-700 font-bold">

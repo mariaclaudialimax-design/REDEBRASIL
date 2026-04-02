@@ -7,7 +7,10 @@ export async function onRequestGet(context) {
 
   // Fonte de verdade dos banners: Supabase.
   // Evitamos KV para impedir desincronizacao entre painel e site ao vivo.
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+  const supabase = createClient(
+    env.SUPABASE_URL,
+    env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_KEY,
+  );
 
   try {
     let query = supabase
@@ -28,10 +31,7 @@ export async function onRequestGet(context) {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-        Pragma: 'no-cache',
-        Expires: '0',
-        'Surrogate-Control': 'no-store',
+        'Cache-Control': 'no-store',
       },
     });
   } catch (err) {

@@ -1,26 +1,29 @@
-import { createClient } from '@supabase/supabase-js';
+﻿import { createClient } from '@supabase/supabase-js';
+import { getCacheBinding, getProductsCacheVersion } from './cache-utils.js';
 
 export async function onRequestGet(context) {
   const { env } = context;
-  
-  // 1. Try KV for ultra-fast response
-  if (env.PRODUCT_CACHE) {
-    const cached = await env.PRODUCT_CACHE.get('available_platforms');
-    if (cached) {
-      return new Response(cached, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Cache': 'HIT'
-        }
-      });
-    }
-  }
-
-  // 2. Fallback to Supabase
+  const kv = getCacheBinding(env);
+  const cacheVersion = await getProductsCacheVersion(env);
+  const cacheKey = `available_platforms:${cacheVersion}`;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
   try {
+    if (kv?.get) {
+      const cached = await kv.get(cacheKey);
+      if (cached) {
+        return new Response(cached, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=900',
+            'X-Cache': 'HIT',
+            'X-Cache-Version': cacheVersion,
+          }
+        });
+      }
+    }
+
     const { data: platforms, error: pError } = await supabase
       .from('products')
       .select('platform')
@@ -28,18 +31,22 @@ export async function onRequestGet(context) {
 
     if (pError) throw pError;
 
-    const uniquePlatforms = Array.from(new Set(platforms.map(p => p.platform)));
+    const uniquePlatforms = Array.from(
+      new Set((platforms || []).map((p) => p.platform).filter(Boolean))
+    );
+    const payload = JSON.stringify(uniquePlatforms);
 
-    // Background update if KV exists
-    if (env.PRODUCT_CACHE) {
-        await env.PRODUCT_CACHE.put('available_platforms', JSON.stringify(uniquePlatforms));
+    if (kv?.put) {
+      await kv.put(cacheKey, payload, { expirationTtl: 900 });
     }
 
-    return new Response(JSON.stringify(uniquePlatforms), {
+    return new Response(payload, {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=6000, s-maxage=6000'
+        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=900',
+        'X-Cache': 'MISS',
+        'X-Cache-Version': cacheVersion,
       }
     });
 

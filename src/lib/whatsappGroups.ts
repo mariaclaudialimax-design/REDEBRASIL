@@ -17,11 +17,13 @@ export type PublicWhatsappGroup = {
 };
 
 export async function getPublicWhatsappGroups() {
-  const response = await fetch('/api/public-whatsapp-groups');
+  const response = await fetch('/api/public-whatsapp-groups', {
+    cache: 'no-store',
+  });
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(payload?.error || 'Falha ao carregar grupos publicos.');
+    throw new Error(payload?.error || 'Falha ao carregar grupos públicos.');
   }
 
   return payload?.groups || [];

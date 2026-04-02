@@ -188,7 +188,7 @@ function AppContent() {
         </>
       )}
 
-      <main className="flex-grow bg-[#F9F9F9]">
+      <main className="flex-grow bg-[#F5F5F5]">
         <RouteErrorBoundary>
           <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center text-slate-400 font-bold">Carregando...</div>}>
             <Routes>

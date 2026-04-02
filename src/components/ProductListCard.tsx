@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Product } from '@/src/types';
 import { AnimatePresence, motion } from 'motion/react';
@@ -12,7 +12,10 @@ interface ProductListCardProps {
 const fallbackImage =
   'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=500&auto=format&fit=crop';
 
-export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLabel = 'Ver oferta' }) => {
+export const ProductListCard: React.FC<ProductListCardProps> = memo(function ProductListCard({
+  product,
+  ctaLabel = 'Ver oferta',
+}: ProductListCardProps) {
   const [showShareMenu, setShowShareMenu] = useState(false);
   const productPath = `/${product.slug || product.id}`;
 
@@ -42,6 +45,8 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
             className="h-full w-full object-contain p-1 transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
             decoding="async"
+            fetchPriority="low"
+            sizes="(max-width: 768px) 80px, 96px"
             onError={(e) => {
               (e.target as HTMLImageElement).src = fallbackImage;
             }}
@@ -50,15 +55,15 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
 
         <div className="min-w-0 flex-1">
           <Link to={productPath} className="block">
-            <h3 className="line-clamp-2 capitalize text-[14px] md:text-[15px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-slate-700">
+            <h3 className="line-clamp-2 capitalize text-[14px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-slate-700 md:text-[15px]">
               {product.name}
             </h3>
           </Link>
 
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <div className="flex items-end gap-1 text-slate-900">
+            <div className="flex items-end gap-0.5 text-slate-900">
               <span className="text-[11px] font-semibold">R$</span>
-              <span className="text-[28px] md:text-[30px] leading-none font-semibold tracking-tight">
+              <span className="text-[28px] font-semibold leading-none tracking-tight md:text-[30px]">
                 {whole}
               </span>
               <span className="pb-0.5 text-[12px] font-semibold">,{cents}</span>
@@ -67,7 +72,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
 
           <div className="mt-1.5 flex items-center gap-1 text-[11px] md:text-xs">
             <span className="text-slate-500">Vendido por</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-slate-800 capitalize">
+            <span className="inline-flex items-center gap-1 font-semibold capitalize text-slate-800">
               {product.platform}
               <CheckCircle2 size={12} className="text-blue-500" />
             </span>
@@ -83,7 +88,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
               e.stopPropagation();
               setShowShareMenu((prev) => !prev);
             }}
-            className="ui-chip h-8 w-8 p-0 rounded-md hover:bg-[#f8f6f1]"
+            className="ui-chip h-8 w-8 rounded-md p-0 hover:bg-[#f8f6f1]"
             aria-label="Compartilhar oferta"
           >
             <Share2 size={14} />
@@ -103,12 +108,9 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      const text = `Oferta: ${product.name}\nR$ ${(product.price || 0).toLocaleString(
-                        'pt-BR',
-                        {
-                          minimumFractionDigits: 2,
-                        }
-                      )}\n${shareUrl}`;
+                      const text = `Oferta: ${product.name}\nR$ ${(product.price || 0).toLocaleString('pt-BR', {
+                        minimumFractionDigits: 2,
+                      })}\n${shareUrl}`;
                       window.open(
                         `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`,
                         '_blank'
@@ -146,4 +148,4 @@ export const ProductListCard: React.FC<ProductListCardProps> = ({ product, ctaLa
       </div>
     </motion.div>
   );
-};
+});

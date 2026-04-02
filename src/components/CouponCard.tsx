@@ -135,7 +135,7 @@ function isCodeCoupon(code: string) {
 
 function formatBenefit(rawBenefit: string, hasCopyableCode: boolean) {
   const clean = String(rawBenefit || '').replace(/\s+/g, ' ').trim();
-  const percentMatch = clean.match(/(\d{1,2})\s*%/);
+  const percentMatch = clean.match(/(\d{1,3})\s*%/);
   if (percentMatch) return `${percentMatch[1]}% OFF`;
   const currencyMatch = clean.match(/R\$\s*([\d.,]+)/i);
   if (currencyMatch) return `R$ ${currencyMatch[1]}`;
