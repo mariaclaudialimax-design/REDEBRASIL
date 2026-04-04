@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from './_email-audience.js';
 import { resolveCategory } from './category-utils.js';
+import { normalizeAbsoluteUrl } from './_image-url.js';
 import {
   canDispatchWithDelay,
   getActiveWhatsappTargets,
@@ -436,9 +437,13 @@ async function sendWhatsappDispatch(env, row) {
   const payload = row.payload || {};
   const product = payload.product || {};
   const groupJid = payload.group_jid || row.group_jid;
+  const imageUrl = normalizeAbsoluteUrl(product.image_url);
 
   if (!evolutionUrl || !env.EVOLUTION_API_KEY || !instanceName || !groupJid) {
     throw new Error('Destino do WhatsApp nao configurado.');
+  }
+  if (!imageUrl) {
+    throw new Error('Imagem do produto invalida para envio no WhatsApp.');
   }
 
   const message = buildWhatsappMessage(
@@ -458,7 +463,7 @@ async function sendWhatsappDispatch(env, row) {
       mediatype: 'image',
       mimetype: 'image/jpeg',
       caption: message,
-      media: product.image_url,
+      media: imageUrl,
       fileName: `${product.slug || product.id || 'produto'}.jpg`,
       linkPreview: true,
     }),
@@ -476,9 +481,13 @@ async function sendTelegramDispatch(env, settings, row) {
   const payload = row.payload || {};
   const product = payload.product || {};
   const chatId = payload.chat_id;
+  const imageUrl = normalizeAbsoluteUrl(product.image_url);
 
   if (!settings?.telegram_bot_token || !chatId) {
     throw new Error('Destino do Telegram nao configurado.');
+  }
+  if (!imageUrl) {
+    throw new Error('Imagem do produto invalida para envio no Telegram.');
   }
 
   const response = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/sendPhoto`, {
@@ -486,7 +495,7 @@ async function sendTelegramDispatch(env, settings, row) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       chat_id: chatId,
-      photo: product.image_url,
+      photo: imageUrl,
       caption: buildTelegramMessage(product, buildTrackedLink(payload.base_url, product, 't')),
       parse_mode: 'Markdown',
     }),
