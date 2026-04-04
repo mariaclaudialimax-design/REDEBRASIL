@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { resolveCategory } from './category-utils.js';
+import { normalizeAbsoluteUrl } from './_image-url.js';
 
 const DEFAULT_BASE_URL = 'https://redebrasilofertas.com.br';
 const MAX_PRODUCTS = 10000;
@@ -28,11 +29,7 @@ function xmlEscape(value) {
 }
 
 function toAbsoluteUrl(value, baseUrl) {
-  const raw = String(value || '').trim();
-  if (!raw) return '';
-  if (/^https?:\/\//i.test(raw)) return raw;
-  const normalized = raw.startsWith('/') ? raw : `/${raw}`;
-  return `${baseUrl}${normalized}`;
+  return normalizeAbsoluteUrl(value, baseUrl);
 }
 
 function toMoneyBRL(value) {

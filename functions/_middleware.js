@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { normalizeAbsoluteUrl } from './api/_image-url.js';
 
 const RESERVED_SINGLE_SEGMENT_ROUTES = new Set([
   'admin',
@@ -32,10 +33,7 @@ function shouldSkipSeo(pathname) {
 }
 
 function absoluteUrl(value, origin) {
-  const raw = String(value || '').trim();
-  if (!raw) return '';
-  if (/^https?:\/\//i.test(raw)) return raw;
-  return `${origin}${raw.startsWith('/') ? raw : `/${raw}`}`;
+  return normalizeAbsoluteUrl(value, origin);
 }
 
 function escapeHtml(value) {

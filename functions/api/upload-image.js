@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { buildPublicAssetUrl } from './_image-url.js';
 
 const R2_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
@@ -58,7 +59,7 @@ export async function onRequestPost(context) {
 
       return new Response(JSON.stringify({
         success: true,
-        url: `${String(env.R2_PUBLIC_DOMAIN).replace(/\/$/, '')}/${fileName}`,
+        url: buildPublicAssetUrl(env.R2_PUBLIC_DOMAIN, fileName),
         storage: 'r2',
       }), {
         status: 200,

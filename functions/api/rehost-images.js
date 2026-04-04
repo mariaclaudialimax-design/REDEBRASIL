@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { buildPublicAssetUrl, normalizeAbsoluteUrl } from './_image-url.js';
 
 export async function onRequestGet(context) {
   const { env } = context;
@@ -32,7 +33,10 @@ export async function onRequestGet(context) {
       try {
         console.log(`Processando: ${product.name}`);
         
-        const imageRes = await fetch(product.image_url, {
+        const currentImageUrl = normalizeAbsoluteUrl(product.image_url);
+        if (!currentImageUrl) throw new Error('URL de imagem vazia');
+
+        const imageRes = await fetch(currentImageUrl, {
            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36' }
         });
         
@@ -51,7 +55,7 @@ export async function onRequestGet(context) {
         });
 
         // Monta a URL final baseada no seu domínio público do R2
-        const newImageUrl = `${r2PublicUrl}/${fileName}`;
+        const newImageUrl = buildPublicAssetUrl(r2PublicUrl, fileName);
 
         // Atualiza no banco de dados
         const { error: updateError } = await supabase

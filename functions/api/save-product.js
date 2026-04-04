@@ -3,6 +3,7 @@ import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFrom
 import { buildDispatchQueueItems, enqueueDispatchQueueItems } from './_dispatch-queue.js';
 import { getActiveWhatsappTargets, normalizeCategorySlug, resolveWhatsappTargetsForCategory } from './_whatsapp-admin.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
+import { buildPublicAssetUrl, normalizeAbsoluteUrl } from './_image-url.js';
 
 const R2_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
@@ -14,12 +15,20 @@ async function sha256Hex(buffer) {
 }
 
 async function captureRemoteImageIfNeeded(env, supabase, productData) {
-  if (!productData.image_url || productData.image_url.includes(env.SUPABASE_URL) || productData.image_url.includes('pub-')) {
+  const normalizedInputImageUrl = normalizeAbsoluteUrl(productData.image_url);
+  if (!normalizedInputImageUrl) {
+    productData.image_url = '';
+    return;
+  }
+
+  productData.image_url = normalizedInputImageUrl;
+
+  if (normalizedInputImageUrl.includes(env.SUPABASE_URL) || normalizedInputImageUrl.includes('pub-')) {
     return;
   }
 
   try {
-    const imageRes = await fetch(productData.image_url, {
+    const imageRes = await fetch(normalizedInputImageUrl, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
     });
 
@@ -38,7 +47,7 @@ async function captureRemoteImageIfNeeded(env, supabase, productData) {
           cacheControl: R2_CACHE_CONTROL,
         },
       });
-      productData.image_url = `${String(env.R2_PUBLIC_DOMAIN || '').replace(/\/$/, '')}/${fileName}`;
+      productData.image_url = buildPublicAssetUrl(env.R2_PUBLIC_DOMAIN, fileName);
       return;
     }
 

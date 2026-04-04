@@ -1,4 +1,4 @@
-﻿import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Clock3, Copy, ExternalLink, Flame, LoaderCircle, Sparkles, Ticket, MessageCircle, X } from 'lucide-react';
 import { Product } from '@/src/types';
@@ -6,6 +6,7 @@ import { ProductListCard } from '@/src/components/ProductListCard';
 import { BannerRenderer } from '@/src/components/BannerRenderer';
 import { CouponCard } from '@/src/components/CouponCard';
 import { useWhatsAppGroupsModal } from '@/src/components/WhatsAppGroupsModal';
+import { resolveImageUrl } from '@/src/lib/imageUrl';
 interface HomeEditorialProps {
   products: Product[];
   loading: boolean;
@@ -412,13 +413,13 @@ export const HomeEditorial = memo(function HomeEditorial({
               </div>
             )
           ) : loading ? (
-            <div className="grid gap-4 xl:grid-cols-2" style={{ contentVisibility: 'auto', containIntrinsicSize: '1200px' }}>
+            <div className="grid gap-4" style={{ contentVisibility: 'auto', containIntrinsicSize: '1200px' }}>
               {[0, 1, 2].map((item) => (
                 <div key={item} className="h-40 animate-pulse rounded-xl border border-[#ececec] bg-white" />
               ))}
             </div>
           ) : (
-            <div className="grid gap-4 xl:grid-cols-2" style={{ contentVisibility: 'auto', containIntrinsicSize: '1200px' }}>
+            <div className="grid gap-4" style={{ contentVisibility: 'auto', containIntrinsicSize: '1200px' }}>
               {visibleFeedProducts.map((product) => (
                 <ProductListCard key={product.id} product={product} ctaLabel="Ver oferta" />
               ))}
@@ -526,7 +527,7 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product, showBadge =
       <div className="p-3.5 md:grid md:min-h-[18.5rem] md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
         <div className="ui-media-surface mb-3 flex min-h-[176px] items-center justify-center overflow-hidden p-2 md:mb-0 md:min-h-[186px] md:p-3">
           <img
-            src={product.image_url}
+            src={resolveImageUrl(product.image_url)}
             alt={product.name}
             className="h-full w-full object-contain"
             loading="eager"
@@ -574,7 +575,7 @@ const QuickDealCard = memo(function QuickDealCard({ product }: { product: Produc
       className="ui-card group flex h-full min-h-[88px] items-center gap-2.5 p-2.5 transition-colors hover:border-[#d9d9d9] hover:bg-[#fafafa]"
     >
       <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white p-0.5">
-        <img src={product.image_url} alt={product.name} className="h-full w-full object-contain" loading="eager" decoding="async" fetchPriority="high" sizes="56px" />
+        <img src={resolveImageUrl(product.image_url)} alt={product.name} className="h-full w-full object-contain" loading="eager" decoding="async" fetchPriority="high" sizes="56px" />
       </div>
       <div className="min-w-0 flex-1">
         <h3 className="line-clamp-2 capitalize text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-slate-700">

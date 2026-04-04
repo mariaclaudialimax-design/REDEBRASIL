@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Product } from '@/src/types';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, ChevronRight, Share2 } from 'lucide-react';
+import { resolveImageUrl } from '@/src/lib/imageUrl';
 
 interface ProductListCardProps {
   product: Product;
@@ -27,6 +28,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
     .padStart(2, '0');
 
   const shareUrl = `${window.location.origin}/r/s${product.id.slice(0, 10)}`;
+  const imageUrl = resolveImageUrl(product.image_url) || fallbackImage;
 
   return (
     <motion.div
@@ -40,7 +42,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
           className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white md:h-24 md:w-24"
         >
           <img
-            src={product.image_url || fallbackImage}
+            src={imageUrl}
             alt={product.name}
             className="h-full w-full object-contain p-1 transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
