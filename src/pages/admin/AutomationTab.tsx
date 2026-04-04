@@ -274,6 +274,7 @@ export function AutomationTab() {
 
   const currentBot = botSettings[selectedBot];
   const currentMeta = BOT_META[selectedBot];
+  const CurrentBotIcon = currentMeta.icon;
 
   if (loading) {
     return (
@@ -363,7 +364,7 @@ export function AutomationTab() {
           <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 md:flex-row md:items-start md:justify-between">
             <div>
               <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] ${currentMeta.accent}`}>
-                <currentMeta.icon size={12} />
+                <CurrentBotIcon size={12} />
                 {currentMeta.shortLabel}
               </div>
               <h3 className="mt-3 text-xl font-semibold text-slate-900">Configuracao do bot</h3>
