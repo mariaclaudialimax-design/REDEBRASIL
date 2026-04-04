@@ -1,8 +1,10 @@
 import { runDispatchQueue } from './_dispatch-queue.js';
 
+const DEFAULT_CRON_SECRET = 'shopee-cron-2024';
+
 function verifyInternalToken(request, env) {
   const internalToken = String(env.INTERNAL_CRON_TOKEN || '').trim();
-  const cronSecret = String(env.CRON_SECRET || '').trim();
+  const cronSecret = String(env.CRON_SECRET || DEFAULT_CRON_SECRET).trim();
   const providedInternal = String(request.headers.get('x-internal-token') || '').trim();
   const providedCron = String(request.headers.get('x-cron-secret') || '').trim();
 
