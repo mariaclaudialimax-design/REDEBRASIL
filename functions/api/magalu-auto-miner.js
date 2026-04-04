@@ -102,23 +102,8 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     const href = $(el).attr('href');
     const title = $(el).find('h2').text().trim();
     const imageUrl = $(el).find('img').attr('src');
-    const priceTexts = $(el).find('p').map((__, p) => $(p).text()).get();
-
-    let currentPrice = 0;
-    let oldPrice = 0;
-
-    for (const text of priceTexts) {
-      const numeric = Number.parseFloat(
-        String(text || '').replace('R$', '').replace(/\./g, '').replace(',', '.').trim(),
-      );
-      if (!Number.isFinite(numeric) || numeric <= 0) continue;
-      if (currentPrice === 0 || numeric < currentPrice) {
-        if (currentPrice > 0) oldPrice = currentPrice;
-        currentPrice = numeric;
-      } else if (numeric > currentPrice) {
-        oldPrice = numeric;
-      }
-    }
+    const priceText = $(el).text().replace(/\s+/g, ' ').trim();
+    const { currentPrice, oldPrice } = extractMagaluPrices(priceText);
 
     if (!title || !href || !imageUrl || currentPrice <= 0) return;
 
@@ -202,6 +187,40 @@ async function fetchPage(url) {
     console.warn('[Magalu AutoBot] Erro ao buscar página:', url, error.message);
     return null;
   }
+}
+
+function extractMagaluPrices(text) {
+  const source = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!source) return { currentPrice: 0, oldPrice: 0 };
+
+  const pixMatch = source.match(/ou\s*R\$\s*([\d.]+,\d{2})/i);
+  const fullMatches = Array.from(source.matchAll(/R\$\s*([\d.]+,\d{2})/gi)).map((match) => parseBrazilianPrice(match[1]));
+  const uniquePrices = fullMatches.filter((value, index, list) => Number.isFinite(value) && list.indexOf(value) === index);
+
+  const currentPrice = Number.isFinite(parseBrazilianPrice(pixMatch?.[1]))
+    ? parseBrazilianPrice(pixMatch?.[1])
+    : (uniquePrices.length >= 2 ? uniquePrices[1] : (uniquePrices[0] || 0));
+
+  let oldPrice = 0;
+  if (uniquePrices.length) {
+    oldPrice = uniquePrices[0];
+  }
+  if (oldPrice > 0 && currentPrice > 0 && oldPrice < currentPrice) {
+    oldPrice = currentPrice;
+  }
+
+  return { currentPrice, oldPrice };
+}
+
+function parseBrazilianPrice(value) {
+  const normalized = String(value || '')
+    .replace(/[^\d,.-]/g, '')
+    .replace(/\.(?=\d{3}(?:\D|$))/g, '')
+    .replace(',', '.')
+    .trim();
+
+  if (!normalized) return Number.NaN;
+  return Number.parseFloat(normalized);
 }
 
 function generateSlug(text) {
