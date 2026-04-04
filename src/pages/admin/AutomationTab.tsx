@@ -1,6 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
-import { Check, ChevronRight, Clock3, Loader2, Save, Settings2, ShoppingBag, Store, Zap } from 'lucide-react';
+import {
+  Activity,
+  Check,
+  Clock3,
+  Loader2,
+  Save,
+  Settings2,
+  ShoppingBag,
+  Store,
+  Target,
+  Zap,
+} from 'lucide-react';
 
 const CATEGORY_OPTIONS = [
   'Eletronicos',
@@ -15,6 +26,18 @@ const CATEGORY_OPTIONS = [
   'Alimentos e Bebidas',
 ];
 
+type BotKey = 'shopee' | 'amazon' | 'magalu' | 'awin';
+
+type BotSettings = {
+  active: boolean;
+  interval: number;
+  categories: string[];
+  post_whatsapp: boolean;
+  post_telegram: boolean;
+  last_run: string | null;
+  min_commission?: number;
+};
+
 type AwinStatus = {
   latestCouponAt: string | null;
   latestProductAt: string | null;
@@ -22,79 +45,109 @@ type AwinStatus = {
   productCount24h: number;
 };
 
+const DEFAULT_BOT_SETTINGS: BotSettings = {
+  active: false,
+  interval: 10,
+  categories: [],
+  post_whatsapp: false,
+  post_telegram: false,
+  last_run: null,
+};
+
+const BOT_META: Record<BotKey, {
+  id: string;
+  title: string;
+  shortLabel: string;
+  description: string;
+  sourceType: string;
+  reliability: string;
+  accent: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+}> = {
+  shopee: {
+    id: 'shopee_bot',
+    title: 'Shopee',
+    shortLabel: 'Shopee',
+    description: 'API oficial com prioridade por categoria e comissão mínima.',
+    sourceType: 'API oficial',
+    reliability: 'Alta',
+    accent: 'border-sky-200 bg-sky-50 text-sky-700',
+    icon: ShoppingBag,
+  },
+  amazon: {
+    id: 'amazon_bot',
+    title: 'Amazon',
+    shortLabel: 'Amazon',
+    description: 'Scraping controlado com captura de imagem e envio para a fila.',
+    sourceType: 'Scraping HTML',
+    reliability: 'Media',
+    accent: 'border-amber-200 bg-amber-50 text-amber-700',
+    icon: Store,
+  },
+  magalu: {
+    id: 'magalu_bot',
+    title: 'Magalu',
+    shortLabel: 'Magalu',
+    description: 'Vitrine Magazine Voce com parser de preço e imagem em alta.',
+    sourceType: 'Scraping HTML',
+    reliability: 'Media',
+    accent: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    icon: Store,
+  },
+  awin: {
+    id: 'awin_bot',
+    title: 'AWIN',
+    shortLabel: 'AWIN',
+    description: 'Cupons pela API. Produtos AWIN continuam em modo conservador para manter o worker estável.',
+    sourceType: 'API + feed opcional',
+    reliability: 'Alta para cupons',
+    accent: 'border-violet-200 bg-violet-50 text-violet-700',
+    icon: Zap,
+  },
+};
+
 export function AutomationTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [selectedBot, setSelectedBot] = useState<BotKey>('shopee');
+  const [botSettings, setBotSettings] = useState<Record<BotKey, BotSettings>>({
+    shopee: { ...DEFAULT_BOT_SETTINGS, min_commission: 10 },
+    amazon: { ...DEFAULT_BOT_SETTINGS },
+    magalu: { ...DEFAULT_BOT_SETTINGS },
+    awin: { ...DEFAULT_BOT_SETTINGS, active: true },
+  });
   const [awinStatus, setAwinStatus] = useState<AwinStatus>({
     latestCouponAt: null,
     latestProductAt: null,
     couponCount24h: 0,
     productCount24h: 0,
   });
-  const [settings, setSettings] = useState({
-    active: false,
-    interval: 10,
-    min_commission: 10,
-    categories: [] as string[],
-    post_whatsapp: false,
-    post_telegram: false,
-  });
-
-  const [magaluSettings, setMagaluSettings] = useState({
-    active: false,
-    interval: 10,
-    categories: [] as string[],
-    post_whatsapp: false,
-    post_telegram: false,
-  });
-
-  const [amazonSettings, setAmazonSettings] = useState({
-    active: false,
-    interval: 10,
-    categories: [] as string[],
-    post_whatsapp: false,
-    post_telegram: false,
-  });
-
-  const [awinSettings, setAwinSettings] = useState({
-    active: true,
-    interval: 10,
-    categories: [] as string[],
-    post_whatsapp: false,
-    post_telegram: false,
-  });
 
   useEffect(() => {
-    fetchSettings();
+    void fetchSettings();
   }, []);
 
   async function fetchSettings() {
     setLoading(true);
     setErrorMessage(null);
+
     try {
-      const [settingsRes, magaluRes, amazonRes, awinSettingsRes, awinRes] = await Promise.all([
-        fetchShopeeSettings(),
-        fetchMagaluSettings(),
-        fetchAmazonSettings(),
-        fetchAwinSettings(),
-        fetchAwinStatus()
+      const [shopeeRes, amazonRes, magaluRes, awinRes, awinStatusRes] = await Promise.all([
+        fetchBotSettings('shopee_bot'),
+        fetchBotSettings('amazon_bot'),
+        fetchBotSettings('magalu_bot'),
+        fetchBotSettings('awin_bot'),
+        fetchAwinStatus(),
       ]);
-      if (settingsRes) {
-        setSettings(settingsRes);
-      }
-      if (magaluRes) {
-        setMagaluSettings(magaluRes);
-      }
-      if (amazonRes) {
-        setAmazonSettings(amazonRes);
-      }
-      if (awinSettingsRes) {
-        setAwinSettings(awinSettingsRes);
-      }
-      if (awinRes) {
-        setAwinStatus(awinRes);
-      }
+
+      setBotSettings({
+        shopee: shopeeRes ? { ...DEFAULT_BOT_SETTINGS, ...shopeeRes, min_commission: shopeeRes.min_commission || 10 } : { ...DEFAULT_BOT_SETTINGS, min_commission: 10 },
+        amazon: amazonRes ? { ...DEFAULT_BOT_SETTINGS, ...amazonRes } : { ...DEFAULT_BOT_SETTINGS },
+        magalu: magaluRes ? { ...DEFAULT_BOT_SETTINGS, ...magaluRes } : { ...DEFAULT_BOT_SETTINGS },
+        awin: awinRes ? { ...DEFAULT_BOT_SETTINGS, ...awinRes } : { ...DEFAULT_BOT_SETTINGS, active: true },
+      });
+      setAwinStatus(awinStatusRes);
     } catch (error: any) {
       setErrorMessage(error?.message || 'Falha ao carregar automacao.');
     } finally {
@@ -102,23 +155,8 @@ export function AutomationTab() {
     }
   }
 
-  async function fetchShopeeSettings() {
-    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'shopee_bot').single();
-    if (error) throw error;
-    if (!data) return null;
-
-    return {
-      active: data.is_active,
-      interval: data.interval_min,
-      min_commission: data.min_commission,
-      categories: Array.isArray(data.categories) ? data.categories : [],
-      post_whatsapp: data.post_whatsapp,
-      post_telegram: data.post_telegram,
-    };
-  }
-
-  async function fetchMagaluSettings() {
-    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'magalu_bot').single();
+  async function fetchBotSettings(id: string) {
+    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', id).maybeSingle();
     if (error && error.code !== 'PGRST116') throw error;
     if (!data) return null;
 
@@ -128,35 +166,9 @@ export function AutomationTab() {
       categories: Array.isArray(data.categories) ? data.categories : [],
       post_whatsapp: data.post_whatsapp,
       post_telegram: data.post_telegram,
-    };
-  }
-
-  async function fetchAmazonSettings() {
-    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'amazon_bot').single();
-    if (error && error.code !== 'PGRST116') throw error;
-    if (!data) return null;
-
-    return {
-      active: data.is_active,
-      interval: data.interval_min,
-      categories: Array.isArray(data.categories) ? data.categories : [],
-      post_whatsapp: data.post_whatsapp,
-      post_telegram: data.post_telegram,
-    };
-  }
-
-  async function fetchAwinSettings() {
-    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'awin_bot').maybeSingle();
-    if (error) throw error;
-    if (!data) return null;
-
-    return {
-      active: data.is_active,
-      interval: data.interval_min,
-      categories: Array.isArray(data.categories) ? data.categories : [],
-      post_whatsapp: data.post_whatsapp,
-      post_telegram: data.post_telegram,
-    };
+      last_run: data.last_run || null,
+      min_commission: data.min_commission ?? undefined,
+    } satisfies BotSettings;
   }
 
   async function fetchAwinStatus(): Promise<AwinStatus> {
@@ -201,66 +213,67 @@ export function AutomationTab() {
     };
   }
 
-  async function handleSave() {
+  async function handleSaveBot(botKey: BotKey) {
     setSaving(true);
-    const { error: shopeeError } = await supabase
-      .from('automation_settings')
-      .update({
+    setErrorMessage(null);
+
+    try {
+      const settings = botSettings[botKey];
+      const payload = {
+        id: BOT_META[botKey].id,
         is_active: settings.active,
         interval_min: settings.interval,
-        min_commission: settings.min_commission,
         categories: settings.categories,
         post_whatsapp: settings.post_whatsapp,
         post_telegram: settings.post_telegram,
         updated_at: new Date().toISOString(),
-      })
-      .eq('id', 'shopee_bot');
+        ...(botKey === 'shopee' ? { min_commission: settings.min_commission || 10 } : {}),
+      };
 
-    const { error: magaluError } = await supabase
-      .from('automation_settings')
-      .update({
-        is_active: magaluSettings.active,
-        interval_min: magaluSettings.interval,
-        categories: magaluSettings.categories,
-        post_whatsapp: magaluSettings.post_whatsapp,
-        post_telegram: magaluSettings.post_telegram,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', 'magalu_bot');
+      const { error } = await supabase
+        .from('automation_settings')
+        .upsert(payload, { onConflict: 'id' });
 
-    const { error: amazonError } = await supabase
-      .from('automation_settings')
-      .update({
-        is_active: amazonSettings.active,
-        interval_min: amazonSettings.interval,
-        categories: amazonSettings.categories,
-        post_whatsapp: amazonSettings.post_whatsapp,
-        post_telegram: amazonSettings.post_telegram,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', 'amazon_bot');
+      if (error) throw error;
 
-    const awinPayload = {
-      id: 'awin_bot',
-      is_active: awinSettings.active,
-      interval_min: awinSettings.interval,
-      categories: awinSettings.categories,
-      post_whatsapp: awinSettings.post_whatsapp,
-      post_telegram: awinSettings.post_telegram,
-      updated_at: new Date().toISOString(),
-    };
-    const { error: awinError } = await supabase
-      .from('automation_settings')
-      .upsert(awinPayload, { onConflict: 'id' });
-
-    if (!shopeeError && !magaluError && !amazonError && !awinError) {
-      alert('Configuracoes salvas.');
-    } else {
-      alert('Erro ao salvar: ' + (shopeeError?.message || magaluError?.message || amazonError?.message || awinError?.message));
+      await fetchSettings();
+      alert(`Configuracoes de ${BOT_META[botKey].title} salvas.`);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Falha ao salvar bot.');
+      alert(`Erro ao salvar ${BOT_META[botKey].title}: ${error?.message || 'falha desconhecida'}`);
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
   }
+
+  function updateBot(botKey: BotKey, patch: Partial<BotSettings>) {
+    setBotSettings((prev) => ({
+      ...prev,
+      [botKey]: { ...prev[botKey], ...patch },
+    }));
+  }
+
+  function toggleCategory(botKey: BotKey, category: string) {
+    setBotSettings((prev) => {
+      const current = prev[botKey];
+      const categories = current.categories.includes(category)
+        ? current.categories.filter((item) => item !== category)
+        : [...current.categories, category];
+
+      return {
+        ...prev,
+        [botKey]: { ...current, categories },
+      };
+    });
+  }
+
+  const activeCount = useMemo(
+    () => (Object.values(botSettings).filter((bot) => bot.active).length),
+    [botSettings],
+  );
+
+  const currentBot = botSettings[selectedBot];
+  const currentMeta = BOT_META[selectedBot];
 
   if (loading) {
     return (
@@ -271,413 +284,274 @@ export function AutomationTab() {
   }
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="max-w-6xl space-y-4">
       {errorMessage && (
-        <div className="ui-card p-3 border border-red-200 bg-red-50 text-xs text-red-700">{errorMessage}</div>
+        <div className="ui-card border border-red-200 bg-red-50 p-3 text-xs text-red-700">{errorMessage}</div>
       )}
 
-      <div className="ui-card p-4 md:p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
-              <Settings2 size={12} />
-              Central de automacao
+      <section className="ui-card overflow-hidden">
+        <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-emerald-50 px-4 py-5 md:px-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-700">
+                <Settings2 size={12} />
+                Central de bots
+              </div>
+              <h2 className="mt-3 text-2xl font-semibold text-slate-900">Operacao automatica das ofertas</h2>
+              <p className="mt-2 text-sm text-slate-500">
+                O worker esta bem mais preparado hoje para operar Shopee, Amazon, Magalu e AWIN juntos:
+                fila separada, cache versionado e menos trabalho repetido por ciclo. O unico ponto que ainda
+                fica em modo conservador e a importacao de produtos AWIN por feed CSV, porque ela e bem mais pesada.
+              </p>
             </div>
-            <h2 className="mt-2 text-xl font-semibold text-slate-900">Bots e integracoes</h2>
-            <p className="text-xs text-slate-500">Cada fonte de ofertas tem sua propria caixa de configuracao, status e regras.</p>
-          </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-            <MiniStatusCard label="Shopee" value={settings.active ? 'Ativo' : 'Pausado'} tone={settings.active ? 'green' : 'slate'} />
-            <MiniStatusCard label="Magalu" value={magaluSettings.active ? 'Ativo' : 'Pausado'} tone={magaluSettings.active ? 'green' : 'slate'} />
-            <MiniStatusCard label="Amazon" value={amazonSettings.active ? 'Ativo' : 'Pausado'} tone={amazonSettings.active ? 'green' : 'slate'} />
-            <MiniStatusCard label="AWIN" value={awinSettings.active ? 'Ativo' : 'Pausado'} tone={awinSettings.active ? 'green' : 'slate'} />
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <OverviewPill label="Bots ativos" value={`${activeCount}/4`} />
+              <OverviewPill label="Fila" value="Centralizada" />
+              <OverviewPill label="Cache" value="Versionado" />
+              <OverviewPill label="Worker" value="Mais leve" />
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        <section className="ui-card p-4 space-y-4 xl:col-span-2">
-          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 xl:grid-cols-4">
+          {(Object.keys(BOT_META) as BotKey[]).map((botKey) => {
+            const meta = BOT_META[botKey];
+            const settings = botSettings[botKey];
+            const Icon = meta.icon;
+            const active = selectedBot === botKey;
+
+            return (
+              <button
+                key={botKey}
+                type="button"
+                onClick={() => setSelectedBot(botKey)}
+                className={`rounded-2xl border p-4 text-left transition ${
+                  active ? 'border-slate-900 bg-slate-900 text-white shadow-lg' : 'border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${active ? 'border-white/20 bg-white/10 text-white' : meta.accent}`}>
+                    <Icon size={18} />
+                  </div>
+                  <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] ${
+                    settings.active
+                      ? active ? 'bg-emerald-400/20 text-emerald-100' : 'bg-emerald-50 text-emerald-700'
+                      : active ? 'bg-white/10 text-white/80' : 'bg-slate-100 text-slate-500'
+                  }`}>
+                    {settings.active ? 'Ativo' : 'Pausado'}
+                  </span>
+                </div>
+
+                <div className="mt-4">
+                  <div className="text-sm font-semibold">{meta.title}</div>
+                  <p className={`mt-1 text-xs ${active ? 'text-slate-200' : 'text-slate-500'}`}>{meta.description}</p>
+                </div>
+
+                <div className={`mt-4 grid grid-cols-2 gap-2 text-[11px] ${active ? 'text-slate-200' : 'text-slate-500'}`}>
+                  <BotMiniStat label="Intervalo" value={`${settings.interval}m`} active={active} />
+                  <BotMiniStat label="Ultima exec." value={formatRelativeRun(settings.last_run)} active={active} />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <section className="ui-card p-4 md:p-5">
+          <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 md:flex-row md:items-start md:justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
-                <ShoppingBag size={12} />
-                Shopee
+              <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] ${currentMeta.accent}`}>
+                <currentMeta.icon size={12} />
+                {currentMeta.shortLabel}
               </div>
-              <h3 className="mt-2 text-base font-semibold text-slate-900">Bot de mineracao Shopee</h3>
-              <p className="text-xs text-slate-500">Define intervalo, comissao minima e categorias priorizadas dessa fonte.</p>
+              <h3 className="mt-3 text-xl font-semibold text-slate-900">Configuracao do bot</h3>
+              <p className="mt-1 text-sm text-slate-500">{currentMeta.description}</p>
             </div>
+
             <button
-              onClick={() => setSettings((prev) => ({ ...prev, active: !prev.active }))}
-              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
-                settings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
+              type="button"
+              onClick={() => updateBot(selectedBot, { active: !currentBot.active })}
+              className={`rounded-xl border px-4 py-2 text-sm font-semibold ${
+                currentBot.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-600'
               }`}
             >
-              {settings.active ? 'Ativo' : 'Inativo'}
+              {currentBot.active ? 'Bot ativo' : 'Bot pausado'}
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
+          <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <MetricCard label="Origem" value={currentMeta.sourceType} icon={Activity} />
+            <MetricCard label="Confiabilidade" value={currentMeta.reliability} icon={Target} />
+            <MetricCard label="Ultima execucao" value={formatDateTime(currentBot.last_run)} icon={Clock3} />
+            <MetricCard
+              label="Saude de postagem"
+              value={currentBot.post_whatsapp || currentBot.post_telegram ? 'Distribuindo' : 'Somente coleta'}
+              icon={Zap}
+            />
+          </div>
+
+          {selectedBot === 'awin' && (
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <MetricCard label="Ultimo cupom" value={formatDateTime(awinStatus.latestCouponAt)} icon={Zap} compact />
+              <MetricCard label="Ultimo produto" value={formatDateTime(awinStatus.latestProductAt)} icon={ShoppingBag} compact />
+              <MetricCard label="Cupons 24h" value={String(awinStatus.couponCount24h)} icon={Activity} compact />
+              <MetricCard label="Produtos 24h" value={String(awinStatus.productCount24h)} icon={Activity} compact />
+            </div>
+          )}
+
+          <div className="mt-5 space-y-5">
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</div>
               <div className="flex items-center gap-3">
                 <input
                   type="range"
                   min="1"
                   max="120"
                   step="1"
-                  value={settings.interval}
-                  onChange={(e) => setSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
-                  className="w-full accent-blue-600"
+                  value={currentBot.interval}
+                  onChange={(e) => updateBot(selectedBot, { interval: Number(e.target.value) })}
+                  className="w-full accent-slate-900"
                 />
-                <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
-                  {settings.interval}m
+                <span className="min-w-[72px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center text-sm font-semibold text-slate-700">
+                  {currentBot.interval}m
                 </span>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Comissao minima</label>
-              <div className="flex flex-wrap gap-2">
-                {[10, 20, 30, 50].map((val) => (
-                  <button
-                    key={val}
-                    onClick={() => setSettings((prev) => ({ ...prev, min_commission: val }))}
-                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                      settings.min_commission === val
-                        ? 'border-blue-600 bg-blue-600 text-white'
-                        : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
-                    }`}
-                  >
-                    +{val}%
-                  </button>
-                ))}
+            {selectedBot === 'shopee' && (
+              <div>
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Comissao minima</div>
+                <div className="flex flex-wrap gap-2">
+                  {[10, 20, 30, 50].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => updateBot('shopee', { min_commission: value })}
+                      className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                        (botSettings.shopee.min_commission || 10) === value
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      +{value}%
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          </div>
+            )}
 
-          <div className="space-y-2">
-            <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias prioritarias</label>
-            <p className="text-xs text-slate-500">O bot prioriza essas categorias na importacao da Shopee.</p>
-            <div className="flex flex-wrap gap-2">
-              {CATEGORY_OPTIONS.map((category) => {
-                const active = settings.categories.includes(category);
-                return (
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias</div>
+                  <p className="mt-1 text-xs text-slate-500">Use categorias para guiar o bot e reduzir coleta desperdicada.</p>
+                </div>
+                <div className="flex gap-2">
                   <button
-                    key={category}
                     type="button"
-                    onClick={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        categories: active
-                          ? prev.categories.filter((item) => item !== category)
-                          : [...prev.categories, category],
-                      }))
-                    }
-                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                      active
-                        ? 'border-blue-600 bg-blue-600 text-white'
-                        : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
-                    }`}
+                    onClick={() => updateBot(selectedBot, { categories: CATEGORY_OPTIONS })}
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
                   >
-                    {category}
+                    Todas
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => updateBot(selectedBot, { categories: [] })}
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    Limpar
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {CATEGORY_OPTIONS.map((category) => {
+                  const active = currentBot.categories.includes(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => toggleCategory(selectedBot, category)}
+                      className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                        active
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Distribuicao</div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <ToggleCard
+                  label="WhatsApp"
+                  description="Enfileira ofertas para grupos e comunidades ativos"
+                  active={currentBot.post_whatsapp}
+                  onClick={() => updateBot(selectedBot, { post_whatsapp: !currentBot.post_whatsapp })}
+                />
+                <ToggleCard
+                  label="Telegram"
+                  description="Enfileira ofertas para o canal configurado"
+                  active={currentBot.post_telegram}
+                  onClick={() => updateBot(selectedBot, { post_telegram: !currentBot.post_telegram })}
+                />
+              </div>
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
-            <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
+          <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500">
+              {selectedBot === 'awin'
+                ? 'AWIN esta configurada para priorizar estabilidade. Produtos por feed pesado so devem ser reativados com um fluxo dedicado.'
+                : 'Esse bot publica no pipeline padrao: salvar produto, atualizar cache uma vez e enfileirar distribuicao.'}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void handleSaveBot(selectedBot)}
+              disabled={saving}
+              className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800"
+            >
               {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
-              {saving ? 'Salvando...' : 'Salvar configuracoes Shopee'}
+              {saving ? 'Salvando...' : `Salvar ${currentMeta.title}`}
             </button>
           </div>
         </section>
 
-        <section className="ui-card p-4 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-md border border-[#e5e7eb] bg-[#f8fafc] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-700">
-                <Clock3 size={12} />
-                AWIN
-              </div>
-              <h3 className="mt-2 text-base font-semibold text-slate-900">Bot AWIN</h3>
-              <p className="text-xs text-slate-500">Cupons pela API e produtos pelos feeds mais recentes, no mesmo fluxo dos outros bots.</p>
+        <aside className="space-y-4">
+          <section className="ui-card p-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-700">
+              <Activity size={12} />
+              Leitura rapida
             </div>
-            <button
-              onClick={() => setAwinSettings((prev) => ({ ...prev, active: !prev.active }))}
-              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
-                awinSettings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
-              }`}
-            >
-              {awinSettings.active ? 'Ativo' : 'Inativo'}
-            </button>
-          </div>
+            <div className="mt-4 space-y-3">
+              <DataPoint label="Bot selecionado" value={currentMeta.title} />
+              <DataPoint label="Ultima execucao" value={formatDateTime(currentBot.last_run)} />
+              <DataPoint label="Categorias ativas" value={String(currentBot.categories.length || CATEGORY_OPTIONS.length)} />
+              <DataPoint label="Destino" value={resolveDestinationLabel(currentBot)} />
+            </div>
+          </section>
 
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min="1"
-                  max="120"
-                  step="1"
-                  value={awinSettings.interval}
-                  onChange={(e) => setAwinSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
-                  className="w-full accent-blue-600"
-                />
-                <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
-                  {awinSettings.interval}m
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias a priorizar</label>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORY_OPTIONS.map((category) => {
-                  const active = awinSettings.categories.includes(category);
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      onClick={() =>
-                        setAwinSettings((prev) => ({
-                          ...prev,
-                          categories: active
-                            ? prev.categories.filter((item) => item !== category)
-                            : [...prev.categories, category],
-                        }))
-                      }
-                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                        active
-                          ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2">
-              <DataPoint label="Lojas monitoradas" value="C&A e Sam's Club" />
-              <DataPoint label="Ultimo cupom" value={formatDateTime(awinStatus.latestCouponAt)} />
-              <DataPoint label="Ultimo produto" value={formatDateTime(awinStatus.latestProductAt)} />
-              <DataPoint label="Cupons importados (24h)" value={String(awinStatus.couponCount24h)} />
-              <DataPoint label="Produtos importados (24h)" value={String(awinStatus.productCount24h)} />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <ToggleCard
-                label="WhatsApp"
-                description="Enfileira posts AWIN para grupos ativos"
-                active={awinSettings.post_whatsapp}
-                onClick={() => setAwinSettings((prev) => ({ ...prev, post_whatsapp: !prev.post_whatsapp }))}
-              />
-              <ToggleCard
-                label="Telegram"
-                description="Enfileira posts AWIN para o canal configurado"
-                active={awinSettings.post_telegram}
-                onClick={() => setAwinSettings((prev) => ({ ...prev, post_telegram: !prev.post_telegram }))}
-              />
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
-                {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
-                {saving ? 'Salvando...' : 'Salvar configuracoes AWIN'}
-              </button>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        <section className="ui-card p-4 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
-                <Store size={12} />
-                Parceiro Magalu
-              </div>
-              <h3 className="mt-2 text-base font-semibold text-slate-900">Bot Magalu (Mineração)</h3>
-              <p className="text-xs text-slate-500">Minerador direto da vitrine Magazine Você (Sem API).</p>
-            </div>
-            <button
-              onClick={() => setMagaluSettings((prev) => ({ ...prev, active: !prev.active }))}
-              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
-                magaluSettings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
-              }`}
-            >
-              {magaluSettings.active ? 'Ativo' : 'Inativo'}
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min="1"
-                  max="120"
-                  step="1"
-                  value={magaluSettings.interval}
-                  onChange={(e) => setMagaluSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
-                  className="w-full accent-blue-600"
-                />
-                <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
-                  {magaluSettings.interval}m
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias a minerar</label>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORY_OPTIONS.map((category) => {
-                  const active = magaluSettings.categories.includes(category);
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      onClick={() =>
-                        setMagaluSettings((prev) => ({
-                          ...prev,
-                          categories: active
-                            ? prev.categories.filter((item) => item !== category)
-                            : [...prev.categories, category],
-                        }))
-                      }
-                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                        active
-                          ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
-                {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
-                {saving ? 'Salvando...' : 'Salvar configurações Magalu'}
-              </button>
-            </div>
-          </div>
-        </section>
-        <section className="ui-card p-4 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-md border border-[#ffe7bf] bg-[#fff7e6] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#b56a00]">
-                <Store size={12} />
-                Amazon Brasil
-              </div>
-              <h3 className="mt-2 text-base font-semibold text-slate-900">Bot Amazon (Mineração)</h3>
-              <p className="text-xs text-slate-500">Minerador direto de ofertas com sua Tag de afiliado.</p>
-            </div>
-            <button
-              onClick={() => setAmazonSettings((prev) => ({ ...prev, active: !prev.active }))}
-              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
-                amazonSettings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
-              }`}
-            >
-              {amazonSettings.active ? 'Ativo' : 'Inativo'}
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min="1"
-                  max="120"
-                  step="1"
-                  value={amazonSettings.interval}
-                  onChange={(e) => setAmazonSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
-                  className="w-full accent-blue-600"
-                />
-                <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
-                  {amazonSettings.interval}m
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias a minerar</label>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORY_OPTIONS.map((category) => {
-                  const active = amazonSettings.categories.includes(category);
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      onClick={() =>
-                        setAmazonSettings((prev) => ({
-                          ...prev,
-                          categories: active
-                            ? prev.categories.filter((item) => item !== category)
-                            : [...prev.categories, category],
-                        }))
-                      }
-                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                        active
-                          ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
-                {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
-                {saving ? 'Salvando...' : 'Salvar configurações Amazon'}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className="ui-card p-4 space-y-4 xl:col-span-2">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
+          <section className="ui-card p-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-700">
               <Zap size={12} />
-              Canais compartilhados
+              Recomendacoes
             </div>
-            <h3 className="mt-2 text-base font-semibold text-slate-900">Distribuicao dos bots</h3>
-            <p className="text-xs text-slate-500">Esses canais valem como configuracao padrao para os bots ativos.</p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <ToggleCard
-              label="WhatsApp"
-              description="Envio automatico para grupos e comunidade"
-              active={settings.post_whatsapp}
-              onClick={() => setSettings((prev) => ({ ...prev, post_whatsapp: !prev.post_whatsapp }))}
-            />
-            <ToggleCard
-              label="Telegram"
-              description="Distribuicao automatica no canal"
-              active={settings.post_telegram}
-              onClick={() => setSettings((prev) => ({ ...prev, post_telegram: !prev.post_telegram }))}
-            />
-          </div>
-        </section>
+            <div className="mt-4 space-y-3 text-xs text-slate-600">
+              <Recommendation text="Shopee pode rodar mais agressivo porque usa API oficial." />
+              <Recommendation text="Amazon e Magalu ficam mais saudaveis com categorias bem filtradas e intervalos medianos." />
+              <Recommendation text="AWIN hoje esta excelente para cupons. Produtos pesados por feed devem ficar em job dedicado." />
+              <Recommendation text="Com a fila centralizada, o worker atual aguenta melhor os bots juntos do que antes." />
+            </div>
+          </section>
+        </aside>
       </div>
     </div>
   );
@@ -695,54 +569,109 @@ function ToggleCard({
   onClick: () => void;
 }) {
   return (
-    <button onClick={onClick} className="w-full ui-card-muted px-3 py-3 flex items-center justify-between text-left">
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left transition hover:bg-white"
+    >
       <div>
         <p className="text-sm font-semibold text-slate-900">{label}</p>
-        <p className="text-xs text-slate-500">{description}</p>
-        <p className="mt-1 text-[11px] font-semibold text-slate-600">{active ? 'Ativo' : 'Pausado'}</p>
+        <p className="mt-1 text-xs text-slate-500">{description}</p>
+        <p className="mt-2 text-[11px] font-semibold text-slate-600">{active ? 'Ativo' : 'Pausado'}</p>
       </div>
       <span
-        className={`h-6 min-w-6 rounded-md border flex items-center justify-center ${
-          active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#dddddd] bg-white text-slate-400'
+        className={`flex h-7 w-7 items-center justify-center rounded-full border ${
+          active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-white text-slate-400'
         }`}
       >
-        {active && <Check size={13} />}
+        {active && <Check size={14} />}
       </span>
     </button>
   );
 }
 
+function OverviewPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white px-3 py-3">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{label}</div>
+      <div className="mt-1 text-sm font-semibold text-slate-900">{value}</div>
+    </div>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  icon: Icon,
+  compact = false,
+}: {
+  label: string;
+  value: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`rounded-2xl border border-slate-200 bg-slate-50 ${compact ? 'p-3' : 'p-4'}`}>
+      <div className="flex items-center gap-2 text-slate-500">
+        <Icon size={14} />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.12em]">{label}</span>
+      </div>
+      <div className="mt-2 text-sm font-semibold text-slate-900">{value}</div>
+    </div>
+  );
+}
+
+function BotMiniStat({
+  label,
+  value,
+  active,
+}: {
+  label: string;
+  value: string;
+  active: boolean;
+}) {
+  return (
+    <div className={`rounded-xl border px-2.5 py-2 ${active ? 'border-white/10 bg-white/5' : 'border-slate-200 bg-slate-50'}`}>
+      <div className="text-[10px] font-semibold uppercase tracking-[0.12em]">{label}</div>
+      <div className="mt-1 text-xs font-semibold">{value}</div>
+    </div>
+  );
+}
+
 function DataPoint({ label, value }: { label: string; value: string }) {
   return (
-    <div className="ui-card-muted p-3">
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
       <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</div>
       <div className="mt-1 text-sm font-semibold text-slate-900">{value}</div>
     </div>
   );
 }
 
-function MiniStatusCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: 'green' | 'slate' | 'amber';
-}) {
-  const toneClass =
-    tone === 'green'
-      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-      : tone === 'amber'
-        ? 'border-amber-200 bg-amber-50 text-amber-700'
-        : 'border-slate-200 bg-slate-50 text-slate-600';
-
+function Recommendation({ text }: { text: string }) {
   return (
-    <div className={`rounded-xl border px-3 py-2 ${toneClass}`}>
-      <div className="text-[10px] font-semibold uppercase tracking-[0.12em]">{label}</div>
-      <div className="mt-1 text-sm font-semibold">{value}</div>
+    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+      {text}
     </div>
   );
+}
+
+function resolveDestinationLabel(settings: BotSettings) {
+  if (settings.post_whatsapp && settings.post_telegram) return 'WhatsApp + Telegram';
+  if (settings.post_whatsapp) return 'WhatsApp';
+  if (settings.post_telegram) return 'Telegram';
+  return 'So coleta';
+}
+
+function formatRelativeRun(raw: string | null) {
+  if (!raw) return 'sem dados';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return 'sem dados';
+  const diffMinutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+  if (diffMinutes < 1) return 'agora';
+  if (diffMinutes < 60) return `${diffMinutes}m`;
+  const diffHours = Math.round(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h`;
+  return `${Math.round(diffHours / 24)}d`;
 }
 
 function formatDateTime(raw: string | null) {
