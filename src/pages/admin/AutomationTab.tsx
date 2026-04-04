@@ -52,6 +52,12 @@ type AwinAdvertiserHealth = {
   default_category: string;
   joined: boolean;
   ingestion_mode: 'enhanced_api' | 'classic_feed' | 'unavailable';
+  quarantine?: {
+    active: boolean;
+    failures: number;
+    until: string | null;
+    reason: string | null;
+  };
   feed_count: number;
   preferred_feed: {
     format: string | null;
@@ -482,11 +488,22 @@ export function AutomationTab() {
                         </span>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-3">
-                        <DataPoint label="Ultimo import do feed" value={formatDateTime(advertiser.preferred_feed?.last_imported || null)} />
-                        <DataPoint label="Produtos no feed" value={advertiser.preferred_feed?.product_count || 'Sem dados'} />
-                        <DataPoint label="Feed ID" value={advertiser.preferred_feed?.feed_id || 'Sem dados'} />
-                      </div>
+                        <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-3">
+                          <DataPoint label="Ultimo import do feed" value={formatDateTime(advertiser.preferred_feed?.last_imported || null)} />
+                          <DataPoint label="Produtos no feed" value={advertiser.preferred_feed?.product_count || 'Sem dados'} />
+                          <DataPoint
+                            label="Quarentena"
+                            value={advertiser.quarantine?.active
+                              ? `Ativa ate ${formatDateTime(advertiser.quarantine.until || null)}`
+                              : `Normal (${advertiser.quarantine?.failures || 0} falhas)`}
+                          />
+                        </div>
+
+                      {advertiser.quarantine?.reason && (
+                        <div className="mt-2 text-xs text-slate-500">
+                          Motivo recente: {advertiser.quarantine.reason}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

@@ -1,3 +1,4 @@
+import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { parseAllowedAwinAdvertisers } from './_awin.js';
 
 export async function onRequestGet(context) {
@@ -28,6 +29,14 @@ export async function onRequestGet(context) {
       groupedFeeds.get(feed.advertiserId).push(feed);
     }
 
+    const guardIds = Object.keys(allowedAdvertisers).map((id) => `awin_adv_${id}`);
+    const { data: guardRows } = await createSettingsClient(env)
+      .from('automation_settings')
+      .select('id,interval_min,current_page,last_run,categories')
+      .in('id', guardIds);
+
+    const guardMap = new Map((guardRows || []).map((row) => [row.id, row]));
+
     const advertisers = Object.entries(allowedAdvertisers)
       .map(([id, info]) => ({ id: Number(id), ...info }))
       .filter((entry) => joinedIds.has(entry.id))
@@ -35,6 +44,7 @@ export async function onRequestGet(context) {
         const feeds = groupedFeeds.get(entry.id) || [];
         const preferredFeed = [...feeds].sort((a, b) => scoreFeed(b) - scoreFeed(a))[0] || null;
         const ingestionMode = resolveIngestionMode(preferredFeed);
+        const guard = guardMap.get(`awin_adv_${entry.id}`) || null;
 
         return {
           advertiser_id: entry.id,
@@ -43,6 +53,7 @@ export async function onRequestGet(context) {
           default_category: entry.defaultCategory,
           joined: true,
           ingestion_mode: ingestionMode,
+          quarantine: buildQuarantineState(guard),
           feed_count: feeds.length,
           preferred_feed: preferredFeed ? {
             format: preferredFeed.datafeedFormat || null,
@@ -74,6 +85,29 @@ async function fetchJoinedProgrammes({ awinToken, publisherId }) {
 
   const payload = await response.json();
   return Array.isArray(payload) ? payload : [];
+}
+
+function createSettingsClient(env) {
+  return createSupabaseClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+}
+
+function buildQuarantineState(guard) {
+  if (!guard?.last_run || Number(guard?.current_page || 0) < 2) {
+    return {
+      active: false,
+      failures: Number(guard?.current_page || 0),
+      until: null,
+      reason: Array.isArray(guard?.categories) ? guard.categories[0] || null : null,
+    };
+  }
+
+  const untilMs = new Date(guard.last_run).getTime() + Number(guard.interval_min || 0) * 60 * 1000;
+  return {
+    active: Date.now() < untilMs,
+    failures: Number(guard.current_page || 0),
+    until: new Date(untilMs).toISOString(),
+    reason: Array.isArray(guard?.categories) ? guard.categories[0] || null : null,
+  };
 }
 
 async function fetchAwinFeedList(feedListUrl) {

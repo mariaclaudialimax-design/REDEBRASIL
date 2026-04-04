@@ -7,6 +7,10 @@ import { bumpProductsCacheVersion } from './cache-utils.js';
 const DEFAULT_IMPORT_BATCH_SIZE = 6;
 const DEFAULT_MAX_PER_ADVERTISER = 30;
 const DEFAULT_FEED_CANDIDATE_MULTIPLIER = 4;
+const DEFAULT_AWIN_QUARANTINE_MINUTES = 180;
+const DEFAULT_AWIN_MAX_FEED_BYTES = 4_500_000;
+const DEFAULT_AWIN_MAX_FEED_ROWS = 1200;
+const DEFAULT_AWIN_MAX_FETCH_MS = 15000;
 const DEFAULT_BLOCKED_KEYWORDS = [
   'cartao presente',
   'cartão presente',
@@ -76,6 +80,10 @@ export async function onRequestPost(context) {
     const maxPerAdvertiser = clampNumber(env.AWIN_MAX_PRODUCTS_PER_ADVERTISER, 1, 100, DEFAULT_MAX_PER_ADVERTISER);
     const batchSize = clampNumber(env.AWIN_IMPORT_BATCH_SIZE, 1, 30, DEFAULT_IMPORT_BATCH_SIZE);
     const feedCandidateLimit = Math.max(maxPerAdvertiser, maxPerAdvertiser * DEFAULT_FEED_CANDIDATE_MULTIPLIER);
+    const quarantineMinutes = clampNumber(env.AWIN_QUARANTINE_MINUTES, 15, 1440, DEFAULT_AWIN_QUARANTINE_MINUTES);
+    const maxFeedBytes = clampNumber(env.AWIN_MAX_FEED_BYTES, 500000, 20000000, DEFAULT_AWIN_MAX_FEED_BYTES);
+    const maxFeedRows = clampNumber(env.AWIN_MAX_FEED_ROWS, 100, 10000, DEFAULT_AWIN_MAX_FEED_ROWS);
+    const maxFetchMs = clampNumber(env.AWIN_MAX_FETCH_MS, 3000, 60000, DEFAULT_AWIN_MAX_FETCH_MS);
     const blockedKeywords = parseBlockedKeywords(env.AWIN_BLOCKED_KEYWORDS);
     const allowedCategories = resolveConfiguredCategories(awinConfig.categories);
 
@@ -104,6 +112,7 @@ export async function onRequestPost(context) {
 
     const selectableAdvertiserIds = selectableAdvertisers.map((entry) => entry.id);
     const advertiserById = new Map(selectableAdvertisers.map((entry) => [entry.id, entry]));
+    const advertiserGuards = await loadAwinAdvertiserGuards(supabase, selectableAdvertiserIds, quarantineMinutes);
 
     const promotions = await fetchAwinPromotions({
       awinToken,
@@ -131,6 +140,18 @@ export async function onRequestPost(context) {
         : [];
 
       for (const advertiser of advertisersForThisRun) {
+        const guard = advertiserGuards.get(advertiser.id);
+        if (isAdvertiserQuarantined(guard)) {
+          saveResults.push({
+            advertiser_id: advertiser.id,
+            advertiser_name: advertiser.name,
+            skipped: true,
+            reason: 'quarantined',
+            quarantine_until: computeQuarantineUntil(guard),
+          });
+          continue;
+        }
+
         const selectedFeed = selectedFeedMap.get(advertiser.id);
         const feedUrl = selectedFeed?.downloadUrl;
         if (!feedUrl && !selectedFeed) continue;
@@ -141,10 +162,16 @@ export async function onRequestPost(context) {
           advertiserId: advertiser.id,
           selectedFeed,
           fallbackFeedUrl: feedUrl,
+          maxFeedBytes,
+          maxFeedRows,
+          maxFetchMs,
+        }).catch(async (error) => {
+          await markAwinAdvertiserFailure(supabase, advertiser.id, quarantineMinutes, error?.message || 'feed-failure');
+          return null;
         });
         if (!parsedFeed) continue;
 
-        const { rows, map, feedSource } = parsedFeed;
+        const { rows, map, feedSource, metrics } = parsedFeed;
 
         const candidates = [];
         for (const row of rows) {
@@ -203,11 +230,13 @@ export async function onRequestPost(context) {
         });
 
         importedCount += importedForAdvertiser.length;
+        await clearAwinAdvertiserFailure(supabase, advertiser.id);
         saveResults.push({
           advertiser_id: advertiser.id,
           advertiser_name: advertiser.name,
           feed_url: feedUrl,
           feed_source: feedSource,
+          feed_metrics: metrics,
           feed_last_imported_at: selectedFeed?.lastImported || null,
           imported_count: importedForAdvertiser.length,
           imported_preview: importedForAdvertiser.slice(0, 10),
@@ -376,21 +405,54 @@ function scoreFeed(feed) {
   return score;
 }
 
-async function loadAwinProductFeed({ awinToken, publisherId, advertiserId, selectedFeed, fallbackFeedUrl }) {
+async function loadAwinProductFeed({
+  awinToken,
+  publisherId,
+  advertiserId,
+  selectedFeed,
+  fallbackFeedUrl,
+  maxFeedBytes,
+  maxFeedRows,
+  maxFetchMs,
+}) {
   const enhancedFeedUrl = buildEnhancedFeedUrl({ publisherId, advertiserId, selectedFeed });
 
   if (enhancedFeedUrl) {
+    const startedAt = Date.now();
     const jsonlText = await fetchAwinEnhancedFeedText(enhancedFeedUrl, awinToken).catch(() => '');
+    const fetchMs = Date.now() - startedAt;
+    enforceAwinFeedSafety({
+      feedSource: 'enhanced_api',
+      rawText: jsonlText,
+      fetchMs,
+      maxFeedBytes,
+      maxFeedRows,
+      maxFetchMs,
+    });
     const parsedJsonl = parseAwinEnhancedJsonl(jsonlText);
     if (parsedJsonl) {
-      return { ...parsedJsonl, feedSource: 'enhanced_api' };
+      return {
+        ...parsedJsonl,
+        feedSource: 'enhanced_api',
+        metrics: buildFeedMetrics('enhanced_api', jsonlText.length, parsedJsonl.rows.length, fetchMs),
+      };
     }
   }
 
   if (!fallbackFeedUrl) return null;
 
+  const startedAt = Date.now();
   const feedText = await fetchTextWithGzipSupport(fallbackFeedUrl, {
     'Accept-Encoding': 'gzip',
+  });
+  const fetchMs = Date.now() - startedAt;
+  enforceAwinFeedSafety({
+    feedSource: 'classic_feed',
+    rawText: feedText,
+    fetchMs,
+    maxFeedBytes,
+    maxFeedRows,
+    maxFetchMs,
   });
   const records = parseCsvRows(feedText);
   if (records.length <= 1) return null;
@@ -399,7 +461,12 @@ async function loadAwinProductFeed({ awinToken, publisherId, advertiserId, selec
   const map = buildProductColumnMap(header);
   if (map.name < 0 || map.price < 0 || map.deepLink < 0) return null;
 
-  return { rows, map, feedSource: 'classic_feed' };
+  return {
+    rows: rows.slice(0, maxFeedRows),
+    map,
+    feedSource: 'classic_feed',
+    metrics: buildFeedMetrics('classic_feed', feedText.length, rows.length, fetchMs),
+  };
 }
 
 function buildEnhancedFeedUrl({ publisherId, advertiserId, selectedFeed }) {
@@ -492,6 +559,107 @@ function resolveAwinLocale(language, region) {
   const languageCode = languageCodeMap[languageValue];
   if (!languageCode || !regionValue) return '';
   return `${languageCode}_${regionValue}`;
+}
+
+function enforceAwinFeedSafety({ feedSource, rawText, fetchMs, maxFeedBytes, maxFeedRows, maxFetchMs }) {
+  const rawSize = String(rawText || '').length;
+  if (fetchMs > maxFetchMs) {
+    throw new Error(`${feedSource}:fetch-too-slow:${fetchMs}`);
+  }
+  if (rawSize > maxFeedBytes) {
+    throw new Error(`${feedSource}:feed-too-large:${rawSize}`);
+  }
+  const lineCount = String(rawText || '').split(/\r?\n/).length;
+  if (lineCount > maxFeedRows * 8) {
+    throw new Error(`${feedSource}:too-many-rows:${lineCount}`);
+  }
+}
+
+function buildFeedMetrics(source, bytes, rows, fetchMs) {
+  return {
+    source,
+    bytes,
+    rows,
+    fetch_ms: fetchMs,
+  };
+}
+
+function buildAwinAdvertiserGuardId(advertiserId) {
+  return `awin_adv_${advertiserId}`;
+}
+
+async function loadAwinAdvertiserGuards(supabase, advertiserIds, quarantineMinutes) {
+  if (!advertiserIds.length) return new Map();
+  const ids = advertiserIds.map(buildAwinAdvertiserGuardId);
+  const { data, error } = await supabase
+    .from('automation_settings')
+    .select('*')
+    .in('id', ids);
+
+  if (error) throw error;
+  const map = new Map();
+  for (const advertiserId of advertiserIds) {
+    const row = (data || []).find((entry) => entry.id === buildAwinAdvertiserGuardId(advertiserId)) || null;
+    map.set(advertiserId, row || {
+      id: buildAwinAdvertiserGuardId(advertiserId),
+      is_active: true,
+      interval_min: quarantineMinutes,
+      current_page: 0,
+      last_run: null,
+    });
+  }
+  return map;
+}
+
+function isAdvertiserQuarantined(guard) {
+  if (!guard?.last_run) return false;
+  const failures = Number(guard?.current_page || 0);
+  const cooldownMinutes = Number(guard?.interval_min || 0);
+  if (failures < 2 || cooldownMinutes <= 0) return false;
+  const until = new Date(new Date(guard.last_run).getTime() + cooldownMinutes * 60 * 1000).getTime();
+  return Date.now() < until;
+}
+
+function computeQuarantineUntil(guard) {
+  if (!guard?.last_run) return null;
+  return new Date(new Date(guard.last_run).getTime() + Number(guard?.interval_min || 0) * 60 * 1000).toISOString();
+}
+
+async function markAwinAdvertiserFailure(supabase, advertiserId, quarantineMinutes, reason) {
+  const id = buildAwinAdvertiserGuardId(advertiserId);
+  const { data: existing } = await supabase
+    .from('automation_settings')
+    .select('id,current_page')
+    .eq('id', id)
+    .maybeSingle();
+
+  const failures = Number(existing?.current_page || 0) + 1;
+  await supabase
+    .from('automation_settings')
+    .upsert({
+      id,
+      is_active: true,
+      interval_min: quarantineMinutes,
+      current_page: failures,
+      last_run: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      categories: reason ? [String(reason).slice(0, 120)] : [],
+    }, { onConflict: 'id' });
+}
+
+async function clearAwinAdvertiserFailure(supabase, advertiserId) {
+  const id = buildAwinAdvertiserGuardId(advertiserId);
+  await supabase
+    .from('automation_settings')
+    .upsert({
+      id,
+      is_active: true,
+      interval_min: DEFAULT_AWIN_QUARANTINE_MINUTES,
+      current_page: 0,
+      last_run: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      categories: [],
+    }, { onConflict: 'id' });
 }
 
 async function fetchAwinPromotions({ awinToken, publisherId, advertiserIds, updatedSinceHours = 72 }) {
