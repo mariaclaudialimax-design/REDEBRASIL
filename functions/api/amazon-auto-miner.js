@@ -101,12 +101,17 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
   const parsedProducts = [];
 
   $('.s-result-item[data-component-type="s-search-result"]').each((_, el) => {
+    const imageElement = $(el).find('img').first();
     const title = $(el).find('h2 a span').text().trim() || $(el).find('h2').first().text().trim();
     const href =
       $(el).find('h2 a').first().attr('href') ||
       $(el).find('a[href*="/dp/"]').first().attr('href') ||
       $(el).find('a').first().attr('href');
-    const imageUrl = $(el).find('.s-image').attr('src') || $(el).find('img').first().attr('src');
+    const imageUrl = resolveAmazonImageUrl({
+      src: $(el).find('.s-image').attr('src') || imageElement.attr('src'),
+      srcset: imageElement.attr('srcset'),
+      dynamicImage: imageElement.attr('data-a-dynamic-image'),
+    });
     const whole = $(el).find('.a-price-whole').first().text().replace(/[^0-9]/g, '');
     const fraction = $(el).find('.a-price-fraction').first().text().replace(/[^0-9]/g, '');
     const offscreenPrice = parseBrazilianPrice($(el).find('.a-price .a-offscreen').first().text());
@@ -217,6 +222,64 @@ function parseBrazilianPrice(value) {
 
   if (!normalized) return Number.NaN;
   return Number.parseFloat(normalized);
+}
+
+function resolveAmazonImageUrl({ src, srcset, dynamicImage }) {
+  const dynamicCandidate = pickLargestAmazonDynamicImage(dynamicImage);
+  if (dynamicCandidate) return dynamicCandidate;
+
+  const srcsetCandidate = pickLargestSrcsetUrl(srcset);
+  if (srcsetCandidate) return srcsetCandidate;
+
+  const fallback = String(src || '').trim();
+  if (!fallback) return '';
+  return fallback
+    .replace(/\._AC_UL\d+_[^.]+(?=\.jpg|\.jpeg|\.png|\.webp)/i, '._AC_SL1500_')
+    .replace(/\._AC_UL\d+(?=\.jpg|\.jpeg|\.png|\.webp)/i, '._AC_SL1500_');
+}
+
+function pickLargestAmazonDynamicImage(rawValue) {
+  const input = String(rawValue || '').trim();
+  if (!input) return '';
+
+  try {
+    const parsed = JSON.parse(input);
+    let winner = '';
+    let winnerArea = 0;
+
+    for (const [url, dimensions] of Object.entries(parsed || {})) {
+      const width = Number(Array.isArray(dimensions) ? dimensions[0] : 0);
+      const height = Number(Array.isArray(dimensions) ? dimensions[1] : 0);
+      const area = width * height;
+      if (area > winnerArea && /^https?:\/\//i.test(url)) {
+        winner = url;
+        winnerArea = area;
+      }
+    }
+
+    return winner;
+  } catch (_error) {
+    return '';
+  }
+}
+
+function pickLargestSrcsetUrl(rawValue) {
+  const input = String(rawValue || '').trim();
+  if (!input) return '';
+
+  const candidates = input
+    .split(',')
+    .map((part) => String(part || '').trim())
+    .map((part) => {
+      const pieces = part.split(/\s+/);
+      const url = pieces[0] || '';
+      const scale = Number.parseFloat((pieces[1] || '1x').replace('x', ''));
+      return { url, scale: Number.isFinite(scale) ? scale : 1 };
+    })
+    .filter((entry) => /^https?:\/\//i.test(entry.url));
+
+  candidates.sort((a, b) => b.scale - a.scale);
+  return candidates[0]?.url || '';
 }
 
 function generateSlug(text) {

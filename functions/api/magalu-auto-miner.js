@@ -101,7 +101,7 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
   $('a.sc-cYxjnA').each((_, el) => {
     const href = $(el).attr('href');
     const title = $(el).find('h2').text().trim();
-    const imageUrl = $(el).find('img').attr('src');
+    const imageUrl = resolveMagaluImageUrl($(el).find('img').attr('src'));
     const priceText = $(el).text().replace(/\s+/g, ' ').trim();
     const { currentPrice, oldPrice } = extractMagaluPrices(priceText);
 
@@ -221,6 +221,12 @@ function parseBrazilianPrice(value) {
 
   if (!normalized) return Number.NaN;
   return Number.parseFloat(normalized);
+}
+
+function resolveMagaluImageUrl(value) {
+  const input = String(value || '').trim();
+  if (!input) return '';
+  return input.replace(/\/\d+x\d+\//i, '/800x800/');
 }
 
 function generateSlug(text) {
