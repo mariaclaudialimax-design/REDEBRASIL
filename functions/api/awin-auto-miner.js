@@ -85,7 +85,6 @@ export async function onRequestPost(context) {
     const maxFeedRows = clampNumber(env.AWIN_MAX_FEED_ROWS, 100, 10000, DEFAULT_AWIN_MAX_FEED_ROWS);
     const maxFetchMs = clampNumber(env.AWIN_MAX_FETCH_MS, 3000, 60000, DEFAULT_AWIN_MAX_FETCH_MS);
     const blockedKeywords = parseBlockedKeywords(env.AWIN_BLOCKED_KEYWORDS);
-    const allowedCategories = resolveConfiguredCategories(awinConfig.categories);
 
     const progRes = await fetch(`https://api.awin.com/publishers/${publisherId}/programmes?relationship=joined`, {
       headers: { Authorization: `Bearer ${awinToken}` },
@@ -103,8 +102,7 @@ export async function onRequestPost(context) {
     const joinedAdvertiserIds = new Set(programmes.map((prog) => Number(prog?.id)).filter((id) => Number.isFinite(id)));
     const selectableAdvertisers = Object.entries(allowedAdvertisers)
       .map(([id, info]) => ({ id: Number(id), ...info }))
-      .filter((entry) => joinedAdvertiserIds.has(entry.id))
-      .filter((entry) => !allowedCategories.length || allowedCategories.includes(normalizeCategory(entry.defaultCategory)));
+      .filter((entry) => joinedAdvertiserIds.has(entry.id));
 
     if (!selectableAdvertisers.length) {
       return jsonResponse({ message: 'Nenhum anunciante-alvo da Awin está aprovado na conta.' });

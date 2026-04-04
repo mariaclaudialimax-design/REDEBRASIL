@@ -171,12 +171,8 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
   return imports;
 }
 
-function resolveConfiguredCategories(rawCategories, categoryMap) {
-  const normalized = (Array.isArray(rawCategories) ? rawCategories : [])
-    .map((value) => normalizeCategory(value))
-    .filter((value) => value && categoryMap[value]);
-
-  return normalized.length ? normalized : Object.keys(categoryMap);
+function resolveConfiguredCategories(_rawCategories, categoryMap) {
+  return Object.keys(categoryMap);
 }
 
 async function fetchPage(url) {

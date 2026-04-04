@@ -250,12 +250,7 @@ async function fetchShopeeCategoryList(appId, secret) {
 }
 
 function resolveConfiguredCategories(rawCategories) {
-  if (!Array.isArray(rawCategories) || !rawCategories.length) {
-    return DEFAULT_TARGET_CATEGORIES;
-  }
-
-  const normalized = rawCategories.map((value) => normalizeCategory(value)).filter(Boolean);
-  return normalized.length ? Array.from(new Set(normalized)) : DEFAULT_TARGET_CATEGORIES;
+  return DEFAULT_TARGET_CATEGORIES;
 }
 
 function scoreCandidate(candidate, minCommission = 0) {

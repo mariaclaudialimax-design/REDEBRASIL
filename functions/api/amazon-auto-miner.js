@@ -202,12 +202,8 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
   return imports;
 }
 
-function resolveConfiguredCategories(rawCategories) {
-  const normalized = (Array.isArray(rawCategories) ? rawCategories : [])
-    .map((value) => normalizeCategory(value))
-    .filter((value) => value && CATEGORY_MAP[value]);
-
-  return normalized.length ? normalized : Object.keys(CATEGORY_MAP);
+function resolveConfiguredCategories(_rawCategories) {
+  return Object.keys(CATEGORY_MAP);
 }
 
 function rotateCategories(categories, now = new Date()) {
