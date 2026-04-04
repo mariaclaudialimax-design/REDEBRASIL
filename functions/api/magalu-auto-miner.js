@@ -5,6 +5,7 @@ import { normalizeCategory, CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const MAX_PRODUCTS_PER_RUN = 5;
+const MAX_CANDIDATES_PER_CATEGORY = 24;
 
 function buildCategoryMap(storeUrl) {
   return {
@@ -49,25 +50,34 @@ export async function onRequestPost(context) {
 
     const storeUrl = String(env.MAGALU_STORE_URL || 'https://www.magazinevoce.com.br/magazineredebrasiloferta').replace(/\/$/, '');
     const categoryMap = buildCategoryMap(storeUrl);
-    const selectedCategories = resolveConfiguredCategories(config.categories, categoryMap);
+    const selectedCategories = rotateCategories(resolveConfiguredCategories(config.categories, categoryMap));
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
 
     let importedCount = 0;
     const imports = [];
+    const diagnostics = [];
 
     for (const category of selectedCategories) {
       if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
 
-      const categoryImports = await processMagaluCategory({
+      const categoryResult = await processMagaluCategory({
         category,
         pageUrl: categoryMap[category],
         baseUrl,
         config,
         supabase,
+        remainingSlots: MAX_PRODUCTS_PER_RUN - importedCount,
       });
 
-      importedCount += categoryImports.length;
-      imports.push(...categoryImports);
+      importedCount += categoryResult.imports.length;
+      imports.push(...categoryResult.imports);
+      diagnostics.push({
+        category,
+        parsed_count: categoryResult.parsedCount,
+        existing_count: categoryResult.existingCount,
+        save_failed_count: categoryResult.saveFailedCount,
+        imported_count: categoryResult.imports.length,
+      });
     }
 
     if (importedCount > 0) {
@@ -90,6 +100,7 @@ export async function onRequestPost(context) {
       success: true,
       imported_count: importedCount,
       imports,
+      diagnostics,
       dispatch: dispatchResult,
     });
   } catch (error) {
@@ -98,15 +109,33 @@ export async function onRequestPost(context) {
   }
 }
 
-async function processMagaluCategory({ category, pageUrl, baseUrl, config, supabase }) {
-  if (!pageUrl) return [];
+async function processMagaluCategory({ category, pageUrl, baseUrl, config, supabase, remainingSlots }) {
+  if (!pageUrl || remainingSlots <= 0) {
+    return {
+      imports: [],
+      parsedCount: 0,
+      existingCount: 0,
+      saveFailedCount: 0,
+    };
+  }
+
   const html = await fetchPage(pageUrl);
-  if (!html) return [];
+  if (!html) {
+    return {
+      imports: [],
+      parsedCount: 0,
+      existingCount: 0,
+      saveFailedCount: 0,
+    };
+  }
 
   const $ = loadHtml(html);
   const parsedProducts = [];
+  const seenLinks = new Set();
 
   $('a.sc-cYxjnA').each((_, el) => {
+    if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) return false;
+
     const href = $(el).attr('href');
     const title = $(el).find('h2').text().trim();
     const imageUrl = resolveMagaluImageUrl($(el).find('img').attr('src'));
@@ -116,6 +145,9 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     if (!title || !href || !imageUrl || currentPrice <= 0) return;
 
     const fullLink = href.startsWith('http') ? href : `https://www.magazinevoce.com.br${href}`;
+
+    if (seenLinks.has(fullLink)) return;
+    seenLinks.add(fullLink);
 
     parsedProducts.push({
       name: title.slice(0, 150),
@@ -132,8 +164,10 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
   });
 
   const imports = [];
+  let existingCount = 0;
+  let saveFailedCount = 0;
   for (const productData of parsedProducts) {
-    if (imports.length >= MAX_PRODUCTS_PER_RUN) break;
+    if (imports.length >= remainingSlots) break;
 
     const { data: existing } = await supabase
       .from('products')
@@ -141,7 +175,10 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
       .eq('product_link', productData.product_link)
       .maybeSingle();
 
-    if (existing?.id) continue;
+    if (existing?.id) {
+      existingCount += 1;
+      continue;
+    }
 
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
@@ -157,6 +194,7 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     const saveResult = await saveRes.json().catch(() => ({}));
     if (!saveRes.ok || saveResult?.error) {
       console.warn('[Magalu AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
+      saveFailedCount += 1;
       continue;
     }
 
@@ -168,11 +206,22 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     });
   }
 
-  return imports;
+  return {
+    imports,
+    parsedCount: parsedProducts.length,
+    existingCount,
+    saveFailedCount,
+  };
 }
 
 function resolveConfiguredCategories(_rawCategories, categoryMap) {
   return Object.keys(categoryMap);
+}
+
+function rotateCategories(categories) {
+  if (!Array.isArray(categories) || categories.length <= 1) return categories;
+  const offset = new Date().getUTCMinutes() % categories.length;
+  return [...categories.slice(offset), ...categories.slice(0, offset)];
 }
 
 async function fetchPage(url) {

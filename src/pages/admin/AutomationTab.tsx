@@ -14,15 +14,15 @@ import {
 } from 'lucide-react';
 
 const CATEGORY_OPTIONS = [
-  'Eletronicos',
-  'Casa e Decoracao',
+  'Eletrônicos',
+  'Casa e Decoração',
   'Esportes e Lazer',
-  'Moda e Acessorios',
+  'Moda e Acessórios',
   'Automotivo',
-  'Bebes',
+  'Bebês',
   'Pet',
   'Pesca',
-  'Beleza e Saude',
+  'Beleza e Saúde',
   'Alimentos e Bebidas',
 ];
 
@@ -106,7 +106,7 @@ const BOT_META: Record<BotKey, {
     shortLabel: 'Amazon',
     description: 'Scraping controlado com captura de imagem e envio para a fila.',
     sourceType: 'Scraping HTML',
-    reliability: 'Media',
+    reliability: 'Média',
     accent: 'border-amber-200 bg-amber-50 text-amber-700',
     icon: Store,
   },
@@ -114,9 +114,9 @@ const BOT_META: Record<BotKey, {
     id: 'magalu_bot',
     title: 'Magalu',
     shortLabel: 'Magalu',
-    description: 'Vitrine Magazine Voce com parser de preço e imagem em alta.',
+    description: 'Vitrine Magazine Você com parser de preço e imagem em alta.',
     sourceType: 'Scraping HTML',
-    reliability: 'Media',
+    reliability: 'Média',
     accent: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     icon: Store,
   },
@@ -184,7 +184,7 @@ export function AutomationTab() {
       setAwinStatus(awinStatusRes);
       setAwinFeedHealth(awinFeedRes);
     } catch (error: any) {
-      setErrorMessage(error?.message || 'Falha ao carregar automacao.');
+      setErrorMessage(error?.message || 'Falha ao carregar automação.');
     } finally {
       setLoading(false);
     }
@@ -252,7 +252,7 @@ export function AutomationTab() {
     const response = await fetch('/api/awin-feed-health');
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(payload?.error || 'Falha ao carregar diagnostico AWIN.');
+      throw new Error(payload?.error || 'Falha ao carregar diagnóstico AWIN.');
     }
     return Array.isArray(payload?.advertisers) ? payload.advertisers : [];
   }
@@ -281,7 +281,7 @@ export function AutomationTab() {
       if (error) throw error;
 
       await fetchSettings();
-      alert(`Configuracoes de ${BOT_META[botKey].title} salvas.`);
+      alert(`Configurações de ${BOT_META[botKey].title} salvas.`);
     } catch (error: any) {
       setErrorMessage(error?.message || 'Falha ao salvar bot.');
       alert(`Erro ao salvar ${BOT_META[botKey].title}: ${error?.message || 'falha desconhecida'}`);
@@ -343,11 +343,11 @@ export function AutomationTab() {
                 <Settings2 size={12} />
                 Central de bots
               </div>
-              <h2 className="mt-3 text-2xl font-semibold text-slate-900">Operacao automatica das ofertas</h2>
+              <h2 className="mt-3 text-2xl font-semibold text-slate-900">Operação automática das ofertas</h2>
               <p className="mt-2 text-sm text-slate-500">
-                O worker esta bem mais preparado hoje para operar Shopee, Amazon, Magalu e AWIN juntos:
-                fila separada, cache versionado e menos trabalho repetido por ciclo. O unico ponto que ainda
-                fica em modo conservador e a importacao de produtos AWIN por feed CSV, porque ela e bem mais pesada.
+                O worker está bem mais preparado hoje para operar Shopee, Amazon, Magalu e AWIN juntos:
+                fila separada, cache versionado e menos trabalho repetido por ciclo. O único ponto que ainda
+                fica em modo conservador é a importação de produtos AWIN por feed CSV, porque ela é bem mais pesada.
               </p>
             </div>
 
@@ -412,7 +412,7 @@ export function AutomationTab() {
                 <CurrentBotIcon size={12} />
                 {currentMeta.shortLabel}
               </div>
-              <h3 className="mt-3 text-xl font-semibold text-slate-900">Configuracao do bot</h3>
+              <h3 className="mt-3 text-xl font-semibold text-slate-900">Configuração do bot</h3>
               <p className="mt-1 text-sm text-slate-500">{currentMeta.description}</p>
             </div>
 
@@ -430,9 +430,9 @@ export function AutomationTab() {
           <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <MetricCard label="Origem" value={currentMeta.sourceType} icon={Activity} />
             <MetricCard label="Confiabilidade" value={currentMeta.reliability} icon={Target} />
-            <MetricCard label="Ultima execucao" value={formatDateTime(currentBot.last_run)} icon={Clock3} />
+            <MetricCard label="Última execução" value={formatDateTime(currentBot.last_run)} icon={Clock3} />
             <MetricCard
-              label="Saude do cron"
+              label="Saúde do cron"
               value={currentStatus.healthLabel}
               icon={Zap}
             />
@@ -440,8 +440,8 @@ export function AutomationTab() {
 
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             <MetricCard label="Intervalo configurado" value={`${currentBot.interval} minutos`} icon={Clock3} compact />
-            <MetricCard label="Proxima janela" value={currentStatus.nextRunLabel} icon={Activity} compact />
-            <MetricCard label="Leitura rapida" value={currentStatus.summaryLabel} icon={Target} compact />
+            <MetricCard label="Próxima janela" value={currentStatus.nextRunLabel} icon={Activity} compact />
+            <MetricCard label="Leitura rápida" value={currentStatus.summaryLabel} icon={Target} compact />
           </div>
 
           {selectedBot === 'awin' && (
@@ -456,15 +456,15 @@ export function AutomationTab() {
               <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Diagnostico de feeds AWIN</div>
-                    <p className="mt-1 text-xs text-slate-500">Mostra por anunciante se a ingestao vai por `enhanced_api`, `classic_feed` ou se nao ha feed utilizavel.</p>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Diagnóstico de feeds AWIN</div>
+                    <p className="mt-1 text-xs text-slate-500">Mostra por anunciante se a ingestão vai por `enhanced_api`, `classic_feed` ou se não há feed utilizável.</p>
                   </div>
                 </div>
 
                 <div className="mt-4 space-y-3">
                   {awinFeedHealth.length === 0 && (
                     <div className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-500">
-                      Nenhum anunciante AWIN com diagnostico disponivel.
+                      Nenhum anunciante AWIN com diagnóstico disponível.
                     </div>
                   )}
 
@@ -494,7 +494,7 @@ export function AutomationTab() {
                           <DataPoint
                             label="Quarentena"
                             value={advertiser.quarantine?.active
-                              ? `Ativa ate ${formatDateTime(advertiser.quarantine.until || null)}`
+                              ? `Ativa até ${formatDateTime(advertiser.quarantine.until || null)}`
                               : `Normal (${advertiser.quarantine?.failures || 0} falhas)`}
                           />
                         </div>
@@ -532,7 +532,7 @@ export function AutomationTab() {
 
             {selectedBot === 'shopee' && (
               <div>
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Comissao minima</div>
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Comissão mínima</div>
                 <div className="flex flex-wrap gap-2">
                   {[10, 20, 30, 50].map((value) => (
                     <button
@@ -556,7 +556,7 @@ export function AutomationTab() {
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias</div>
-                  <p className="mt-1 text-xs text-slate-500">Use categorias para guiar o bot e reduzir coleta desperdicada.</p>
+                  <p className="mt-1 text-xs text-slate-500">Use categorias para guiar o bot e reduzir coleta desperdiçada.</p>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -598,7 +598,7 @@ export function AutomationTab() {
             </div>
 
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Distribuicao</div>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Distribuição</div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <ToggleCard
                   label="WhatsApp"
@@ -619,8 +619,8 @@ export function AutomationTab() {
           <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-slate-500">
               {selectedBot === 'awin'
-                ? 'AWIN esta configurada para priorizar estabilidade. Produtos por feed pesado so devem ser reativados com um fluxo dedicado.'
-                : 'Esse bot publica no pipeline padrao: salvar produto, atualizar cache uma vez e enfileirar distribuicao.'}
+                ? 'AWIN está configurada para priorizar estabilidade. Produtos por feed pesado só devem ser reativados com um fluxo dedicado.'
+                : 'Esse bot publica no pipeline padrão: salvar produto, atualizar cache uma vez e enfileirar distribuição.'}
             </p>
 
             <button
@@ -639,11 +639,11 @@ export function AutomationTab() {
           <section className="ui-card p-4">
             <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-700">
               <Activity size={12} />
-              Leitura rapida
+              Leitura rápida
             </div>
             <div className="mt-4 space-y-3">
               <DataPoint label="Bot selecionado" value={currentMeta.title} />
-              <DataPoint label="Ultima execucao" value={formatDateTime(currentBot.last_run)} />
+              <DataPoint label="Última execução" value={formatDateTime(currentBot.last_run)} />
               <DataPoint label="Categorias ativas" value={String(currentBot.categories.length || CATEGORY_OPTIONS.length)} />
               <DataPoint label="Destino" value={resolveDestinationLabel(currentBot)} />
               <DataPoint label="Status do cron" value={currentStatus.healthLabel} />
@@ -653,12 +653,12 @@ export function AutomationTab() {
           <section className="ui-card p-4">
             <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-700">
               <Zap size={12} />
-              Recomendacoes
+              Recomendações
             </div>
             <div className="mt-4 space-y-3 text-xs text-slate-600">
               <Recommendation text="Shopee pode rodar mais agressivo porque usa API oficial." />
-              <Recommendation text="Amazon e Magalu ficam mais saudaveis com categorias bem filtradas e intervalos medianos." />
-              <Recommendation text="AWIN hoje esta excelente para cupons. Produtos pesados por feed devem ficar em job dedicado." />
+              <Recommendation text="Amazon e Magalu ficam mais saudáveis com categorias bem filtradas e intervalos medianos." />
+              <Recommendation text="AWIN hoje está excelente para cupons. Produtos pesados por feed devem ficar em job dedicado." />
               <Recommendation text="Com a fila centralizada, o worker atual aguenta melhor os bots juntos do que antes." />
             </div>
           </section>
@@ -770,7 +770,7 @@ function resolveDestinationLabel(settings: BotSettings) {
   if (settings.post_whatsapp && settings.post_telegram) return 'WhatsApp + Telegram';
   if (settings.post_whatsapp) return 'WhatsApp';
   if (settings.post_telegram) return 'Telegram';
-  return 'So coleta';
+  return 'Só coleta';
 }
 
 function getBotRunStatus(settings: BotSettings, nowMs: number) {
@@ -780,10 +780,10 @@ function getBotRunStatus(settings: BotSettings, nowMs: number) {
 
   if (!lastRunMs) {
     return {
-      chipLabel: 'Sem execucao',
-      healthLabel: 'Aguardando primeira execucao',
+      chipLabel: 'Sem execução',
+      healthLabel: 'Aguardando primeira execução',
       nextRunLabel: 'Assim que o cron disparar',
-      summaryLabel: 'Sem historico',
+      summaryLabel: 'Sem histórico',
     };
   }
 
@@ -794,9 +794,9 @@ function getBotRunStatus(settings: BotSettings, nowMs: number) {
   if (overdueMs > intervalMs * 2) {
     return {
       chipLabel: 'Atrasado',
-      healthLabel: 'Atrasado alem do intervalo',
-      nextRunLabel: `Venceu ha ${formatDuration(overdueMs)}`,
-      summaryLabel: `Ultima ha ${formatDuration(diffMs)}`,
+      healthLabel: 'Atrasado além do intervalo',
+      nextRunLabel: `Venceu há ${formatDuration(overdueMs)}`,
+      summaryLabel: `Última há ${formatDuration(diffMs)}`,
     };
   }
 
@@ -804,8 +804,8 @@ function getBotRunStatus(settings: BotSettings, nowMs: number) {
     return {
       chipLabel: 'No limite',
       healthLabel: 'Execucao pendente',
-      nextRunLabel: `Venceu ha ${formatDuration(overdueMs)}`,
-      summaryLabel: `Ultima ha ${formatDuration(diffMs)}`,
+      nextRunLabel: `Venceu há ${formatDuration(overdueMs)}`,
+      summaryLabel: `Última há ${formatDuration(diffMs)}`,
     };
   }
 
@@ -813,7 +813,7 @@ function getBotRunStatus(settings: BotSettings, nowMs: number) {
     chipLabel: 'No prazo',
     healthLabel: 'Dentro do intervalo',
     nextRunLabel: `Em ${formatDuration(nextRunMs - nowMs)}`,
-    summaryLabel: `Ultima ha ${formatDuration(diffMs)}`,
+    summaryLabel: `Última há ${formatDuration(diffMs)}`,
   };
 }
 
