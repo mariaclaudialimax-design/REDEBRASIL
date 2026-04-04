@@ -141,6 +141,7 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
     const oldPrice = parseBrazilianPrice(oldPriceText);
 
     if (!title || !href || !imageUrl || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
+    if (isLowQualityAmazonTitle(title)) return;
 
     const cleanPath = canonicalizeAmazonProductUrl(href);
     const canonicalKey = buildAmazonCanonicalKey(cleanPath, title);
@@ -300,6 +301,33 @@ function normalizeAmazonKey(value) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '')
     .slice(0, 120);
+}
+
+function isLowQualityAmazonTitle(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return true;
+
+  const normalized = raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return true;
+  if (['generic', 'generico', 'genérico'].includes(normalized)) return true;
+
+  const tokens = normalized.split(' ').filter(Boolean);
+  if (tokens.length < 2) return true;
+
+  const hasMeaningfulToken = tokens.some((token) => token.length >= 4 && /[a-z]/.test(token));
+  const hasProductHint = /(kit|armario|cozinha|radio|cabo|fone|camera|notebook|monitor|tapete|body|calca|blusa|camisa|bermuda|tenis|mala|mochila|cadeira|mesa|balcao|buffet|smart|relogio|headset|mouse|teclado|tv|som|modulo|multimidia|beb[eê]|brinquedo|pneu|automotivo)/i.test(normalized);
+
+  if (!hasMeaningfulToken) return true;
+  if (!hasProductHint && tokens.length <= 2) return true;
+
+  return false;
 }
 
 function pickLargestAmazonDynamicImage(rawValue) {

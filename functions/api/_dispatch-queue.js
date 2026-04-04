@@ -15,6 +15,7 @@ const MAX_QUEUE_SCAN = 1200;
 const AUTO_BACKFILL_PRODUCTS_PER_GROUP = 1;
 const AUTO_BACKFILL_LOOKBACK = 160;
 const STALE_PENDING_HOURS = 12;
+const UPDATE_BATCH_SIZE = 100;
 
 function toIsoNow() {
   return new Date().toISOString();
@@ -239,6 +240,32 @@ async function updateQueueRow(env, rowId, changes) {
   if (error) throw error;
 }
 
+function chunkList(items, size = UPDATE_BATCH_SIZE) {
+  const output = [];
+  for (let index = 0; index < items.length; index += size) {
+    output.push(items.slice(index, index + size));
+  }
+  return output;
+}
+
+async function updateQueueRowsInBatches(env, ids, changes) {
+  const supabase = getSupabaseAdmin(env);
+  let updated = 0;
+
+  for (const batch of chunkList((ids || []).filter(Boolean))) {
+    if (!batch.length) continue;
+    const { error } = await supabase
+      .from('whatsapp_dispatch_queue')
+      .update(changes)
+      .in('id', batch);
+
+    if (error) throw error;
+    updated += batch.length;
+  }
+
+  return updated;
+}
+
 async function cancelInactiveWhatsappQueueRows(env, activeTargets) {
   const supabase = getSupabaseAdmin(env);
   const activeGroupIds = new Set((activeTargets || []).map((target) => target.group_jid).filter(Boolean));
@@ -264,16 +291,10 @@ async function cancelInactiveWhatsappQueueRows(env, activeTargets) {
     return 0;
   }
 
-  const { error: updateError } = await supabase
-    .from('whatsapp_dispatch_queue')
-    .update({
-      status: 'cancelled',
-      error_message: 'Destino inativo ou legado removido do roteamento.',
-    })
-    .in('id', staleIds);
-
-  if (updateError) throw updateError;
-  return staleIds.length;
+  return updateQueueRowsInBatches(env, staleIds, {
+    status: 'cancelled',
+    error_message: 'Destino inativo ou legado removido do roteamento.',
+  });
 }
 
 async function cancelExpiredPendingQueueRows(env) {
@@ -292,16 +313,10 @@ async function cancelExpiredPendingQueueRows(env) {
   const expiredIds = (data || []).map((row) => row.id).filter(Boolean);
   if (!expiredIds.length) return 0;
 
-  const { error: updateError } = await supabase
-    .from('whatsapp_dispatch_queue')
-    .update({
-      status: 'cancelled',
-      error_message: 'Oferta expirada na fila antes do envio.',
-    })
-    .in('id', expiredIds);
-
-  if (updateError) throw updateError;
-  return expiredIds.length;
+  return updateQueueRowsInBatches(env, expiredIds, {
+    status: 'cancelled',
+    error_message: 'Oferta expirada na fila antes do envio.',
+  });
 }
 
 async function ensureAutomaticBackfill(env, targets) {
