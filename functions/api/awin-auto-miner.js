@@ -70,9 +70,8 @@ export async function onRequestPost(context) {
     }
 
     const enableProductFeeds =
-      urlObj.searchParams.get('products') === '0'
-        ? false
-        : String(env.AWIN_ENABLE_PRODUCT_FEEDS || 'true').toLowerCase() !== 'false';
+      urlObj.searchParams.get('products') === '1' ||
+      String(env.AWIN_ENABLE_PRODUCT_FEEDS || 'false').toLowerCase() === 'true';
     const allowedAdvertisers = parseAllowedAdvertisers(env.AWIN_ALLOWED_ADVERTISERS);
     const maxPerAdvertiser = clampNumber(env.AWIN_MAX_PRODUCTS_PER_ADVERTISER, 1, 100, DEFAULT_MAX_PER_ADVERTISER);
     const batchSize = clampNumber(env.AWIN_IMPORT_BATCH_SIZE, 1, 30, DEFAULT_IMPORT_BATCH_SIZE);
