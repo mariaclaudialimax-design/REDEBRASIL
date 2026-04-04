@@ -101,21 +101,24 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
   const parsedProducts = [];
 
   $('.s-result-item[data-component-type="s-search-result"]').each((_, el) => {
-    const title = $(el).find('h2 a span').text().trim();
-    const href = $(el).find('h2 a').first().attr('href');
-    const imageUrl = $(el).find('.s-image').attr('src');
+    const title = $(el).find('h2 a span').text().trim() || $(el).find('h2').first().text().trim();
+    const href =
+      $(el).find('h2 a').first().attr('href') ||
+      $(el).find('a[href*="/dp/"]').first().attr('href') ||
+      $(el).find('a').first().attr('href');
+    const imageUrl = $(el).find('.s-image').attr('src') || $(el).find('img').first().attr('src');
     const whole = $(el).find('.a-price-whole').first().text().replace(/[^0-9]/g, '');
     const fraction = $(el).find('.a-price-fraction').first().text().replace(/[^0-9]/g, '');
-    const currentPrice = Number.parseFloat(`${whole}.${fraction || '00'}`);
+    const offscreenPrice = parseBrazilianPrice($(el).find('.a-price .a-offscreen').first().text());
+    const currentPrice = Number.isFinite(offscreenPrice) && offscreenPrice > 0
+      ? offscreenPrice
+      : Number.parseFloat(`${whole}.${fraction || '00'}`);
     const oldPriceText = $(el)
       .find('.a-price.a-text-price span.a-offscreen')
       .first()
       .text()
-      .replace('R$', '')
-      .replace(/\./g, '')
-      .replace(',', '.')
       .trim();
-    const oldPrice = Number.parseFloat(oldPriceText);
+    const oldPrice = parseBrazilianPrice(oldPriceText);
 
     if (!title || !href || !imageUrl || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
 
@@ -203,6 +206,17 @@ async function fetchPage(url) {
     console.warn('[Amazon AutoBot] Erro ao buscar página:', url, error.message);
     return null;
   }
+}
+
+function parseBrazilianPrice(value) {
+  const normalized = String(value || '')
+    .replace(/[^\d,.-]/g, '')
+    .replace(/\.(?=\d{3}(?:\D|$))/g, '')
+    .replace(',', '.')
+    .trim();
+
+  if (!normalized) return Number.NaN;
+  return Number.parseFloat(normalized);
 }
 
 function generateSlug(text) {
