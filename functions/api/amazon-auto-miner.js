@@ -26,6 +26,8 @@ export async function onRequestPost(context) {
   }
 
   try {
+    const urlObj = new URL(request.url);
+    const shouldDispatch = urlObj.searchParams.get('dispatch') !== '0';
     const { data: config, error: configError } = await supabase
       .from('automation_settings')
       .select('*')
@@ -45,7 +47,6 @@ export async function onRequestPost(context) {
     }
 
     const selectedCategories = resolveConfiguredCategories(config.categories);
-    const urlObj = new URL(request.url);
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
 
     let importedCount = 0;
@@ -70,12 +71,12 @@ export async function onRequestPost(context) {
       await bumpProductsCacheVersion(env);
     }
 
-    const dispatchResult = importedCount > 0
+    const dispatchResult = shouldDispatch && importedCount > 0
       ? await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
         success: false,
         error: error.message,
       }))
-      : { success: true, skipped: true, reason: 'no-new-products' };
+      : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
 
     await supabase
       .from('automation_settings')

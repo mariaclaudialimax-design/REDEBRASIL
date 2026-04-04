@@ -58,7 +58,7 @@ export async function onRequestGet(context) {
           status: 200,
           headers: {
             'Content-Type': 'application/json',
-            'Cache-Control': 'public, max-age=20, s-maxage=90, stale-while-revalidate=300',
+            'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=600',
             'X-Cache': 'HIT',
             'X-Cache-Version': cacheVersion,
           },
@@ -100,14 +100,14 @@ export async function onRequestGet(context) {
 
     const payload = JSON.stringify({ data: filteredData, total: filteredData.length, from_cache: false });
     if (kv?.put) {
-      await kv.put(cacheKey, payload, { expirationTtl: 120 });
+      await kv.put(cacheKey, payload, { expirationTtl: 300 });
     }
 
     return new Response(payload, {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=20, s-maxage=90, stale-while-revalidate=300',
+        'Cache-Control': 'public, max-age=30, s-maxage=180, stale-while-revalidate=600',
         'X-Cache': 'MISS',
         'X-Cache-Version': cacheVersion,
       }

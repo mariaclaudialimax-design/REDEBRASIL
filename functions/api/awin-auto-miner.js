@@ -6,6 +6,7 @@ import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const DEFAULT_IMPORT_BATCH_SIZE = 6;
 const DEFAULT_MAX_PER_ADVERTISER = 30;
+const DEFAULT_FEED_CANDIDATE_MULTIPLIER = 4;
 const DEFAULT_BLOCKED_KEYWORDS = [
   'cartao presente',
   'cartão presente',
@@ -36,6 +37,7 @@ export async function onRequestPost(context) {
   try {
     const urlObj = new URL(request.url);
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
+    const shouldDispatch = urlObj.searchParams.get('dispatch') !== '0';
     const { data: config, error: configError } = await supabase
       .from('automation_settings')
       .select('*')
@@ -74,6 +76,7 @@ export async function onRequestPost(context) {
     const allowedAdvertisers = parseAllowedAdvertisers(env.AWIN_ALLOWED_ADVERTISERS);
     const maxPerAdvertiser = clampNumber(env.AWIN_MAX_PRODUCTS_PER_ADVERTISER, 1, 100, DEFAULT_MAX_PER_ADVERTISER);
     const batchSize = clampNumber(env.AWIN_IMPORT_BATCH_SIZE, 1, 30, DEFAULT_IMPORT_BATCH_SIZE);
+    const feedCandidateLimit = Math.max(maxPerAdvertiser, maxPerAdvertiser * DEFAULT_FEED_CANDIDATE_MULTIPLIER);
     const blockedKeywords = parseBlockedKeywords(env.AWIN_BLOCKED_KEYWORDS);
     const allowedCategories = resolveConfiguredCategories(awinConfig.categories);
 
@@ -123,8 +126,12 @@ export async function onRequestPost(context) {
       const feeds = await fetchAwinFeedList(masterFeedListUrl);
       const selectedFeedMap = selectBestFeedsByAdvertiser(feeds);
       const selectedFeeds = selectableAdvertisers.filter((adv) => selectedFeedMap.has(adv.id));
+      const feedCursor = Math.max(0, Number(config?.current_page || 0));
+      const advertisersForThisRun = selectedFeeds.length
+        ? [selectedFeeds[feedCursor % selectedFeeds.length]]
+        : [];
 
-      for (const advertiser of selectedFeeds) {
+      for (const advertiser of advertisersForThisRun) {
         const selectedFeed = selectedFeedMap.get(advertiser.id);
         const feedUrl = selectedFeed?.downloadUrl;
         if (!feedUrl) continue;
@@ -179,6 +186,10 @@ export async function onRequestPost(context) {
             awin_currency: currency || 'BRL',
             awin_last_imported_at: new Date().toISOString(),
           });
+
+          if (candidates.length >= feedCandidateLimit) {
+            break;
+          }
         }
 
         const uniqueCandidates = dedupeByProductLink(candidates).slice(0, maxPerAdvertiser);
@@ -206,7 +217,11 @@ export async function onRequestPost(context) {
     if (config?.id) {
       await supabase
         .from('automation_settings')
-        .update({ last_run: now.toISOString(), updated_at: now.toISOString() })
+        .update({
+          last_run: now.toISOString(),
+          current_page: Number(config?.current_page || 0) + 1,
+          updated_at: now.toISOString(),
+        })
         .eq('id', 'awin_bot');
     }
 
@@ -224,12 +239,12 @@ export async function onRequestPost(context) {
       await bumpProductsCacheVersion(env);
     }
 
-    const dispatchResult = importedCount > 0 || importedCoupons.length > 0
+    const dispatchResult = shouldDispatch && importedCount > 0
       ? await runDispatchQueue(env, { limit: 20 }).catch((err) => ({
         success: false,
         error: err.message,
       }))
-      : { success: true, skipped: true, reason: 'no-new-items' };
+      : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-items' : 'dispatch-disabled' };
 
     return jsonResponse({
       success: true,

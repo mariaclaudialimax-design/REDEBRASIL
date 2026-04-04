@@ -47,7 +47,7 @@ async function runScheduledTasks(env, mode = 'auto') {
 async function runMiner(env, appUrl) {
   console.log(`[Cron] Disparando minerador: ${appUrl}`);
   try {
-    const response = await fetch(`${appUrl}/api/shopee-auto-miner`, {
+    const response = await fetch(`${appUrl}/api/shopee-auto-miner?dispatch=0`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -64,7 +64,7 @@ async function runMiner(env, appUrl) {
 async function runAwinMiner(env, appUrl) {
   console.log(`[Cron] Disparando minerador AWIN: ${appUrl}`);
   try {
-    const response = await fetch(`${appUrl}/api/awin-auto-miner`, {
+    const response = await fetch(`${appUrl}/api/awin-auto-miner?dispatch=0`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -81,7 +81,7 @@ async function runAwinMiner(env, appUrl) {
 async function runAmazonMiner(env, appUrl) {
   console.log(`[Cron] Disparando minerador Amazon: ${appUrl}`);
   try {
-    const response = await fetch(`${appUrl}/api/amazon-auto-miner`, {
+    const response = await fetch(`${appUrl}/api/amazon-auto-miner?dispatch=0`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -98,7 +98,7 @@ async function runAmazonMiner(env, appUrl) {
 async function runMagaluMiner(env, appUrl) {
   console.log(`[Cron] Disparando minerador Magalu: ${appUrl}`);
   try {
-    const response = await fetch(`${appUrl}/api/magalu-auto-miner`, {
+    const response = await fetch(`${appUrl}/api/magalu-auto-miner?dispatch=0`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
