@@ -45,6 +45,26 @@ type AwinStatus = {
   productCount24h: number;
 };
 
+type AwinAdvertiserHealth = {
+  advertiser_id: number;
+  advertiser_name: string;
+  platform: string;
+  default_category: string;
+  joined: boolean;
+  ingestion_mode: 'enhanced_api' | 'classic_feed' | 'unavailable';
+  feed_count: number;
+  preferred_feed: {
+    format: string | null;
+    language: string | null;
+    region: string | null;
+    vertical: string | null;
+    last_imported: string | null;
+    product_count: string | null;
+    feed_id: string | null;
+    feed_name: string | null;
+  } | null;
+};
+
 const DEFAULT_BOT_SETTINGS: BotSettings = {
   active: false,
   interval: 10,
@@ -124,6 +144,7 @@ export function AutomationTab() {
     couponCount24h: 0,
     productCount24h: 0,
   });
+  const [awinFeedHealth, setAwinFeedHealth] = useState<AwinAdvertiserHealth[]>([]);
 
   useEffect(() => {
     void fetchSettings();
@@ -139,12 +160,13 @@ export function AutomationTab() {
     setErrorMessage(null);
 
     try {
-      const [shopeeRes, amazonRes, magaluRes, awinRes, awinStatusRes] = await Promise.all([
+      const [shopeeRes, amazonRes, magaluRes, awinRes, awinStatusRes, awinFeedRes] = await Promise.all([
         fetchBotSettings('shopee_bot'),
         fetchBotSettings('amazon_bot'),
         fetchBotSettings('magalu_bot'),
         fetchBotSettings('awin_bot'),
         fetchAwinStatus(),
+        fetchAwinFeedHealth(),
       ]);
 
       setBotSettings({
@@ -154,6 +176,7 @@ export function AutomationTab() {
         awin: awinRes ? { ...DEFAULT_BOT_SETTINGS, ...awinRes } : { ...DEFAULT_BOT_SETTINGS, active: true },
       });
       setAwinStatus(awinStatusRes);
+      setAwinFeedHealth(awinFeedRes);
     } catch (error: any) {
       setErrorMessage(error?.message || 'Falha ao carregar automacao.');
     } finally {
@@ -217,6 +240,15 @@ export function AutomationTab() {
       couponCount24h: coupons24hRes.count || 0,
       productCount24h: products24hRes.count || 0,
     };
+  }
+
+  async function fetchAwinFeedHealth(): Promise<AwinAdvertiserHealth[]> {
+    const response = await fetch('/api/awin-feed-health');
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(payload?.error || 'Falha ao carregar diagnostico AWIN.');
+    }
+    return Array.isArray(payload?.advertisers) ? payload.advertisers : [];
   }
 
   async function handleSaveBot(botKey: BotKey) {
@@ -407,12 +439,59 @@ export function AutomationTab() {
           </div>
 
           {selectedBot === 'awin' && (
-            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <MetricCard label="Ultimo cupom" value={formatDateTime(awinStatus.latestCouponAt)} icon={Zap} compact />
-              <MetricCard label="Ultimo produto" value={formatDateTime(awinStatus.latestProductAt)} icon={ShoppingBag} compact />
-              <MetricCard label="Cupons 24h" value={String(awinStatus.couponCount24h)} icon={Activity} compact />
-              <MetricCard label="Produtos 24h" value={String(awinStatus.productCount24h)} icon={Activity} compact />
-            </div>
+            <>
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <MetricCard label="Ultimo cupom" value={formatDateTime(awinStatus.latestCouponAt)} icon={Zap} compact />
+                <MetricCard label="Ultimo produto" value={formatDateTime(awinStatus.latestProductAt)} icon={ShoppingBag} compact />
+                <MetricCard label="Cupons 24h" value={String(awinStatus.couponCount24h)} icon={Activity} compact />
+                <MetricCard label="Produtos 24h" value={String(awinStatus.productCount24h)} icon={Activity} compact />
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Diagnostico de feeds AWIN</div>
+                    <p className="mt-1 text-xs text-slate-500">Mostra por anunciante se a ingestao vai por `enhanced_api`, `classic_feed` ou se nao ha feed utilizavel.</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {awinFeedHealth.length === 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-500">
+                      Nenhum anunciante AWIN com diagnostico disponivel.
+                    </div>
+                  )}
+
+                  {awinFeedHealth.map((advertiser) => (
+                    <div key={advertiser.advertiser_id} className="rounded-xl border border-slate-200 bg-white p-3">
+                      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                        <div>
+                          <div className="text-sm font-semibold text-slate-900">{advertiser.advertiser_name}</div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            {advertiser.default_category} • {advertiser.preferred_feed?.format || 'Sem formato'} • {advertiser.preferred_feed?.language || 'Sem idioma'}
+                          </div>
+                        </div>
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
+                          advertiser.ingestion_mode === 'enhanced_api'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : advertiser.ingestion_mode === 'classic_feed'
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-slate-100 text-slate-500'
+                        }`}>
+                          {advertiser.ingestion_mode}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-3">
+                        <DataPoint label="Ultimo import do feed" value={formatDateTime(advertiser.preferred_feed?.last_imported || null)} />
+                        <DataPoint label="Produtos no feed" value={advertiser.preferred_feed?.product_count || 'Sem dados'} />
+                        <DataPoint label="Feed ID" value={advertiser.preferred_feed?.feed_id || 'Sem dados'} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
 
           <div className="mt-5 space-y-5">
