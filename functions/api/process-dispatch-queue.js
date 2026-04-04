@@ -1,10 +1,17 @@
 import { runDispatchQueue } from './_dispatch-queue.js';
 
 function verifyInternalToken(request, env) {
-  const requiredToken = env.INTERNAL_CRON_TOKEN || '';
-  if (!requiredToken) return true;
-  const provided = request.headers.get('x-internal-token') || '';
-  return provided && provided === requiredToken;
+  const internalToken = String(env.INTERNAL_CRON_TOKEN || '').trim();
+  const cronSecret = String(env.CRON_SECRET || '').trim();
+  const providedInternal = String(request.headers.get('x-internal-token') || '').trim();
+  const providedCron = String(request.headers.get('x-cron-secret') || '').trim();
+
+  if (!internalToken && !cronSecret) return true;
+
+  return (
+    (internalToken && providedInternal === internalToken) ||
+    (cronSecret && (providedInternal === cronSecret || providedCron === cronSecret))
+  );
 }
 
 export async function onRequestPost(context) {
