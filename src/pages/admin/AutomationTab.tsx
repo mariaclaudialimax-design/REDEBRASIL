@@ -111,6 +111,7 @@ export function AutomationTab() {
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedBot, setSelectedBot] = useState<BotKey>('shopee');
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [botSettings, setBotSettings] = useState<Record<BotKey, BotSettings>>({
     shopee: { ...DEFAULT_BOT_SETTINGS, min_commission: 10 },
     amazon: { ...DEFAULT_BOT_SETTINGS },
@@ -126,6 +127,11 @@ export function AutomationTab() {
 
   useEffect(() => {
     void fetchSettings();
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 30000);
+    return () => window.clearInterval(timer);
   }, []);
 
   async function fetchSettings() {
@@ -275,6 +281,7 @@ export function AutomationTab() {
   const currentBot = botSettings[selectedBot];
   const currentMeta = BOT_META[selectedBot];
   const CurrentBotIcon = currentMeta.icon;
+  const currentStatus = getBotRunStatus(currentBot, nowTick);
 
   if (loading) {
     return (
@@ -351,7 +358,7 @@ export function AutomationTab() {
 
                 <div className={`mt-4 grid grid-cols-2 gap-2 text-[11px] ${active ? 'text-slate-200' : 'text-slate-500'}`}>
                   <BotMiniStat label="Intervalo" value={`${settings.interval}m`} active={active} />
-                  <BotMiniStat label="Ultima exec." value={formatRelativeRun(settings.last_run)} active={active} />
+                  <BotMiniStat label="Status" value={getBotRunStatus(settings, nowTick).chipLabel} active={active} />
                 </div>
               </button>
             );
@@ -387,10 +394,16 @@ export function AutomationTab() {
             <MetricCard label="Confiabilidade" value={currentMeta.reliability} icon={Target} />
             <MetricCard label="Ultima execucao" value={formatDateTime(currentBot.last_run)} icon={Clock3} />
             <MetricCard
-              label="Saude de postagem"
-              value={currentBot.post_whatsapp || currentBot.post_telegram ? 'Distribuindo' : 'Somente coleta'}
+              label="Saude do cron"
+              value={currentStatus.healthLabel}
               icon={Zap}
             />
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <MetricCard label="Intervalo configurado" value={`${currentBot.interval} minutos`} icon={Clock3} compact />
+            <MetricCard label="Proxima janela" value={currentStatus.nextRunLabel} icon={Activity} compact />
+            <MetricCard label="Leitura rapida" value={currentStatus.summaryLabel} icon={Target} compact />
           </div>
 
           {selectedBot === 'awin' && (
@@ -537,6 +550,7 @@ export function AutomationTab() {
               <DataPoint label="Ultima execucao" value={formatDateTime(currentBot.last_run)} />
               <DataPoint label="Categorias ativas" value={String(currentBot.categories.length || CATEGORY_OPTIONS.length)} />
               <DataPoint label="Destino" value={resolveDestinationLabel(currentBot)} />
+              <DataPoint label="Status do cron" value={currentStatus.healthLabel} />
             </div>
           </section>
 
@@ -663,16 +677,58 @@ function resolveDestinationLabel(settings: BotSettings) {
   return 'So coleta';
 }
 
-function formatRelativeRun(raw: string | null) {
-  if (!raw) return 'sem dados';
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) return 'sem dados';
-  const diffMinutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
-  if (diffMinutes < 1) return 'agora';
-  if (diffMinutes < 60) return `${diffMinutes}m`;
-  const diffHours = Math.round(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours}h`;
-  return `${Math.round(diffHours / 24)}d`;
+function getBotRunStatus(settings: BotSettings, nowMs: number) {
+  const lastRunDate = settings.last_run ? new Date(settings.last_run) : null;
+  const lastRunMs = lastRunDate && !Number.isNaN(lastRunDate.getTime()) ? lastRunDate.getTime() : 0;
+  const intervalMs = Math.max(1, Number(settings.interval || 1)) * 60 * 1000;
+
+  if (!lastRunMs) {
+    return {
+      chipLabel: 'Sem execucao',
+      healthLabel: 'Aguardando primeira execucao',
+      nextRunLabel: 'Assim que o cron disparar',
+      summaryLabel: 'Sem historico',
+    };
+  }
+
+  const diffMs = Math.max(0, nowMs - lastRunMs);
+  const overdueMs = diffMs - intervalMs;
+  const nextRunMs = lastRunMs + intervalMs;
+
+  if (overdueMs > intervalMs * 2) {
+    return {
+      chipLabel: 'Atrasado',
+      healthLabel: 'Atrasado alem do intervalo',
+      nextRunLabel: `Venceu ha ${formatDuration(overdueMs)}`,
+      summaryLabel: `Ultima ha ${formatDuration(diffMs)}`,
+    };
+  }
+
+  if (overdueMs > 0) {
+    return {
+      chipLabel: 'No limite',
+      healthLabel: 'Execucao pendente',
+      nextRunLabel: `Venceu ha ${formatDuration(overdueMs)}`,
+      summaryLabel: `Ultima ha ${formatDuration(diffMs)}`,
+    };
+  }
+
+  return {
+    chipLabel: 'No prazo',
+    healthLabel: 'Dentro do intervalo',
+    nextRunLabel: `Em ${formatDuration(nextRunMs - nowMs)}`,
+    summaryLabel: `Ultima ha ${formatDuration(diffMs)}`,
+  };
+}
+
+function formatDuration(ms: number) {
+  const totalMinutes = Math.max(0, Math.round(ms / 60000));
+  if (totalMinutes < 1) return 'menos de 1 min';
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (!minutes) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
 }
 
 function formatDateTime(raw: string | null) {
