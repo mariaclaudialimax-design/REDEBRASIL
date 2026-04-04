@@ -107,6 +107,7 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
 
   const $ = loadHtml(html);
   const parsedProducts = [];
+  const seenCanonicalKeys = new Set();
 
   $('.s-result-item[data-component-type="s-search-result"]').each((_, el) => {
     const imageElement = $(el).find('img').first();
@@ -135,7 +136,10 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
 
     if (!title || !href || !imageUrl || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
 
-    const cleanPath = href.startsWith('http') ? href.split('?')[0] : `https://www.amazon.com.br${href.split('?')[0]}`;
+    const cleanPath = canonicalizeAmazonProductUrl(href);
+    const canonicalKey = buildAmazonCanonicalKey(cleanPath, title);
+    if (!cleanPath || seenCanonicalKeys.has(canonicalKey)) return;
+    seenCanonicalKeys.add(canonicalKey);
     const affiliateUrl = `${cleanPath}?&linkCode=ll2&tag=${AMAZON_TAG}&ref_=as_li_ss_tl`;
 
     parsedProducts.push({
@@ -245,6 +249,46 @@ function resolveAmazonImageUrl({ src, srcset, dynamicImage }) {
   return fallback
     .replace(/\._AC_UL\d+_[^.]+(?=\.jpg|\.jpeg|\.png|\.webp)/i, '._AC_SL1500_')
     .replace(/\._AC_UL\d+(?=\.jpg|\.jpeg|\.png|\.webp)/i, '._AC_SL1500_');
+}
+
+function canonicalizeAmazonProductUrl(rawHref) {
+  const raw = String(rawHref || '').trim();
+  if (!raw) return '';
+
+  const absolute = raw.startsWith('http') ? raw : `https://www.amazon.com.br${raw}`;
+
+  try {
+    const url = new URL(absolute);
+    const asin = extractAmazonAsin(url.pathname);
+    if (asin) {
+      return `https://www.amazon.com.br/dp/${asin}`;
+    }
+
+    return `${url.origin}${url.pathname}`.replace(/\/$/, '');
+  } catch (_error) {
+    return absolute.split('?')[0];
+  }
+}
+
+function extractAmazonAsin(pathname) {
+  const match = String(pathname || '').match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
+  return match ? match[1].toUpperCase() : '';
+}
+
+function buildAmazonCanonicalKey(cleanPath, title) {
+  const asin = extractAmazonAsin(cleanPath);
+  if (asin) return `asin:${asin}`;
+  return `title:${normalizeAmazonKey(title)}`;
+}
+
+function normalizeAmazonKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 120);
 }
 
 function pickLargestAmazonDynamicImage(rawValue) {

@@ -26,6 +26,34 @@ function normalizeCategoryValue(value) {
     .replace(/-+/g, '-');
 }
 
+function canonicalProductKey(item) {
+  const link = String(item?.product_link || item?.affiliate_url || '').trim();
+  const asinMatch = link.match(/\/dp\/([A-Z0-9]{10})/i) || link.match(/\/gp\/product\/([A-Z0-9]{10})/i);
+  if (asinMatch) return `amazon:${asinMatch[1].toUpperCase()}`;
+
+  return `${String(item?.platform || '').toLowerCase()}:${String(item?.name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 120)}`;
+}
+
+function dedupeProducts(items) {
+  const seen = new Set();
+  const deduped = [];
+
+  for (const item of items || []) {
+    const key = canonicalProductKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(item);
+  }
+
+  return deduped;
+}
+
 export async function onRequestGet(context) {
   const { env, request } = context;
   const url = new URL(request.url);
@@ -92,11 +120,12 @@ export async function onRequestGet(context) {
     const { data, error } = await query;
     if (error) throw error;
 
+    const dedupedData = dedupeProducts(data || []);
     const filteredData = category
-      ? (data || [])
+      ? dedupedData
           .filter((item) => normalizeCategoryValue(item.category) === category)
           .slice(offset, offset + limit)
-      : (data || []);
+      : dedupedData;
 
     const payload = JSON.stringify({ data: filteredData, total: filteredData.length, from_cache: false });
     if (kv?.put) {

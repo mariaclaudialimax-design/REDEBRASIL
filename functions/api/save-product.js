@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct } from './category-utils.js';
+import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct, inferCategoryWithScore } from './category-utils.js';
 import { buildDispatchQueueItems, enqueueDispatchQueueItems } from './_dispatch-queue.js';
 import { getActiveWhatsappTargets, normalizeCategorySlug, resolveWhatsappTargetsForCategory } from './_whatsapp-admin.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
@@ -187,9 +187,14 @@ export async function onRequestPost(context) {
     const nativeCategory = normalizeCategory(productData.category);
     const { cleanTitle, aiCategory } = await getAIEnhancements(supabase, productData.name, productData.price);
     productData.name = cleanTitle;
+    const inferredCategory = inferCategoryWithScore(`${productData.name || ''} ${productData.description || ''} ${productData.platform || ''}`);
     productData.category =
+      (inferredCategory.category && inferredCategory.hits >= 2 && inferredCategory.category !== nativeCategory
+        ? inferredCategory.category
+        : null) ||
       nativeCategory ||
       aiCategory ||
+      inferredCategory.category ||
       inferCategoryFromProduct(productData) ||
       CATEGORY_DEFAULT;
 

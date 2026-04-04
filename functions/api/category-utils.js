@@ -76,7 +76,9 @@ const CATEGORY_RULES = [
       'condicionador', 'perfume', 'maquiagem', 'creme', 'protetor solar', 'barba',
       'escova', 'hidrat', 'bem estar', 'vitamina',
       'rosa mosqueta', 'oleo essencial', 'oleo de banho', 'olheiras', 'rugas',
-      'sabonete liquido',
+      'sabonete liquido', 'body splash', 'desodorante corporal', 'colonia',
+      'esmalte', 'unha', 'unhas', 'pedicure', 'lixa pe', 'calos',
+      'pressao arterial', 'termometro', 'oximetro', 'glicemia', 'base matte',
     ],
   },
   {
@@ -84,6 +86,7 @@ const CATEGORY_RULES = [
     terms: [
       'brinquedo', 'boneca', 'lego', 'pelucia', 'jogo', 'tabuleiro',
       'puzzle', 'quebra cabeca', 'hobby', 'colecion', 'kidz',
+      'biscuit', 'artesanato', 'massa de biscuit', 'miniatura',
     ],
   },
   {
@@ -104,6 +107,8 @@ const CATEGORY_RULES = [
       'carro', 'moto', 'automot', 'veiculo', 'pneu', 'retrovisor',
       'volante', 'capa de banco', 'som automotivo', 'capacete',
       'intercomunicador para moto', 'intercomunicador moto', 'moto bluetooth',
+      'fiat', 'uno', 'palio', 'siena', 'doblo', 'fiorino', 'calota',
+      'radiador', 'arrefecimento', 'parabrisa', 'para brisa',
     ],
   },
   {
@@ -137,8 +142,39 @@ const CATEGORY_RULES = [
       'sal', 'acucar', 'arroz', 'feijao', 'macarrao', 'massa',
       'tempero', 'molho', 'azeite', 'oleo de coco', 'extra virgem',
       'vinagre', 'suco', 'refrigerante', 'integral', 'moido', 'grao',
-      'cereal', 'xilitol', 'xylitol',
+      'cereal', 'xilitol', 'xylitol', 'chia', 'proteina de soja',
     ],
+  },
+];
+
+const PRIORITY_CATEGORY_PATTERNS = [
+  {
+    category: 'Automotivo',
+    patterns: [/\bfiat\b/i, /\buno\b/i, /\bpalio\b/i, /\bsiena\b/i, /\bdoblo\b/i, /\bfiorino\b/i, /\bcalota\b/i, /\bradiador\b/i, /\barrefecimento\b/i, /\bpara[\s-]?brisa\b/i],
+  },
+  {
+    category: 'Pet',
+    patterns: [/\bantipulga[s]?\b/i, /\bcarrapato[s]?\b/i, /\bsimparic\b/i, /\brevolution\b/i, /\bnexgard\b/i, /\bvermifug/i],
+  },
+  {
+    category: 'Beleza e SaÃºde',
+    patterns: [/\bbody splash\b/i, /\bbase matte\b/i, /\besmalte\b/i, /\bunha[s]?\b/i, /\bdesodorante corporal\b/i, /\bpedicure\b/i, /\bcalo[s]?\b/i, /\bpressao arterial\b/i],
+  },
+  {
+    category: 'Moda e AcessÃ³rios',
+    patterns: [/\bhavaianas?\b/i, /\bchinelo\b/i, /\bsandalia\b/i],
+  },
+  {
+    category: 'Casa e DecoraÃ§Ã£o',
+    patterns: [/\bmop\b/i, /\bbalde\b/i, /\bcentrifuga\b/i, /\bmaquina de lavar\b/i, /\blavar roupa\b/i, /\bkit de limpeza\b/i, /\bcanfora\b/i],
+  },
+  {
+    category: 'Alimentos e Bebidas',
+    patterns: [/\bchia\b/i, /\bproteina de soja\b/i, /\bsemente de chia\b/i],
+  },
+  {
+    category: 'Brinquedos e Hobbies',
+    patterns: [/\bbiscuit\b/i, /\bartesanato\b/i],
   },
 ];
 
@@ -190,6 +226,17 @@ export function inferCategoryWithScore(value) {
   const text = value;
   if (!text) {
     return { category: null, score: 0, hits: 0 };
+  }
+
+  for (const rule of PRIORITY_CATEGORY_PATTERNS) {
+    const hits = rule.patterns.reduce((count, pattern) => (pattern.test(String(text || '')) ? count + 1 : count), 0);
+    if (hits > 0) {
+      return {
+        category: rule.category,
+        hits: Math.max(2, hits + 1),
+        score: 1,
+      };
+    }
   }
 
   let winner = null;
