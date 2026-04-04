@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { load as loadHtml } from 'cheerio';
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, CATEGORY_DEFAULT } from './category-utils.js';
+import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const AMAZON_TAG = 'redebrasilofe-20';
 const MAX_PRODUCTS_PER_RUN = 5;
@@ -65,10 +66,16 @@ export async function onRequestPost(context) {
       imports.push(...categoryImports);
     }
 
-    const dispatchResult = await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
-      success: false,
-      error: error.message,
-    }));
+    if (importedCount > 0) {
+      await bumpProductsCacheVersion(env);
+    }
+
+    const dispatchResult = importedCount > 0
+      ? await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
+        success: false,
+        error: error.message,
+      }))
+      : { success: true, skipped: true, reason: 'no-new-products' };
 
     await supabase
       .from('automation_settings')
@@ -159,12 +166,13 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        productData,
-        whatsapp_notify: config.post_whatsapp,
-        telegram_notify: config.post_telegram,
-      }),
-    });
+        body: JSON.stringify({
+          productData,
+          whatsapp_notify: config.post_whatsapp,
+          telegram_notify: config.post_telegram,
+          skip_cache_bump: true,
+        }),
+      });
 
     const saveResult = await saveRes.json().catch(() => ({}));
     if (!saveRes.ok || saveResult?.error) {

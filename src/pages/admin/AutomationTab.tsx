@@ -57,6 +57,14 @@ export function AutomationTab() {
     post_telegram: false,
   });
 
+  const [awinSettings, setAwinSettings] = useState({
+    active: true,
+    interval: 10,
+    categories: [] as string[],
+    post_whatsapp: false,
+    post_telegram: false,
+  });
+
   useEffect(() => {
     fetchSettings();
   }, []);
@@ -65,10 +73,11 @@ export function AutomationTab() {
     setLoading(true);
     setErrorMessage(null);
     try {
-      const [settingsRes, magaluRes, amazonRes, awinRes] = await Promise.all([
+      const [settingsRes, magaluRes, amazonRes, awinSettingsRes, awinRes] = await Promise.all([
         fetchShopeeSettings(),
         fetchMagaluSettings(),
         fetchAmazonSettings(),
+        fetchAwinSettings(),
         fetchAwinStatus()
       ]);
       if (settingsRes) {
@@ -79,6 +88,9 @@ export function AutomationTab() {
       }
       if (amazonRes) {
         setAmazonSettings(amazonRes);
+      }
+      if (awinSettingsRes) {
+        setAwinSettings(awinSettingsRes);
       }
       if (awinRes) {
         setAwinStatus(awinRes);
@@ -122,6 +134,20 @@ export function AutomationTab() {
   async function fetchAmazonSettings() {
     const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'amazon_bot').single();
     if (error && error.code !== 'PGRST116') throw error;
+    if (!data) return null;
+
+    return {
+      active: data.is_active,
+      interval: data.interval_min,
+      categories: Array.isArray(data.categories) ? data.categories : [],
+      post_whatsapp: data.post_whatsapp,
+      post_telegram: data.post_telegram,
+    };
+  }
+
+  async function fetchAwinSettings() {
+    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', 'awin_bot').maybeSingle();
+    if (error) throw error;
     if (!data) return null;
 
     return {
@@ -214,10 +240,23 @@ export function AutomationTab() {
       })
       .eq('id', 'amazon_bot');
 
-    if (!shopeeError && !magaluError && !amazonError) {
+    const awinPayload = {
+      id: 'awin_bot',
+      is_active: awinSettings.active,
+      interval_min: awinSettings.interval,
+      categories: awinSettings.categories,
+      post_whatsapp: awinSettings.post_whatsapp,
+      post_telegram: awinSettings.post_telegram,
+      updated_at: new Date().toISOString(),
+    };
+    const { error: awinError } = await supabase
+      .from('automation_settings')
+      .upsert(awinPayload, { onConflict: 'id' });
+
+    if (!shopeeError && !magaluError && !amazonError && !awinError) {
       alert('Configuracoes salvas.');
     } else {
-      alert('Erro ao salvar: ' + (shopeeError?.message || magaluError?.message || amazonError?.message));
+      alert('Erro ao salvar: ' + (shopeeError?.message || magaluError?.message || amazonError?.message || awinError?.message));
     }
 
     setSaving(false);
@@ -252,7 +291,7 @@ export function AutomationTab() {
             <MiniStatusCard label="Shopee" value={settings.active ? 'Ativo' : 'Pausado'} tone={settings.active ? 'green' : 'slate'} />
             <MiniStatusCard label="Magalu" value={magaluSettings.active ? 'Ativo' : 'Pausado'} tone={magaluSettings.active ? 'green' : 'slate'} />
             <MiniStatusCard label="Amazon" value={amazonSettings.active ? 'Ativo' : 'Pausado'} tone={amazonSettings.active ? 'green' : 'slate'} />
-            <MiniStatusCard label="AWIN" value="Backend ativo" tone="green" />
+            <MiniStatusCard label="AWIN" value={awinSettings.active ? 'Ativo' : 'Pausado'} tone={awinSettings.active ? 'green' : 'slate'} />
           </div>
         </div>
       </div>
@@ -364,20 +403,96 @@ export function AutomationTab() {
                 AWIN
               </div>
               <h3 className="mt-2 text-base font-semibold text-slate-900">Bot AWIN</h3>
-              <p className="text-xs text-slate-500">Painel da integracao de cupons e produtos importados automaticamente.</p>
+              <p className="text-xs text-slate-500">Cupons pela API e produtos pelos feeds mais recentes, no mesmo fluxo dos outros bots.</p>
             </div>
-            <span className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-              Backend ativo
-            </span>
+            <button
+              onClick={() => setAwinSettings((prev) => ({ ...prev, active: !prev.active }))}
+              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
+                awinSettings.active ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-[#e1e1e1] bg-[#f7f7f7] text-slate-600'
+              }`}
+            >
+              {awinSettings.active ? 'Ativo' : 'Inativo'}
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2">
-            <DataPoint label="Execucao" value="Cron a cada 10 min" />
-            <DataPoint label="Lojas monitoradas" value="C&A e Sam's Club" />
-            <DataPoint label="Ultimo cupom" value={formatDateTime(awinStatus.latestCouponAt)} />
-            <DataPoint label="Ultimo produto" value={formatDateTime(awinStatus.latestProductAt)} />
-            <DataPoint label="Cupons importados (24h)" value={String(awinStatus.couponCount24h)} />
-            <DataPoint label="Produtos importados (24h)" value={String(awinStatus.productCount24h)} />
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Intervalo (minutos)</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min="1"
+                  max="120"
+                  step="1"
+                  value={awinSettings.interval}
+                  onChange={(e) => setAwinSettings((prev) => ({ ...prev, interval: Number(e.target.value) }))}
+                  className="w-full accent-blue-600"
+                />
+                <span className="rounded-md border border-[#e1e1e1] bg-[#f7f7f7] px-2 py-1 text-xs font-semibold text-slate-700 min-w-[64px] text-center">
+                  {awinSettings.interval}m
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias a priorizar</label>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORY_OPTIONS.map((category) => {
+                  const active = awinSettings.categories.includes(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() =>
+                        setAwinSettings((prev) => ({
+                          ...prev,
+                          categories: active
+                            ? prev.categories.filter((item) => item !== category)
+                            : [...prev.categories, category],
+                        }))
+                      }
+                      className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                        active
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-[#e1e1e1] bg-white text-slate-600 hover:bg-[#f7f7f7]'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              <DataPoint label="Lojas monitoradas" value="C&A e Sam's Club" />
+              <DataPoint label="Ultimo cupom" value={formatDateTime(awinStatus.latestCouponAt)} />
+              <DataPoint label="Ultimo produto" value={formatDateTime(awinStatus.latestProductAt)} />
+              <DataPoint label="Cupons importados (24h)" value={String(awinStatus.couponCount24h)} />
+              <DataPoint label="Produtos importados (24h)" value={String(awinStatus.productCount24h)} />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <ToggleCard
+                label="WhatsApp"
+                description="Enfileira posts AWIN para grupos ativos"
+                active={awinSettings.post_whatsapp}
+                onClick={() => setAwinSettings((prev) => ({ ...prev, post_whatsapp: !prev.post_whatsapp }))}
+              />
+              <ToggleCard
+                label="Telegram"
+                description="Enfileira posts AWIN para o canal configurado"
+                active={awinSettings.post_telegram}
+                onClick={() => setAwinSettings((prev) => ({ ...prev, post_telegram: !prev.post_telegram }))}
+              />
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button onClick={handleSave} disabled={saving} className="ui-btn-primary px-4 py-2.5 text-sm hover:bg-slate-800">
+                {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                {saving ? 'Salvando...' : 'Salvar configuracoes AWIN'}
+              </button>
+            </div>
           </div>
         </section>
       </div>

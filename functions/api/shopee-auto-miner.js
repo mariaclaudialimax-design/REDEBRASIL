@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
+import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const DEFAULT_TARGET_CATEGORIES = [
   'Eletrônicos',
@@ -163,6 +164,7 @@ export async function onRequestPost(context) {
           productData,
           whatsapp_notify: config.post_whatsapp,
           telegram_notify: config.post_telegram,
+          skip_cache_bump: true,
         }),
       });
 
@@ -179,10 +181,16 @@ export async function onRequestPost(context) {
       totalQueuedTelegram += saveResult.telegram?.length || 0;
     }
 
-    const dispatchResult = await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
-      success: false,
-      error: error.message,
-    }));
+    if (selectedProducts.length > 0) {
+      await bumpProductsCacheVersion(env);
+    }
+
+    const dispatchResult = selectedProducts.length > 0
+      ? await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
+        success: false,
+        error: error.message,
+      }))
+      : { success: true, skipped: true, reason: 'no-new-products' };
 
     await supabase
       .from('automation_settings')

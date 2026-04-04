@@ -2,6 +2,7 @@
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { parseAllowedAwinAdvertisers } from './_awin.js';
+import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const DEFAULT_IMPORT_BATCH_SIZE = 6;
 const DEFAULT_MAX_PER_ADVERTISER = 30;
@@ -35,13 +36,46 @@ export async function onRequestPost(context) {
   try {
     const urlObj = new URL(request.url);
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
+    const { data: config, error: configError } = await supabase
+      .from('automation_settings')
+      .select('*')
+      .eq('id', 'awin_bot')
+      .maybeSingle();
+
+    if (configError) {
+      throw configError;
+    }
+
+    const awinConfig = {
+      is_active: config?.is_active ?? true,
+      interval_min: Number(config?.interval_min || 10),
+      categories: Array.isArray(config?.categories) ? config.categories : [],
+      post_whatsapp: config?.post_whatsapp ?? false,
+      post_telegram: config?.post_telegram ?? false,
+      last_run: config?.last_run || null,
+    };
+
+    if (!awinConfig.is_active) {
+      return jsonResponse({ message: 'Automação AWIN desativada no painel.' }, 200);
+    }
+
+    const now = new Date();
+    const lastRun = awinConfig.last_run ? new Date(awinConfig.last_run) : new Date(0);
+    const diffMin = (now - lastRun) / (1000 * 60);
+
+    if (diffMin < awinConfig.interval_min) {
+      return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(awinConfig.interval_min - diffMin)} min.` }, 200);
+    }
+
     const enableProductFeeds =
-      String(env.AWIN_ENABLE_PRODUCT_FEEDS || 'false').toLowerCase() === 'true' ||
-      urlObj.searchParams.get('products') === '1';
+      urlObj.searchParams.get('products') === '0'
+        ? false
+        : String(env.AWIN_ENABLE_PRODUCT_FEEDS || 'true').toLowerCase() !== 'false';
     const allowedAdvertisers = parseAllowedAdvertisers(env.AWIN_ALLOWED_ADVERTISERS);
     const maxPerAdvertiser = clampNumber(env.AWIN_MAX_PRODUCTS_PER_ADVERTISER, 1, 100, DEFAULT_MAX_PER_ADVERTISER);
     const batchSize = clampNumber(env.AWIN_IMPORT_BATCH_SIZE, 1, 30, DEFAULT_IMPORT_BATCH_SIZE);
     const blockedKeywords = parseBlockedKeywords(env.AWIN_BLOCKED_KEYWORDS);
+    const allowedCategories = resolveConfiguredCategories(awinConfig.categories);
 
     const progRes = await fetch(`https://api.awin.com/publishers/${publisherId}/programmes?relationship=joined`, {
       headers: { Authorization: `Bearer ${awinToken}` },
@@ -59,7 +93,8 @@ export async function onRequestPost(context) {
     const joinedAdvertiserIds = new Set(programmes.map((prog) => Number(prog?.id)).filter((id) => Number.isFinite(id)));
     const selectableAdvertisers = Object.entries(allowedAdvertisers)
       .map(([id, info]) => ({ id: Number(id), ...info }))
-      .filter((entry) => joinedAdvertiserIds.has(entry.id));
+      .filter((entry) => joinedAdvertiserIds.has(entry.id))
+      .filter((entry) => !allowedCategories.length || allowedCategories.includes(normalizeCategory(entry.defaultCategory)));
 
     if (!selectableAdvertisers.length) {
       return jsonResponse({ message: 'Nenhum anunciante-alvo da Awin está aprovado na conta.' });
@@ -86,11 +121,12 @@ export async function onRequestPost(context) {
 
     if (enableProductFeeds) {
       const feeds = await fetchAwinFeedList(masterFeedListUrl);
-      const feedByAdvertiser = new Map(feeds.map((feed) => [feed.advertiserId, feed.downloadUrl]));
-      const selectedFeeds = selectableAdvertisers.filter((adv) => feedByAdvertiser.has(adv.id));
+      const selectedFeedMap = selectBestFeedsByAdvertiser(feeds);
+      const selectedFeeds = selectableAdvertisers.filter((adv) => selectedFeedMap.has(adv.id));
 
       for (const advertiser of selectedFeeds) {
-        const feedUrl = feedByAdvertiser.get(advertiser.id);
+        const selectedFeed = selectedFeedMap.get(advertiser.id);
+        const feedUrl = selectedFeed?.downloadUrl;
         if (!feedUrl) continue;
 
         const feedText = await fetchTextWithGzipSupport(feedUrl, {
@@ -151,6 +187,8 @@ export async function onRequestPost(context) {
           baseUrl,
           batchSize,
           products: uniqueCandidates,
+          whatsappNotify: awinConfig.post_whatsapp,
+          telegramNotify: awinConfig.post_telegram,
         });
 
         importedCount += importedForAdvertiser.length;
@@ -158,10 +196,18 @@ export async function onRequestPost(context) {
           advertiser_id: advertiser.id,
           advertiser_name: advertiser.name,
           feed_url: feedUrl,
+          feed_last_imported_at: selectedFeed?.lastImported || null,
           imported_count: importedForAdvertiser.length,
           imported_preview: importedForAdvertiser.slice(0, 10),
         });
       }
+    }
+
+    if (config?.id) {
+      await supabase
+        .from('automation_settings')
+        .update({ last_run: now.toISOString(), updated_at: now.toISOString() })
+        .eq('id', 'awin_bot');
     }
 
     if (!importedCount && !importedCoupons.length) {
@@ -174,10 +220,16 @@ export async function onRequestPost(context) {
       });
     }
 
-    const dispatchResult = await runDispatchQueue(env, { limit: 20 }).catch((err) => ({
-      success: false,
-      error: err.message,
-    }));
+    if (importedCount > 0) {
+      await bumpProductsCacheVersion(env);
+    }
+
+    const dispatchResult = importedCount > 0 || importedCoupons.length > 0
+      ? await runDispatchQueue(env, { limit: 20 }).catch((err) => ({
+        success: false,
+        error: err.message,
+      }))
+      : { success: true, skipped: true, reason: 'no-new-items' };
 
     return jsonResponse({
       success: true,
@@ -223,21 +275,79 @@ function parseBlockedKeywords(rawValue) {
   return tokens.length ? tokens : DEFAULT_BLOCKED_KEYWORDS;
 }
 
+function resolveConfiguredCategories(rawCategories) {
+  return Array.isArray(rawCategories)
+    ? rawCategories.map((value) => normalizeCategory(value)).filter(Boolean)
+    : [];
+}
+
 async function fetchAwinFeedList(feedListUrl) {
   const csvText = await fetchTextWithGzipSupport(feedListUrl);
   const rows = parseCsvRows(csvText);
   if (rows.length <= 1) return [];
 
+  const [header, ...dataRows] = rows;
+  const normalizedHeaders = (header || []).map(normalizeHeader);
+  const advertiserIdIndex = findHeaderIndex(normalizedHeaders, ['advertiser_id', 'merchant_id']);
+  const membershipIndex = findHeaderIndex(normalizedHeaders, ['membership_status', 'membership', 'relationship']);
+  const languageIndex = findHeaderIndex(normalizedHeaders, ['language']);
+  const verticalIndex = findHeaderIndex(normalizedHeaders, ['vertical', 'sector']);
+  const lastImportedIndex = findHeaderIndex(normalizedHeaders, ['last_imported', 'last_imported_at', 'last_import']);
+
   const feeds = [];
-  const [, ...dataRows] = rows;
   for (const row of dataRows) {
     if (!Array.isArray(row) || row.length < 2) continue;
-    const advertiserId = Number(safeCell(row, 0));
+    const advertiserId = Number(safeCell(row, advertiserIdIndex >= 0 ? advertiserIdIndex : 0));
     const downloadUrl = row.find((cell) => /^https?:\/\//i.test(String(cell || '').trim()));
     if (!Number.isFinite(advertiserId) || !downloadUrl) continue;
-    feeds.push({ advertiserId, downloadUrl: String(downloadUrl).trim() });
+    feeds.push({
+      advertiserId,
+      downloadUrl: String(downloadUrl).trim(),
+      membershipStatus: safeCell(row, membershipIndex),
+      language: safeCell(row, languageIndex),
+      vertical: safeCell(row, verticalIndex),
+      lastImported: safeCell(row, lastImportedIndex),
+    });
   }
   return feeds;
+}
+
+function selectBestFeedsByAdvertiser(feeds) {
+  const grouped = new Map();
+  for (const feed of feeds || []) {
+    if (!grouped.has(feed.advertiserId)) {
+      grouped.set(feed.advertiserId, []);
+    }
+    grouped.get(feed.advertiserId).push(feed);
+  }
+
+  const selected = new Map();
+  for (const [advertiserId, advertiserFeeds] of grouped.entries()) {
+    const winner = [...advertiserFeeds].sort(compareFeeds)[0];
+    if (winner) {
+      selected.set(advertiserId, winner);
+    }
+  }
+  return selected;
+}
+
+function compareFeeds(a, b) {
+  return scoreFeed(b) - scoreFeed(a);
+}
+
+function scoreFeed(feed) {
+  const membership = String(feed?.membershipStatus || '').toLowerCase();
+  const language = String(feed?.language || '').toLowerCase();
+  const vertical = String(feed?.vertical || '').toLowerCase();
+  const importedAt = Date.parse(feed?.lastImported || '') || 0;
+
+  let score = 0;
+  if (membership.includes('active') || membership.includes('joined')) score += 1000;
+  if (language.includes('portugu')) score += 100;
+  if (vertical.includes('fashion')) score += 30;
+  if (vertical.includes('retail')) score += 20;
+  score += Math.floor(importedAt / 1000);
+  return score;
 }
 
 async function fetchAwinPromotions({ awinToken, publisherId, advertiserIds, updatedSinceHours = 72 }) {
@@ -607,28 +717,11 @@ function dedupeByCanonicalKey(products) {
   return deduped;
 }
 
-async function saveAwinProducts({ supabase, baseUrl, batchSize, products }) {
+async function saveAwinProducts({ supabase, baseUrl, batchSize, products, whatsappNotify, telegramNotify }) {
   const saved = [];
   if (!products.length) return saved;
 
-  const uniqueByCanonical = dedupeByCanonicalKey(products);
-  const {
-    data: recentProducts,
-    error: recentProductsError,
-  } = await supabase
-    .from('products')
-    .select('id,name,platform,price,image_url,product_link,awin_product_id,awin_merchant_product_id,created_at')
-    .in('platform', Array.from(new Set(uniqueByCanonical.map((entry) => entry.platform))))
-    .gte('created_at', new Date(Date.now() - 1000 * 60 * 60 * 24 * 14).toISOString())
-    .order('created_at', { ascending: false })
-    .limit(5000);
-
-  if (recentProductsError) {
-    throw recentProductsError;
-  }
-
-  const existingCanonicalKeys = new Set((recentProducts || []).map((entry) => canonicalProductKey(entry)));
-  const filteredProducts = uniqueByCanonical.filter((entry) => !existingCanonicalKeys.has(canonicalProductKey(entry)));
+  const filteredProducts = dedupeByCanonicalKey(products);
   if (!filteredProducts.length) return saved;
 
   for (let i = 0; i < filteredProducts.length; i += batchSize) {
@@ -644,19 +737,28 @@ async function saveAwinProducts({ supabase, baseUrl, batchSize, products }) {
     }
 
     const existingSet = new Set((existing || []).map((row) => row.product_link));
-    const toInsert = batch.filter((product) => !existingSet.has(product.product_link));
-    if (!toInsert.length) continue;
+    for (const productData of batch) {
+      if (existingSet.has(productData.product_link)) {
+        continue;
+      }
 
-    const { data: inserted, error: insertError } = await supabase
-      .from('products')
-      .insert(toInsert)
-      .select('id,name,product_link,platform,category,price');
+      const saveRes = await fetch(`${baseUrl}/api/save-product`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productData,
+          whatsapp_notify: whatsappNotify,
+          telegram_notify: telegramNotify,
+          skip_cache_bump: true,
+        }),
+      });
 
-    if (insertError) {
-      throw insertError;
-    }
+      const payload = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok || payload?.error || !payload?.product?.id) {
+        continue;
+      }
 
-    for (const row of inserted || []) {
+      const row = payload.product;
       saved.push({
         id: row.id,
         name: row.name,
@@ -665,6 +767,8 @@ async function saveAwinProducts({ supabase, baseUrl, batchSize, products }) {
         price: row.price,
         product_link: row.product_link,
         product_url: `${baseUrl}/${row.id}`,
+        queued_whatsapp: payload.whatsapp?.length || 0,
+        queued_telegram: payload.telegram?.length || 0,
       });
     }
   }

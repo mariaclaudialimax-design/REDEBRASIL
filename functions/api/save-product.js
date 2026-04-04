@@ -181,7 +181,7 @@ export async function onRequestPost(context) {
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
 
   try {
-    const { productData, id, whatsapp_notify, telegram_notify } = await request.json();
+    const { productData, id, whatsapp_notify, telegram_notify, skip_cache_bump = false } = await request.json();
     await captureRemoteImageIfNeeded(env, supabase, productData);
 
     const nativeCategory = normalizeCategory(productData.category);
@@ -200,7 +200,9 @@ export async function onRequestPost(context) {
     const productToSave = id ? { ...productData, id } : productData;
     const { data: product, error: saveError } = await supabase.from('products').upsert([productToSave], { onConflict: 'id' }).select().single();
     if (saveError) throw saveError;
-    await bumpProductsCacheVersion(env);
+    if (!skip_cache_bump) {
+      await bumpProductsCacheVersion(env);
+    }
 
     const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
     const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');

@@ -19,6 +19,43 @@ interface HomeProps {
   onPlatformSelect?: (platform: string | null) => void;
 }
 
+function normalizePlatformKey(value: string | null | undefined) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function balanceProductsByPlatform(products: Product[]) {
+  const grouped = new Map<string, Product[]>();
+  const fallbackKey = 'outros';
+
+  for (const product of products) {
+    const key = normalizePlatformKey(product.platform) || fallbackKey;
+    if (!grouped.has(key)) {
+      grouped.set(key, []);
+    }
+    grouped.get(key)!.push(product);
+  }
+
+  const orderedPlatforms = Array.from(grouped.entries())
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([key]) => key);
+
+  const balanced: Product[] = [];
+  while (orderedPlatforms.some((key) => (grouped.get(key)?.length || 0) > 0)) {
+    for (const key of orderedPlatforms) {
+      const bucket = grouped.get(key);
+      if (bucket?.length) {
+        balanced.push(bucket.shift()!);
+      }
+    }
+  }
+
+  return balanced;
+}
+
 export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSelect }: HomeProps) {
   const [coupons, setCoupons] = useState<any[]>([]);
   const [page, setPage] = useState(1);
@@ -74,7 +111,12 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     dedupingInterval: 300000,
   });
 
-  const products = allProducts;
+  const products = useMemo(() => {
+    if (selectedPlatform || searchQuery.trim()) {
+      return allProducts;
+    }
+    return balanceProductsByPlatform(allProducts);
+  }, [allProducts, searchQuery, selectedPlatform]);
   const loading = productsLoading && page === 1;
   const loadingMore = productsLoading && page > 1;
 
