@@ -6,15 +6,17 @@ import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const AMAZON_TAG = 'redebrasilofe-20';
 const MAX_PRODUCTS_PER_RUN = 5;
+const MAX_CATEGORIES_PER_RUN = 3;
+const MAX_PER_CATEGORY_PER_RUN = 2;
 
 const CATEGORY_MAP = {
-  'Eletrônicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
-  'Casa e Decoração': 'https://www.amazon.com.br/s?k=casa+e+cozinha+ofertas',
+  'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
+  'Casa e DecoraÃ§Ã£o': 'https://www.amazon.com.br/s?k=casa+e+cozinha+ofertas',
   'Esportes e Lazer': 'https://www.amazon.com.br/s?k=esportes+ofertas',
-  'Moda e Acessórios': 'https://www.amazon.com.br/s?k=moda+ofertas',
+  'Moda e AcessÃ³rios': 'https://www.amazon.com.br/s?k=moda+ofertas',
   Automotivo: 'https://www.amazon.com.br/s?k=automotivo+ofertas',
-  'Bebês': 'https://www.amazon.com.br/s?k=bebe+ofertas',
-  'Beleza e Saúde': 'https://www.amazon.com.br/s?k=beleza+e+saude+ofertas',
+  'BebÃªs': 'https://www.amazon.com.br/s?k=bebe+ofertas',
+  'Beleza e SaÃºde': 'https://www.amazon.com.br/s?k=beleza+e+saude+ofertas',
 };
 
 export async function onRequestPost(context) {
@@ -22,7 +24,7 @@ export async function onRequestPost(context) {
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
 
   if (!verifyCronSecret(request, env)) {
-    return jsonResponse({ error: 'Não autorizado.' }, 401);
+    return jsonResponse({ error: 'NÃ£o autorizado.' }, 401);
   }
 
   try {
@@ -35,7 +37,7 @@ export async function onRequestPost(context) {
       .single();
 
     if (configError || !config || !config.is_active) {
-      return jsonResponse({ message: 'Automação Amazon desativada ou não configurada.' }, 200);
+      return jsonResponse({ message: 'AutomaÃ§Ã£o Amazon desativada ou nÃ£o configurada.' }, 200);
     }
 
     const now = new Date();
@@ -46,7 +48,8 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
 
-    const selectedCategories = resolveConfiguredCategories(config.categories);
+    const selectedCategories = rotateCategories(resolveConfiguredCategories(config.categories), now)
+      .slice(0, MAX_CATEGORIES_PER_RUN);
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
 
     let importedCount = 0;
@@ -54,6 +57,7 @@ export async function onRequestPost(context) {
 
     for (const category of selectedCategories) {
       if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
+      const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
 
       const categoryImports = await processAmazonCategory({
         category,
@@ -61,6 +65,7 @@ export async function onRequestPost(context) {
         baseUrl,
         config,
         supabase,
+        maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
       });
 
       importedCount += categoryImports.length;
@@ -87,6 +92,7 @@ export async function onRequestPost(context) {
       success: true,
       imported_count: importedCount,
       imports,
+      selected_categories: selectedCategories,
       dispatch: dispatchResult,
     });
   } catch (error) {
@@ -95,7 +101,7 @@ export async function onRequestPost(context) {
   }
 }
 
-async function processAmazonCategory({ category, searchUrl, baseUrl, config, supabase }) {
+async function processAmazonCategory({ category, searchUrl, baseUrl, config, supabase, maxItems = MAX_PER_CATEGORY_PER_RUN }) {
   if (!searchUrl) return [];
   const html = await fetchPage(searchUrl);
   if (!html) return [];
@@ -158,7 +164,7 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
 
   const imports = [];
   for (const productData of parsedProducts) {
-    if (imports.length >= MAX_PRODUCTS_PER_RUN) break;
+    if (imports.length >= maxItems) break;
 
     const { data: existing } = await supabase
       .from('products')
@@ -171,13 +177,13 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productData,
-          whatsapp_notify: config.post_whatsapp,
-          telegram_notify: config.post_telegram,
-          skip_cache_bump: true,
-        }),
-      });
+      body: JSON.stringify({
+        productData,
+        whatsapp_notify: config.post_whatsapp,
+        telegram_notify: config.post_telegram,
+        skip_cache_bump: true,
+      }),
+    });
 
     const saveResult = await saveRes.json().catch(() => ({}));
     if (!saveRes.ok || saveResult?.error) {
@@ -201,7 +207,16 @@ function resolveConfiguredCategories(rawCategories) {
     .map((value) => normalizeCategory(value))
     .filter((value) => value && CATEGORY_MAP[value]);
 
-  return normalized.length ? normalized : ['Eletrônicos', 'Casa e Decoração'];
+  return normalized.length ? normalized : Object.keys(CATEGORY_MAP);
+}
+
+function rotateCategories(categories, now = new Date()) {
+  const list = Array.isArray(categories) ? categories.filter(Boolean) : [];
+  if (list.length <= 1) return list;
+
+  const cycleSeed = Math.floor(now.getTime() / (1000 * 60 * 5));
+  const offset = cycleSeed % list.length;
+  return [...list.slice(offset), ...list.slice(0, offset)];
 }
 
 async function fetchPage(url) {
@@ -221,7 +236,7 @@ async function fetchPage(url) {
 
     return response.text();
   } catch (error) {
-    console.warn('[Amazon AutoBot] Erro ao buscar página:', url, error.message);
+    console.warn('[Amazon AutoBot] Erro ao buscar pÃ¡gina:', url, error.message);
     return null;
   }
 }
