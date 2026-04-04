@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct, inferCategoryWithScore } from './category-utils.js';
+import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct, inferCategoryWithScore, getCategoryRoutingDecision } from './category-utils.js';
 import { buildDispatchQueueItems, enqueueDispatchQueueItems } from './_dispatch-queue.js';
 import { getActiveWhatsappTargets, normalizeCategorySlug, resolveWhatsappTargetsForCategory } from './_whatsapp-admin.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
@@ -188,15 +188,13 @@ export async function onRequestPost(context) {
     const { cleanTitle, aiCategory } = await getAIEnhancements(supabase, productData.name, productData.price);
     productData.name = cleanTitle;
     const inferredCategory = inferCategoryWithScore(`${productData.name || ''} ${productData.description || ''} ${productData.platform || ''}`);
-    productData.category =
-      (inferredCategory.category && inferredCategory.hits >= 2 && inferredCategory.category !== nativeCategory
-        ? inferredCategory.category
-        : null) ||
-      nativeCategory ||
-      aiCategory ||
-      inferredCategory.category ||
-      inferCategoryFromProduct(productData) ||
-      CATEGORY_DEFAULT;
+    const categoryDecision = getCategoryRoutingDecision({
+      nativeCategory,
+      aiCategory,
+      inferredCategory,
+      fallbackCategory: inferCategoryFromProduct(productData) || CATEGORY_DEFAULT,
+    });
+    productData.category = categoryDecision.finalCategory;
 
     const { data: currentSettings } = await supabase.from('settings').select('*').eq('id', 'global').single();
     const { data: activeKeys } = await supabase.from('ai_keys').select('*').eq('status', 'active').order('last_used_at', { ascending: true });
@@ -212,14 +210,15 @@ export async function onRequestPost(context) {
     const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
     const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
     const normalizedCategory = normalizeCategorySlug(product.category);
+    const routingCategory = normalizeCategorySlug(categoryDecision.segmentCategory);
     const allTargets = await getActiveWhatsappTargets(env);
-    const scopedTargets = resolveWhatsappTargetsForCategory(allTargets, normalizedCategory);
+    const scopedTargets = resolveWhatsappTargetsForCategory(allTargets, routingCategory);
     const telegramTargets = scopedTargets.filter((target) => target.allow_telegram_post && target.telegram_chat_id);
 
     const queueItems = buildDispatchQueueItems({
       product,
       baseUrl,
-      categorySlug: normalizedCategory,
+      categorySlug: routingCategory || normalizedCategory,
       aiCaption,
       whatsappTargets: whatsapp_notify && env.EVOLUTION_API_URL ? scopedTargets : [],
       telegramTargets: telegram_notify && settings?.telegram_bot_token ? telegramTargets : [],

@@ -46,6 +46,9 @@ const CATEGORY_RULES = [
       'carregador', 'usb', 'roteador', 'mouse', 'teclado', 'camera',
       'console', 'playstation', 'xbox', 'switch', 'gadget', 'eletronico',
       'pendrive', 'ssd', 'hd', 'micro sd', 'cartao de memoria', 'smartwatch',
+      'pelicula', 'pelicula de vidro', 'protetor de tela', 'tela de vidro', 'vidro temperado',
+      'motorola', 'samsung', 'xiaomi', 'thinkphone', 'capa para celular', 'capinha',
+      'carregamento sem fio', 'dock station', 'hub usb',
     ],
   },
   {
@@ -157,6 +160,20 @@ const PRIORITY_CATEGORY_PATTERNS = [
     patterns: [/\bantipulga[s]?\b/i, /\bcarrapato[s]?\b/i, /\bsimparic\b/i, /\brevolution\b/i, /\bnexgard\b/i, /\bvermifug/i],
   },
   {
+    category: 'Eletrônicos',
+    patterns: [
+      /\bprotet(or|ora)? de tela\b/i,
+      /\bpel[ií]cula\b/i,
+      /\bvidro temperado\b/i,
+      /\bthinkphone\b/i,
+      /\bmotorola\b/i,
+      /\bsamsung\b/i,
+      /\bxiaomi\b/i,
+      /\bcapa para celular\b/i,
+      /\bcapinha\b/i,
+    ],
+  },
+  {
     category: 'Beleza e SaÃºde',
     patterns: [/\bbody splash\b/i, /\bbase matte\b/i, /\besmalte\b/i, /\bunha[s]?\b/i, /\bdesodorante corporal\b/i, /\bpedicure\b/i, /\bcalo[s]?\b/i, /\bpressao arterial\b/i],
   },
@@ -265,6 +282,55 @@ export function inferCategoryFromText(value) {
 
 export function inferCategoryFromProduct(product = {}) {
   return inferCategoryFromText(`${product.name || ''} ${product.description || ''} ${product.platform || ''}`);
+}
+
+function hasStrongSignals(match = {}) {
+  return Boolean(match?.category) && Number(match?.hits || 0) >= 2;
+}
+
+const SEGMENT_STRICT_HIT_RULES = new Map([
+  ['pet', 2],
+  ['bebes', 2],
+  ['pesca', 2],
+]);
+
+export function getCategoryRoutingDecision({
+  nativeCategory = null,
+  aiCategory = null,
+  inferredCategory = null,
+  fallbackCategory = CATEGORY_DEFAULT,
+} = {}) {
+  const normalizedNative = normalizeCategory(nativeCategory);
+  const normalizedAi = normalizeCategory(aiCategory);
+  const normalizedInferred = normalizeCategory(inferredCategory?.category);
+  const finalCategory =
+    (normalizedInferred && hasStrongSignals(inferredCategory) && normalizedInferred !== normalizedNative
+      ? normalizedInferred
+      : null) ||
+    normalizedNative ||
+    normalizedAi ||
+    normalizedInferred ||
+    normalizeCategory(fallbackCategory) ||
+    CATEGORY_DEFAULT;
+
+  const strictMinHits = SEGMENT_STRICT_HIT_RULES.get(normalizeText(finalCategory)) || 1;
+  const strongAgreement =
+    normalizedInferred &&
+    normalizedInferred === finalCategory &&
+    Number(inferredCategory?.hits || 0) >= strictMinHits;
+  const supportedBySource =
+    (normalizedNative && normalizedNative === finalCategory) ||
+    (normalizedAi && normalizedAi === finalCategory);
+
+  return {
+    finalCategory,
+    segmentCategory: strongAgreement || (supportedBySource && Number(inferredCategory?.hits || 0) >= 2)
+      ? finalCategory
+      : null,
+    confidence: strongAgreement ? 'strong' : supportedBySource ? 'medium' : 'weak',
+    inferredCategory: normalizedInferred,
+    inferredHits: Number(inferredCategory?.hits || 0),
+  };
 }
 
 export function resolveCategory(product = {}) {
