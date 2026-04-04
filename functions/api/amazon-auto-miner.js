@@ -1,0 +1,233 @@
+import { createClient } from '@supabase/supabase-js';
+import { load as loadHtml } from 'cheerio';
+import { runDispatchQueue } from './_dispatch-queue.js';
+import { normalizeCategory, CATEGORY_DEFAULT } from './category-utils.js';
+
+const AMAZON_TAG = 'redebrasilofe-20';
+const MAX_PRODUCTS_PER_RUN = 5;
+
+const CATEGORY_MAP = {
+  'Eletrônicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
+  'Casa e Decoração': 'https://www.amazon.com.br/s?k=casa+e+cozinha+ofertas',
+  'Esportes e Lazer': 'https://www.amazon.com.br/s?k=esportes+ofertas',
+  'Moda e Acessórios': 'https://www.amazon.com.br/s?k=moda+ofertas',
+  Automotivo: 'https://www.amazon.com.br/s?k=automotivo+ofertas',
+  'Bebês': 'https://www.amazon.com.br/s?k=bebe+ofertas',
+  'Beleza e Saúde': 'https://www.amazon.com.br/s?k=beleza+e+saude+ofertas',
+};
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+
+  if (!verifyCronSecret(request, env)) {
+    return jsonResponse({ error: 'Não autorizado.' }, 401);
+  }
+
+  try {
+    const { data: config, error: configError } = await supabase
+      .from('automation_settings')
+      .select('*')
+      .eq('id', 'amazon_bot')
+      .single();
+
+    if (configError || !config || !config.is_active) {
+      return jsonResponse({ message: 'Automação Amazon desativada ou não configurada.' }, 200);
+    }
+
+    const now = new Date();
+    const lastRun = config.last_run ? new Date(config.last_run) : new Date(0);
+    const diffMin = (now - lastRun) / (1000 * 60);
+
+    if (diffMin < Number(config.interval_min || 0)) {
+      return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
+    }
+
+    const selectedCategories = resolveConfiguredCategories(config.categories);
+    const urlObj = new URL(request.url);
+    const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
+
+    let importedCount = 0;
+    const imports = [];
+
+    for (const category of selectedCategories) {
+      if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
+
+      const categoryImports = await processAmazonCategory({
+        category,
+        searchUrl: CATEGORY_MAP[category],
+        baseUrl,
+        config,
+        supabase,
+      });
+
+      importedCount += categoryImports.length;
+      imports.push(...categoryImports);
+    }
+
+    const dispatchResult = await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
+      success: false,
+      error: error.message,
+    }));
+
+    await supabase
+      .from('automation_settings')
+      .update({ last_run: now.toISOString() })
+      .eq('id', 'amazon_bot');
+
+    return jsonResponse({
+      success: true,
+      imported_count: importedCount,
+      imports,
+      dispatch: dispatchResult,
+    });
+  } catch (error) {
+    console.error('[Amazon AutoBot Error]', error);
+    return jsonResponse({ error: error.message || 'Falha no minerador Amazon.' }, 500);
+  }
+}
+
+async function processAmazonCategory({ category, searchUrl, baseUrl, config, supabase }) {
+  if (!searchUrl) return [];
+  const html = await fetchPage(searchUrl);
+  if (!html) return [];
+
+  if (html.includes('api-services-support@amazon.com') || html.toLowerCase().includes('captcha')) {
+    console.warn('[Amazon AutoBot] Captcha ou bloqueio detectado.');
+    return [];
+  }
+
+  const $ = loadHtml(html);
+  const parsedProducts = [];
+
+  $('.s-result-item[data-component-type="s-search-result"]').each((_, el) => {
+    const title = $(el).find('h2 a span').text().trim();
+    const href = $(el).find('h2 a').first().attr('href');
+    const imageUrl = $(el).find('.s-image').attr('src');
+    const whole = $(el).find('.a-price-whole').first().text().replace(/[^0-9]/g, '');
+    const fraction = $(el).find('.a-price-fraction').first().text().replace(/[^0-9]/g, '');
+    const currentPrice = Number.parseFloat(`${whole}.${fraction || '00'}`);
+    const oldPriceText = $(el)
+      .find('.a-price.a-text-price span.a-offscreen')
+      .first()
+      .text()
+      .replace('R$', '')
+      .replace(/\./g, '')
+      .replace(',', '.')
+      .trim();
+    const oldPrice = Number.parseFloat(oldPriceText);
+
+    if (!title || !href || !imageUrl || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
+
+    const cleanPath = href.startsWith('http') ? href.split('?')[0] : `https://www.amazon.com.br${href.split('?')[0]}`;
+    const affiliateUrl = `${cleanPath}?&linkCode=ll2&tag=${AMAZON_TAG}&ref_=as_li_ss_tl`;
+
+    parsedProducts.push({
+      name: title.slice(0, 150),
+      slug: generateSlug(title),
+      image_url: imageUrl,
+      price: currentPrice,
+      old_price: Number.isFinite(oldPrice) ? oldPrice : Number.parseFloat((currentPrice * 1.15).toFixed(2)),
+      affiliate_url: affiliateUrl,
+      product_link: cleanPath,
+      platform: 'amazon',
+      category,
+      description: `Oferta importada automaticamente da Amazon Brasil em ${category}.`,
+    });
+  });
+
+  const imports = [];
+  for (const productData of parsedProducts) {
+    if (imports.length >= MAX_PRODUCTS_PER_RUN) break;
+
+    const { data: existing } = await supabase
+      .from('products')
+      .select('id')
+      .eq('product_link', productData.product_link)
+      .maybeSingle();
+
+    if (existing?.id) continue;
+
+    const saveRes = await fetch(`${baseUrl}/api/save-product`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        productData,
+        whatsapp_notify: config.post_whatsapp,
+        telegram_notify: config.post_telegram,
+      }),
+    });
+
+    const saveResult = await saveRes.json().catch(() => ({}));
+    if (!saveRes.ok || saveResult?.error) {
+      console.warn('[Amazon AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
+      continue;
+    }
+
+    imports.push({
+      name: productData.name,
+      category,
+      queued_whatsapp: saveResult.whatsapp?.length || 0,
+      queued_telegram: saveResult.telegram?.length || 0,
+    });
+  }
+
+  return imports;
+}
+
+function resolveConfiguredCategories(rawCategories) {
+  const normalized = (Array.isArray(rawCategories) ? rawCategories : [])
+    .map((value) => normalizeCategory(value))
+    .filter((value) => value && CATEGORY_MAP[value]);
+
+  return normalized.length ? normalized : ['Eletrônicos', 'Casa e Decoração'];
+}
+
+async function fetchPage(url) {
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+        Cookie: 'i18n-prefs=BRL; lc-acbbr=pt_BR;',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    return response.text();
+  } catch (error) {
+    console.warn('[Amazon AutoBot] Erro ao buscar página:', url, error.message);
+    return null;
+  }
+}
+
+function generateSlug(text) {
+  return (
+    String(text || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 80) || CATEGORY_DEFAULT.toLowerCase()
+  ) + `-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function verifyCronSecret(request, env) {
+  const required = String(env.CRON_SECRET || '').trim();
+  if (!required) return true;
+  const providedCron = String(request.headers.get('x-cron-secret') || '').trim();
+  const providedInternal = String(request.headers.get('x-internal-token') || '').trim();
+  return providedCron === required || providedInternal === required;
+}
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}

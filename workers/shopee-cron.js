@@ -23,6 +23,8 @@ async function runScheduledTasks(env, mode = 'auto') {
   const minute = new Date().getUTCMinutes();
 
   const shouldRunMiner = mode === 'all' || mode === 'miner' || mode === 'auto';
+  const shouldRunAmazonMiner = mode === 'all' || mode === 'amazon' || mode === 'miner' || mode === 'auto';
+  const shouldRunMagaluMiner = mode === 'all' || mode === 'magalu' || mode === 'miner' || mode === 'auto';
   const shouldRunAwinMiner = mode === 'all' || mode === 'awin' || (mode === 'auto' && minute % 10 === 0);
   const shouldRunAwinTransactions = mode === 'all' || mode === 'awin-transactions' || (mode === 'auto' && minute % 15 === 5);
   const shouldRunDispatchQueue = mode === 'all' || mode === 'queue' || mode === 'auto';
@@ -31,6 +33,8 @@ async function runScheduledTasks(env, mode = 'auto') {
 
   const tasks = [];
   if (shouldRunMiner) tasks.push(runMiner(env, appUrl));
+  if (shouldRunAmazonMiner) tasks.push(runAmazonMiner(env, appUrl));
+  if (shouldRunMagaluMiner) tasks.push(runMagaluMiner(env, appUrl));
   if (shouldRunAwinMiner) tasks.push(runAwinMiner(env, appUrl));
   if (shouldRunAwinTransactions) tasks.push(runAwinTransactions(env, appUrl));
   if (shouldRunDispatchQueue) tasks.push(runDispatchQueue(env, appUrl));
@@ -71,6 +75,40 @@ async function runAwinMiner(env, appUrl) {
     console.log('[Cron] Miner Awin resposta:', text);
   } catch (error) {
     console.error('[Cron] Erro no minerador AWIN:', error.message);
+  }
+}
+
+async function runAmazonMiner(env, appUrl) {
+  console.log(`[Cron] Disparando minerador Amazon: ${appUrl}`);
+  try {
+    const response = await fetch(`${appUrl}/api/amazon-auto-miner`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Cron-Secret': env.CRON_SECRET || '',
+      },
+    });
+    const text = await response.text();
+    console.log('[Cron] Miner Amazon resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro no minerador Amazon:', error.message);
+  }
+}
+
+async function runMagaluMiner(env, appUrl) {
+  console.log(`[Cron] Disparando minerador Magalu: ${appUrl}`);
+  try {
+    const response = await fetch(`${appUrl}/api/magalu-auto-miner`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Cron-Secret': env.CRON_SECRET || '',
+      },
+    });
+    const text = await response.text();
+    console.log('[Cron] Miner Magalu resposta:', text);
+  } catch (error) {
+    console.error('[Cron] Erro no minerador Magalu:', error.message);
   }
 }
 
