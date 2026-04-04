@@ -133,17 +133,18 @@ export async function onRequestPost(context) {
       for (const advertiser of advertisersForThisRun) {
         const selectedFeed = selectedFeedMap.get(advertiser.id);
         const feedUrl = selectedFeed?.downloadUrl;
-        if (!feedUrl) continue;
+        if (!feedUrl && !selectedFeed) continue;
 
-        const feedText = await fetchTextWithGzipSupport(feedUrl, {
-          'Accept-Encoding': 'gzip',
+        const parsedFeed = await loadAwinProductFeed({
+          awinToken,
+          publisherId,
+          advertiserId: advertiser.id,
+          selectedFeed,
+          fallbackFeedUrl: feedUrl,
         });
-        const records = parseCsvRows(feedText);
-        if (records.length <= 1) continue;
+        if (!parsedFeed) continue;
 
-        const [header, ...rows] = records;
-        const map = buildProductColumnMap(header);
-        if (map.name < 0 || map.price < 0 || map.deepLink < 0) continue;
+        const { rows, map, feedSource } = parsedFeed;
 
         const candidates = [];
         for (const row of rows) {
@@ -206,6 +207,7 @@ export async function onRequestPost(context) {
           advertiser_id: advertiser.id,
           advertiser_name: advertiser.name,
           feed_url: feedUrl,
+          feed_source: feedSource,
           feed_last_imported_at: selectedFeed?.lastImported || null,
           imported_count: importedForAdvertiser.length,
           imported_preview: importedForAdvertiser.slice(0, 10),
@@ -303,7 +305,11 @@ async function fetchAwinFeedList(feedListUrl) {
   const [header, ...dataRows] = rows;
   const normalizedHeaders = (header || []).map(normalizeHeader);
   const advertiserIdIndex = findHeaderIndex(normalizedHeaders, ['advertiser_id', 'merchant_id']);
+  const regionIndex = findHeaderIndex(normalizedHeaders, ['primary_region', 'region', 'country']);
   const membershipIndex = findHeaderIndex(normalizedHeaders, ['membership_status', 'membership', 'relationship']);
+  const formatIndex = findHeaderIndex(normalizedHeaders, ['datafeed_format', 'format']);
+  const feedIdIndex = findHeaderIndex(normalizedHeaders, ['feed_id', 'feedid']);
+  const feedNameIndex = findHeaderIndex(normalizedHeaders, ['feed_name', 'feedname']);
   const languageIndex = findHeaderIndex(normalizedHeaders, ['language']);
   const verticalIndex = findHeaderIndex(normalizedHeaders, ['vertical', 'sector']);
   const lastImportedIndex = findHeaderIndex(normalizedHeaders, ['last_imported', 'last_imported_at', 'last_import']);
@@ -317,7 +323,11 @@ async function fetchAwinFeedList(feedListUrl) {
     feeds.push({
       advertiserId,
       downloadUrl: String(downloadUrl).trim(),
+      primaryRegion: safeCell(row, regionIndex),
       membershipStatus: safeCell(row, membershipIndex),
+      datafeedFormat: safeCell(row, formatIndex),
+      feedId: safeCell(row, feedIdIndex),
+      feedName: safeCell(row, feedNameIndex),
       language: safeCell(row, languageIndex),
       vertical: safeCell(row, verticalIndex),
       lastImported: safeCell(row, lastImportedIndex),
@@ -350,6 +360,7 @@ function compareFeeds(a, b) {
 }
 
 function scoreFeed(feed) {
+  const format = String(feed?.datafeedFormat || '').toLowerCase();
   const membership = String(feed?.membershipStatus || '').toLowerCase();
   const language = String(feed?.language || '').toLowerCase();
   const vertical = String(feed?.vertical || '').toLowerCase();
@@ -357,11 +368,130 @@ function scoreFeed(feed) {
 
   let score = 0;
   if (membership.includes('active') || membership.includes('joined')) score += 1000;
+  if (format.includes('google')) score += 150;
   if (language.includes('portugu')) score += 100;
   if (vertical.includes('fashion')) score += 30;
   if (vertical.includes('retail')) score += 20;
   score += Math.floor(importedAt / 1000);
   return score;
+}
+
+async function loadAwinProductFeed({ awinToken, publisherId, advertiserId, selectedFeed, fallbackFeedUrl }) {
+  const enhancedFeedUrl = buildEnhancedFeedUrl({ publisherId, advertiserId, selectedFeed });
+
+  if (enhancedFeedUrl) {
+    const jsonlText = await fetchAwinEnhancedFeedText(enhancedFeedUrl, awinToken).catch(() => '');
+    const parsedJsonl = parseAwinEnhancedJsonl(jsonlText);
+    if (parsedJsonl) {
+      return { ...parsedJsonl, feedSource: 'enhanced_api' };
+    }
+  }
+
+  if (!fallbackFeedUrl) return null;
+
+  const feedText = await fetchTextWithGzipSupport(fallbackFeedUrl, {
+    'Accept-Encoding': 'gzip',
+  });
+  const records = parseCsvRows(feedText);
+  if (records.length <= 1) return null;
+
+  const [header, ...rows] = records;
+  const map = buildProductColumnMap(header);
+  if (map.name < 0 || map.price < 0 || map.deepLink < 0) return null;
+
+  return { rows, map, feedSource: 'classic_feed' };
+}
+
+function buildEnhancedFeedUrl({ publisherId, advertiserId, selectedFeed }) {
+  const format = String(selectedFeed?.datafeedFormat || '').toLowerCase();
+  if (!format.includes('google')) return '';
+
+  const locale = resolveAwinLocale(selectedFeed?.language, selectedFeed?.primaryRegion);
+  if (!locale) return '';
+
+  return `https://api.awin.com/publishers/${publisherId}/awinfeeds/download/${advertiserId}-retail-${locale}.jsonl`;
+}
+
+async function fetchAwinEnhancedFeedText(url, awinToken) {
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${awinToken}`,
+      Accept: 'application/x-ndjson,application/json,text/plain',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Enhanced feed AWIN falhou (${response.status})`);
+  }
+
+  return response.text();
+}
+
+function parseAwinEnhancedJsonl(rawText) {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (!lines.length) return null;
+
+  const rows = [];
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed?.error) break;
+
+      rows.push([
+        parsed?.product_basic?.title || '',
+        parsed?.price?.sale_price || parsed?.price?.price || '',
+        parsed?.links?.tracking || parsed?.product_basic?.link || '',
+        parsed?.product_basic?.link || '',
+        parsed?.media?.image_link || '',
+        parsed?.price?.price || '',
+        parsed?.price?.currency || '',
+        parsed?.product_basic?.id || '',
+        parsed?.product_identifiers?.item_group_id || '',
+      ]);
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  if (!rows.length) return null;
+
+  return {
+    rows,
+    map: {
+      name: 0,
+      price: 1,
+      deepLink: 2,
+      merchantUrl: 3,
+      image: 4,
+      oldPrice: 5,
+      currency: 6,
+      awProductId: 7,
+      merchantProductId: 8,
+    },
+  };
+}
+
+function resolveAwinLocale(language, region) {
+  const languageValue = String(language || '').toLowerCase();
+  const regionValue = String(region || '').toUpperCase();
+
+  const languageCodeMap = {
+    portuguese: 'pt',
+    english: 'en',
+    german: 'de',
+    french: 'fr',
+    spanish: 'es',
+    dutch: 'nl',
+    italian: 'it',
+  };
+
+  const languageCode = languageCodeMap[languageValue];
+  if (!languageCode || !regionValue) return '';
+  return `${languageCode}_${regionValue}`;
 }
 
 async function fetchAwinPromotions({ awinToken, publisherId, advertiserIds, updatedSinceHours = 72 }) {
