@@ -11,8 +11,10 @@ import {
 const DEFAULT_RETRY_MINUTES = 2;
 const MAX_RETRY_MINUTES = 30;
 const MAX_QUEUE_BATCH = 200;
+const MAX_QUEUE_SCAN = 1200;
 const AUTO_BACKFILL_PRODUCTS_PER_GROUP = 1;
 const AUTO_BACKFILL_LOOKBACK = 160;
+const STALE_PENDING_HOURS = 12;
 
 function toIsoNow() {
   return new Date().toISOString();
@@ -192,15 +194,16 @@ export async function enqueueDispatchQueueItems(env, items) {
 async function loadPendingQueueRows(env, limit = 100) {
   const supabase = getSupabaseAdmin(env);
   const scanLimit = Math.min(
-    MAX_QUEUE_BATCH,
-    Math.max(Math.max(1, Number(limit) || 50) * 10, 50),
+    MAX_QUEUE_SCAN,
+    Math.max(Math.max(1, Number(limit) || 50) * 20, 120),
   );
   const { data, error } = await supabase
     .from('whatsapp_dispatch_queue')
     .select('*')
     .eq('status', 'pending')
     .lte('available_after', toIsoNow())
-    .order('created_at', { ascending: true })
+    .order('available_after', { ascending: true })
+    .order('created_at', { ascending: false })
     .limit(scanLimit);
 
   if (error) throw error;
@@ -271,6 +274,34 @@ async function cancelInactiveWhatsappQueueRows(env, activeTargets) {
 
   if (updateError) throw updateError;
   return staleIds.length;
+}
+
+async function cancelExpiredPendingQueueRows(env) {
+  const supabase = getSupabaseAdmin(env);
+  const cutoff = new Date(Date.now() - STALE_PENDING_HOURS * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .select('id')
+    .eq('status', 'pending')
+    .lt('created_at', cutoff)
+    .order('created_at', { ascending: true })
+    .limit(MAX_QUEUE_SCAN);
+
+  if (error) throw error;
+
+  const expiredIds = (data || []).map((row) => row.id).filter(Boolean);
+  if (!expiredIds.length) return 0;
+
+  const { error: updateError } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .update({
+      status: 'cancelled',
+      error_message: 'Oferta expirada na fila antes do envio.',
+    })
+    .in('id', expiredIds);
+
+  if (updateError) throw updateError;
+  return expiredIds.length;
 }
 
 async function ensureAutomaticBackfill(env, targets) {
@@ -460,7 +491,8 @@ export async function runDispatchQueue(env, options = {}) {
   const settingsClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   const { data: settings } = await settingsClient.from('settings').select('*').eq('id', 'global').single();
   const targets = await getActiveWhatsappTargets(env);
-  const cancelledStale = await cancelInactiveWhatsappQueueRows(env, targets);
+  const cancelledInactive = await cancelInactiveWhatsappQueueRows(env, targets);
+  const cancelledExpired = await cancelExpiredPendingQueueRows(env);
   await ensureAutomaticBackfill(env, targets);
   const targetMap = new Map(targets.map((target) => [target.group_jid, target]));
   const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit)).slice(0, limit);
@@ -471,7 +503,8 @@ export async function runDispatchQueue(env, options = {}) {
     delayed: 0,
     failed: 0,
     cancelled: 0,
-    cancelled_stale: cancelledStale,
+    cancelled_stale: cancelledInactive,
+    cancelled_expired: cancelledExpired,
     processed: [],
   };
 
