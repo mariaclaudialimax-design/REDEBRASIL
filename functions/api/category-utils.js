@@ -74,6 +74,7 @@ const CATEGORY_RULES = [
       'mochila', 'bolsa', 'sapato', 'tenis', 'roupa', 'roupas', 'moda',
       'acessorio', 'oculos', 'joia', 'cropped', 'top feminino', 'blusa feminina',
       'colar', 'pulseira', 'bracelete', 'sandalia', 'chinelo',
+      'lingerie', 'intima', 'calcinha', 'sutia', 'cueca', 'baby doll',
     ],
   },
   {
@@ -87,6 +88,7 @@ const CATEGORY_RULES = [
       'esmalte', 'unha', 'unhas', 'pedicure', 'lixa pe', 'calos',
       'pressao arterial', 'termometro', 'oximetro', 'glicemia', 'base matte',
       'perfume', 'oleo finalizador', 'prancha de cabelo', 'massageador',
+      'capilar', 'peluquero', 'botox capilar', 'progressiva', 'selagem',
     ],
   },
   {
@@ -124,7 +126,8 @@ const CATEGORY_RULES = [
     category: 'Bebês',
     terms: [
       'bebe', 'infantil', 'fralda', 'mamadeira', 'chupeta', 'berco',
-      'carrinho de bebe', 'recem nascido',
+      'carrinho de bebe', 'recem nascido', 'bebe conforto',
+      'cadeira de alimentacao', 'cadeirinha para auto', 'banheira de bebe',
     ],
   },
   {
@@ -191,11 +194,15 @@ const PRIORITY_CATEGORY_PATTERNS = [
   },
   {
     category: 'Moda e AcessÃ³rios',
-    patterns: [/\bhavaianas?\b/i, /\bchinelo\b/i, /\bsandalia\b/i, /\bcolar\b/i, /\bpulseira\b/i, /\bbracelete\b/i],
+    patterns: [/\bhavaianas?\b/i, /\bchinelo\b/i, /\bsandalia\b/i, /\bcolar\b/i, /\bpulseira\b/i, /\bbracelete\b/i, /\blingerie\b/i, /\bintima\b/i, /\bcalcinha\b/i, /\bsutia\b/i, /\bcueca\b/i],
   },
   {
     category: 'Casa e DecoraÃ§Ã£o',
     patterns: [/\bmop\b/i, /\bbalde\b/i, /\bcentrifuga\b/i, /\bmaquina de lavar\b/i, /\blavar roupa\b/i, /\bkit de limpeza\b/i, /\bcanfora\b/i, /\bcoala laundry\b/i, /\bamaciante\b/i],
+  },
+  {
+    category: 'BebÃªs',
+    patterns: [/\bbeb[eê] conforto\b/i, /\bcarrinho de beb[eê]\b/i, /\bcadeira de alimenta[cç][aã]o\b/i, /\bcadeirinha para auto\b/i, /\bbanheira de beb[eê]\b/i, /\brec[eé]m nascido\b/i],
   },
   {
     category: 'Alimentos e Bebidas',

@@ -316,7 +316,7 @@ function isLowQualityAmazonTitle(value) {
     .trim();
 
   if (!normalized) return true;
-  if (['generic', 'generico', 'genérico'].includes(normalized)) return true;
+  if (['generic', 'generico', 'genérico', 'temporada de ofertas'].includes(normalized)) return true;
 
   const blockedPatterns = [
     /\b(outre|x\s*pression|kanekalon|weave|braid|braids|lace|wig|wigs|yaki|afro twist)\b/i,
@@ -335,6 +335,7 @@ function isLowQualityAmazonTitle(value) {
 
   if (!hasMeaningfulToken) return true;
   if (!hasProductHint && tokens.length <= 2) return true;
+  if (/\b(oferta|ofertas|promocao|promocoes)\b/i.test(normalized) && tokens.length <= 4 && !hasProductHint) return true;
 
   return false;
 }
