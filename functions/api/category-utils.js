@@ -118,7 +118,7 @@ const CATEGORY_RULES = [
       'carro', 'moto', 'automot', 'veiculo', 'pneu', 'retrovisor',
       'volante', 'capa de banco', 'som automotivo', 'capacete',
       'intercomunicador para moto', 'intercomunicador moto', 'moto bluetooth',
-      'fiat', 'uno', 'palio', 'siena', 'doblo', 'fiorino', 'calota',
+      'fiat', 'uno', 'palio', 'doblo', 'fiorino', 'calota',
       'radiador', 'arrefecimento', 'parabrisa', 'para brisa',
     ],
   },
@@ -163,7 +163,7 @@ const CATEGORY_RULES = [
 const PRIORITY_CATEGORY_PATTERNS = [
   {
     category: 'Automotivo',
-    patterns: [/\bfiat\b/i, /\buno\b/i, /\bpalio\b/i, /\bsiena\b/i, /\bdoblo\b/i, /\bfiorino\b/i, /\bcalota\b/i, /\bradiador\b/i, /\barrefecimento\b/i, /\bpara[\s-]?brisa\b/i],
+    patterns: [/\bfiat\b/i, /\buno\b/i, /\bpalio\b/i, /\bdoblo\b/i, /\bfiorino\b/i, /\bcalota\b/i, /\bradiador\b/i, /\barrefecimento\b/i, /\bpara[\s-]?brisa\b/i],
   },
   {
     category: 'Pet',
@@ -203,6 +203,10 @@ const PRIORITY_CATEGORY_PATTERNS = [
   {
     category: 'BebÃªs',
     patterns: [/\bbeb[eê] conforto\b/i, /\bcarrinho de beb[eê]\b/i, /\bcadeira de alimenta[cç][aã]o\b/i, /\bcadeirinha para auto\b/i, /\bbanheira de beb[eê]\b/i, /\brec[eé]m nascido\b/i],
+  },
+  {
+    category: 'Brinquedos e Hobbies',
+    patterns: [/\bbrinquedo\b/i, /\bmontessori\b/i, /\bmaleta educativa\b/i, /\bplaca sensorial\b/i],
   },
   {
     category: 'Alimentos e Bebidas',
