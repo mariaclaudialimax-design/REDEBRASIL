@@ -87,8 +87,9 @@ const CATEGORY_RULES = [
       'sabonete liquido', 'body splash', 'desodorante corporal', 'colonia',
       'esmalte', 'unha', 'unhas', 'pedicure', 'lixa pe', 'calos',
       'pressao arterial', 'termometro', 'oximetro', 'glicemia', 'base matte',
-      'perfume', 'oleo finalizador', 'prancha de cabelo', 'massageador',
+      'oleo finalizador', 'prancha de cabelo', 'massageador',
       'capilar', 'peluquero', 'botox capilar', 'progressiva', 'selagem',
+      'glamour',
     ],
   },
   {
@@ -162,12 +163,16 @@ const CATEGORY_RULES = [
 
 const PRIORITY_CATEGORY_PATTERNS = [
   {
+    category: 'Beleza e Saúde',
+    patterns: [/\blivro\b/i, /\bglamour\b/i, /\bbeleza\b/i, /\bsaude\b/i],
+  },
+  {
     category: 'Automotivo',
     patterns: [/\bfiat\b/i, /\buno\b/i, /\bpalio\b/i, /\bdoblo\b/i, /\bfiorino\b/i, /\bcalota\b/i, /\bradiador\b/i, /\barrefecimento\b/i, /\bpara[\s-]?brisa\b/i],
   },
   {
     category: 'Pet',
-    patterns: [/\bantipulga[s]?\b/i, /\bcarrapato[s]?\b/i, /\bsimparic\b/i, /\brevolution\b/i, /\bnexgard\b/i, /\bvermifug/i, /\bc[aã]es?\b/i, /\bgatos?\b/i, /\bpet shop\b/i],
+    patterns: [/\bantipulga[s]?\b/i, /\bcarrapato[s]?\b/i, /\bsimparic\b/i, /\brevolution\b/i, /\bnexgard\b/i, /\bvermifug/i, /\bcaes?\b/i, /\bgatos?\b/i, /\bpet shop\b/i],
   },
   {
     category: 'Eletrônicos',
@@ -189,19 +194,19 @@ const PRIORITY_CATEGORY_PATTERNS = [
     ],
   },
   {
-    category: 'Beleza e SaÃºde',
+    category: 'Beleza e Saúde',
     patterns: [/\bbody splash\b/i, /\bbase matte\b/i, /\besmalte\b/i, /\bunha[s]?\b/i, /\bdesodorante corporal\b/i, /\bpedicure\b/i, /\bcalo[s]?\b/i, /\bpressao arterial\b/i, /\bperfume\b/i, /\bprancha de cabelo\b/i, /\boleo finalizador\b/i],
   },
   {
-    category: 'Moda e AcessÃ³rios',
+    category: 'Moda e Acessórios',
     patterns: [/\bhavaianas?\b/i, /\bchinelo\b/i, /\bsandalia\b/i, /\bcolar\b/i, /\bpulseira\b/i, /\bbracelete\b/i, /\blingerie\b/i, /\bintima\b/i, /\bcalcinha\b/i, /\bsutia\b/i, /\bcueca\b/i],
   },
   {
-    category: 'Casa e DecoraÃ§Ã£o',
+    category: 'Casa e Decoração',
     patterns: [/\bmop\b/i, /\bbalde\b/i, /\bcentrifuga\b/i, /\bmaquina de lavar\b/i, /\blavar roupa\b/i, /\bkit de limpeza\b/i, /\bcanfora\b/i, /\bcoala laundry\b/i, /\bamaciante\b/i],
   },
   {
-    category: 'BebÃªs',
+    category: 'Bebês',
     patterns: [/\bbeb[eê] conforto\b/i, /\bcarrinho de beb[eê]\b/i, /\bcadeira de alimenta[cç][aã]o\b/i, /\bcadeirinha para auto\b/i, /\bbanheira de beb[eê]\b/i, /\brec[eé]m nascido\b/i],
   },
   {
@@ -214,7 +219,7 @@ const PRIORITY_CATEGORY_PATTERNS = [
   },
   {
     category: 'Brinquedos e Hobbies',
-    patterns: [/\bbiscuit\b/i, /\bartesanato\b/i, /\blivro\b/i, /\bromance\b/i, /\bdostoievski\b/i],
+    patterns: [/\bbiscuit\b/i, /\bartesanato\b/i, /\bromance\b/i, /\bdostoievski\b/i],
   },
 ];
 
@@ -327,7 +332,7 @@ export function getCategoryRoutingDecision({
 } = {}) {
   const normalizedNative = normalizeCategory(nativeCategory);
   const normalizedAi = normalizeCategory(aiCategory);
-  const normalizedInferred = inferredCategory?.category || normalizeCategory(inferredCategory?.category);
+  const normalizedInferred = normalizeCategory(inferredCategory?.category);
   const trustedNative =
     normalizedNative && SOURCE_REQUIRES_INFERENCE.has(normalizedNative)
       ? (normalizedInferred === normalizedNative && hasStrongSignals(inferredCategory) ? normalizedNative : null)
