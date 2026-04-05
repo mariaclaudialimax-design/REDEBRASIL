@@ -133,6 +133,7 @@ export async function onRequestGet(context) {
   const limit = Math.min(parseInt(url.searchParams.get('limit') || '20'), 100);
   const page = Math.max(parseInt(url.searchParams.get('page') || '1'), 1);
   const offset = (page - 1) * limit;
+  const paginationWindow = category ? Math.max(limit * 10, 40) : Math.max(offset + limit * 3, limit * 3);
   const selectFields = 'id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,created_at';
   const cacheVersion = await getProductsCacheVersion(env);
   const kv = getCacheBinding(env);
@@ -168,11 +169,7 @@ export async function onRequestGet(context) {
       .select(selectFields)
       .order('created_at', { ascending: false });
 
-    if (!category) {
-      query = query.range(offset, offset + limit - 1);
-    } else {
-      query = query.range(0, Math.max(limit * 10, 40) - 1);
-    }
+    query = query.range(0, paginationWindow - 1);
 
     if (platform && platform !== 'null') {
       const pattern = platformPatterns(platform);
@@ -190,13 +187,18 @@ export async function onRequestGet(context) {
     if (error) throw error;
 
     const dedupedData = dedupeProducts(data || []);
-    const filteredData = category
-      ? dedupedData
-          .filter((item) => normalizeCategoryValue(item.category) === category)
-          .slice(offset, offset + limit)
+    const filteredPool = category
+      ? dedupedData.filter((item) => normalizeCategoryValue(item.category) === category)
       : dedupedData;
+    const paginatedData = filteredPool.slice(offset, offset + limit);
+    const hasMore = filteredPool.length > offset + limit;
 
-    const payload = JSON.stringify({ data: filteredData, total: filteredData.length, from_cache: false });
+    const payload = JSON.stringify({
+      data: paginatedData,
+      total: filteredPool.length,
+      has_more: hasMore,
+      from_cache: false,
+    });
     if (kv?.put) {
       await kv.put(cacheKey, payload, { expirationTtl: 300 });
     }

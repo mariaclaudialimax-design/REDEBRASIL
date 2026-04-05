@@ -102,7 +102,7 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         });
       }
 
-      setHasMore(productsData.data.length >= pageSize);
+      setHasMore(Boolean(productsData.has_more ?? (productsData.data.length >= pageSize)));
     }
   }, [productsData, page, pageSize]);
 
