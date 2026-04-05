@@ -1,11 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
 import { load as loadHtml } from 'cheerio';
 import { runDispatchQueue } from './_dispatch-queue.js';
-import { normalizeCategory, CATEGORY_DEFAULT } from './category-utils.js';
+import { CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const MAX_PRODUCTS_PER_RUN = 5;
 const MAX_CANDIDATES_PER_CATEGORY = 24;
+const MAGALU_FETCH_RETRIES = 3;
+const MAGALU_USER_AGENTS = [
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+];
 
 function buildCategoryMap(storeUrl) {
   return {
@@ -130,38 +136,7 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
   }
 
   const $ = loadHtml(html);
-  const parsedProducts = [];
-  const seenLinks = new Set();
-
-  $('a.sc-cYxjnA').each((_, el) => {
-    if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) return false;
-
-    const href = $(el).attr('href');
-    const title = $(el).find('h2').text().trim();
-    const imageUrl = resolveMagaluImageUrl($(el).find('img').attr('src'));
-    const priceText = $(el).text().replace(/\s+/g, ' ').trim();
-    const { currentPrice, oldPrice } = extractMagaluPrices(priceText);
-
-    if (!title || !href || !imageUrl || currentPrice <= 0) return;
-
-    const fullLink = href.startsWith('http') ? href : `https://www.magazinevoce.com.br${href}`;
-
-    if (seenLinks.has(fullLink)) return;
-    seenLinks.add(fullLink);
-
-    parsedProducts.push({
-      name: title.slice(0, 150),
-      slug: generateSlug(title),
-      image_url: imageUrl,
-      price: currentPrice,
-      old_price: oldPrice > 0 ? oldPrice : Number.parseFloat((currentPrice * 1.18).toFixed(2)),
-      affiliate_url: fullLink,
-      product_link: fullLink,
-      platform: 'magalu',
-      category,
-      description: `Oferta importada automaticamente da vitrine Magalu em ${category}.`,
-    });
-  });
+  const parsedProducts = extractMagaluProducts($, category);
 
   const imports = [];
   let existingCount = 0;
@@ -183,13 +158,13 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productData,
-          whatsapp_notify: config.post_whatsapp,
-          telegram_notify: config.post_telegram,
-          skip_cache_bump: true,
-        }),
-      });
+      body: JSON.stringify({
+        productData,
+        whatsapp_notify: config.post_whatsapp,
+        telegram_notify: config.post_telegram,
+        skip_cache_bump: true,
+      }),
+    });
 
     const saveResult = await saveRes.json().catch(() => ({}));
     if (!saveRes.ok || saveResult?.error) {
@@ -225,22 +200,30 @@ function rotateCategories(categories) {
 }
 
 async function fetchPage(url) {
-  try {
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36',
-      },
-    });
+  for (let attempt = 0; attempt < MAGALU_FETCH_RETRIES; attempt += 1) {
+    const userAgent = MAGALU_USER_AGENTS[attempt % MAGALU_USER_AGENTS.length];
+    try {
+      const response = await fetch(withCacheBust(url), {
+        headers: buildMagaluHeaders(userAgent),
+      });
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const html = await response.text();
+      if (looksLikeBlockedMagaluHtml(html)) {
+        console.warn('[Magalu AutoBot] HTML bloqueado/sem cards detectado, tentativa:', attempt + 1, url);
+        continue;
+      }
+
+      return html;
+    } catch (error) {
+      console.warn('[Magalu AutoBot] Erro ao buscar página:', url, error.message);
     }
-
-    return response.text();
-  } catch (error) {
-    console.warn('[Magalu AutoBot] Erro ao buscar página:', url, error.message);
-    return null;
   }
+
+  return null;
 }
 
 function extractMagaluPrices(text) {
@@ -281,6 +264,102 @@ function resolveMagaluImageUrl(value) {
   const input = String(value || '').trim();
   if (!input) return '';
   return input.replace(/\/\d+x\d+\//i, '/800x800/');
+}
+
+function extractMagaluProducts($, category) {
+  const parsedProducts = [];
+  const seenLinks = new Set();
+  const selectors = [
+    'a[data-testid="product-card-container"]',
+    'a.sc-cYxjnA',
+    'a[href*="/p/"]',
+  ];
+
+  for (const selector of selectors) {
+    $(selector).each((_, el) => {
+      if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) return false;
+
+      const href = $(el).attr('href');
+      const title =
+        $(el).find('h2').first().text().trim() ||
+        $(el).attr('title')?.trim() ||
+        $(el).find('img').attr('alt')?.trim() ||
+        '';
+      const imageUrl = resolveMagaluImageUrl(
+        $(el).find('img').attr('src') ||
+        $(el).find('img').attr('data-src') ||
+        extractFirstSrcFromSrcset($(el).find('img').attr('srcset')) ||
+        extractFirstSrcFromSrcset($(el).find('source').attr('srcset')) ||
+        '',
+      );
+      const priceText = $(el).text().replace(/\s+/g, ' ').trim();
+      const { currentPrice, oldPrice } = extractMagaluPrices(priceText);
+
+      if (!title || !href || !imageUrl || currentPrice <= 0) return;
+
+      const fullLink = href.startsWith('http') ? href : `https://www.magazinevoce.com.br${href}`;
+      if (!/\/p\//i.test(fullLink)) return;
+      if (seenLinks.has(fullLink)) return;
+      seenLinks.add(fullLink);
+
+      parsedProducts.push({
+        name: title.slice(0, 150),
+        slug: generateSlug(title),
+        image_url: imageUrl,
+        price: currentPrice,
+        old_price: oldPrice > 0 ? oldPrice : Number.parseFloat((currentPrice * 1.18).toFixed(2)),
+        affiliate_url: fullLink,
+        product_link: fullLink,
+        platform: 'magalu',
+        category,
+        description: `Oferta importada automaticamente da vitrine Magalu em ${category}.`,
+      });
+    });
+
+    if (parsedProducts.length > 0) break;
+  }
+
+  return parsedProducts;
+}
+
+function extractFirstSrcFromSrcset(value) {
+  const source = String(value || '').trim();
+  if (!source) return '';
+  return source.split(',')[0]?.trim().split(/\s+/)[0] || '';
+}
+
+function buildMagaluHeaders(userAgent) {
+  return {
+    'User-Agent': userAgent,
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
+    Referer: 'https://www.google.com/',
+    'Upgrade-Insecure-Requests': '1',
+  };
+}
+
+function withCacheBust(url) {
+  const target = new URL(url);
+  target.searchParams.set('_rb', `${Date.now()}${Math.random().toString(36).slice(2, 6)}`);
+  return target.toString();
+}
+
+function looksLikeBlockedMagaluHtml(html) {
+  const source = String(html || '');
+  if (!source) return true;
+
+  const lower = source.toLowerCase();
+  if (lower.includes('access denied') || lower.includes('forbidden') || lower.includes('captcha')) {
+    return true;
+  }
+
+  return !(
+    lower.includes('product-card-container') ||
+    lower.includes('/magazineredebrasiloferta/') ||
+    lower.includes('sc-cyxjna')
+  );
 }
 
 function generateSlug(text) {
