@@ -6,6 +6,7 @@ import { bumpProductsCacheVersion } from './cache-utils.js';
 
 const MAX_PRODUCTS_PER_RUN = 5;
 const MAX_CANDIDATES_PER_CATEGORY = 24;
+const MAX_PAGES_PER_CATEGORY = 3;
 const MAGALU_FETCH_RETRIES = 3;
 const MAGALU_USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
@@ -125,8 +126,22 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     };
   }
 
-  const html = await fetchPage(pageUrl);
-  if (!html) {
+  const parsedProducts = [];
+  const seenLinks = new Set();
+  const candidatePages = buildMagaluPageCandidates(pageUrl);
+
+  for (const candidatePage of candidatePages) {
+    if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) break;
+
+    const html = await fetchPage(candidatePage);
+    if (!html) continue;
+
+    const $ = loadHtml(html);
+    const pageProducts = extractMagaluProducts($, category, seenLinks);
+    parsedProducts.push(...pageProducts);
+  }
+
+  if (!parsedProducts.length) {
     return {
       imports: [],
       parsedCount: 0,
@@ -135,22 +150,17 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     };
   }
 
-  const $ = loadHtml(html);
-  const parsedProducts = extractMagaluProducts($, category);
-
   const imports = [];
+  const existingLinks = await loadExistingProductLinks(
+    supabase,
+    parsedProducts.map((product) => product.product_link),
+  );
   let existingCount = 0;
   let saveFailedCount = 0;
   for (const productData of parsedProducts) {
     if (imports.length >= remainingSlots) break;
 
-    const { data: existing } = await supabase
-      .from('products')
-      .select('id')
-      .eq('product_link', productData.product_link)
-      .maybeSingle();
-
-    if (existing?.id) {
+    if (existingLinks.has(productData.product_link)) {
       existingCount += 1;
       continue;
     }
@@ -187,6 +197,23 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     existingCount,
     saveFailedCount,
   };
+}
+
+async function loadExistingProductLinks(supabase, productLinks) {
+  const uniqueLinks = [...new Set((productLinks || []).filter(Boolean))];
+  if (!uniqueLinks.length) return new Set();
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('product_link')
+    .in('product_link', uniqueLinks);
+
+  if (error) {
+    console.warn('[Magalu AutoBot] Falha ao consultar links existentes:', error.message);
+    return new Set();
+  }
+
+  return new Set((data || []).map((item) => item.product_link).filter(Boolean));
 }
 
 function resolveConfiguredCategories(_rawCategories, categoryMap) {
@@ -266,9 +293,8 @@ function resolveMagaluImageUrl(value) {
   return input.replace(/\/\d+x\d+\//i, '/800x800/');
 }
 
-function extractMagaluProducts($, category) {
+function extractMagaluProducts($, category, seenLinks = new Set()) {
   const parsedProducts = [];
-  const seenLinks = new Set();
   const selectors = [
     'a[data-testid="product-card-container"]',
     'a.sc-cYxjnA',
@@ -320,6 +346,29 @@ function extractMagaluProducts($, category) {
   }
 
   return parsedProducts;
+}
+
+function buildMagaluPageCandidates(pageUrl) {
+  const candidates = [];
+
+  for (let page = 1; page <= MAX_PAGES_PER_CATEGORY; page += 1) {
+    try {
+      const target = new URL(pageUrl);
+      if (page > 1) {
+        target.searchParams.set('page', String(page));
+      }
+      candidates.push(target.toString());
+    } catch (_error) {
+      if (page === 1) {
+        candidates.push(pageUrl);
+      } else {
+        const joiner = pageUrl.includes('?') ? '&' : '?';
+        candidates.push(`${pageUrl}${joiner}page=${page}`);
+      }
+    }
+  }
+
+  return [...new Set(candidates)];
 }
 
 function extractFirstSrcFromSrcset(value) {
