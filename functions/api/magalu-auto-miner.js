@@ -156,12 +156,20 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     supabase,
     parsedProducts.map((product) => product.product_link),
   );
+  const existingFamilyKeys = await loadRecentMagaluFamilyKeys(supabase);
+  const queuedFamilyKeys = new Set();
   let existingCount = 0;
   let saveFailedCount = 0;
   for (const productData of parsedProducts) {
     if (imports.length >= remainingSlots) break;
 
     if (existingLinks.has(productData.product_link)) {
+      existingCount += 1;
+      continue;
+    }
+
+    const familyKey = buildMagaluFamilyKey(productData.name);
+    if (familyKey && (existingFamilyKeys.has(familyKey) || queuedFamilyKeys.has(familyKey))) {
       existingCount += 1;
       continue;
     }
@@ -184,6 +192,9 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
       continue;
     }
 
+    if (familyKey) {
+      queuedFamilyKeys.add(familyKey);
+    }
     imports.push({
       name: productData.name,
       category,
@@ -215,6 +226,28 @@ async function loadExistingProductLinks(supabase, productLinks) {
   }
 
   return new Set((data || []).map((item) => item.product_link).filter(Boolean));
+}
+
+async function loadRecentMagaluFamilyKeys(supabase) {
+  const sinceIso = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from('products')
+    .select('name')
+    .eq('platform', 'magalu')
+    .gte('created_at', sinceIso)
+    .order('created_at', { ascending: false })
+    .limit(600);
+
+  if (error) {
+    console.warn('[Magalu AutoBot] Falha ao consultar famílias recentes:', error.message);
+    return new Set();
+  }
+
+  return new Set(
+    (data || [])
+      .map((item) => buildMagaluFamilyKey(item.name))
+      .filter(Boolean),
+  );
 }
 
 function resolveConfiguredCategories(_rawCategories, categoryMap) {
@@ -292,6 +325,34 @@ function resolveMagaluImageUrl(value) {
   const input = String(value || '').trim();
   if (!input) return '';
   return input.replace(/\/\d+x\d+\//i, '/800x800/');
+}
+
+function buildMagaluFamilyKey(value) {
+  const normalized = String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return '';
+
+  const noiseTokens = new Set([
+    'de', 'da', 'do', 'dos', 'das', 'para', 'com', 'sem', 'e', 'em', 'no', 'na',
+    'plus', 'kit', 'bomba', 'ar', 'azul', 'rosa', 'preto', 'preta', 'branco', 'branca',
+    'oficial', 'pro', 'ii', 'iii', 'iv', 'mini', 'max', 'masculino', 'feminino',
+    'infantil', 'slick', 'society', 'campo', 'futsal', 'volei', 'vôlei', 'treino',
+    'resistencia', 'resistencias', 'elastico', 'elasticos', 'faixa', 'faixas',
+  ]);
+
+  const tokens = normalized
+    .split(' ')
+    .filter((token) => token.length >= 3)
+    .filter((token) => !noiseTokens.has(token))
+    .filter((token) => !/^\d+$/.test(token));
+
+  return tokens.slice(0, 3).join('-');
 }
 
 function extractMagaluProducts($, category, seenLinks = new Set()) {
