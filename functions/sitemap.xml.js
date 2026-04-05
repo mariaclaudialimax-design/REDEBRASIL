@@ -1,95 +1,62 @@
 import { createClient } from '@supabase/supabase-js';
-import { CATEGORY_OPTIONS } from './api/category-utils.js';
 
-// Gerador Dinâmico de Sitemap para SEO Explosivo 🚀🇧🇷🎯
+const PRODUCTS_PER_SITEMAP = 5000;
+
+function xmlResponse(body) {
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300, s-maxage=300',
+    },
+  });
+}
+
+function escapeXml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 export async function onRequestGet(context) {
   const { env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  const siteUrl = env.APP_URL || 'https://redebrasilofertas.com.br';
+  const siteUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
 
   try {
-    // 1. Buscar todos os slugs de produtos
-    const { data: products } = await supabase
+    const { count, error } = await supabase
       .from('products')
-      .select('slug, updated_at, created_at, price, old_price')
-      .order('updated_at', { ascending: false });
+      .select('id', { count: 'exact', head: true });
 
-    // 2. Montar XML do Sitemap
+    if (error) throw error;
+
+    const productCount = Number(count || 0);
+    const chunkCount = Math.max(1, Math.ceil(productCount / PRODUCTS_PER_SITEMAP));
+    const today = new Date().toISOString();
+
     let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url>
-        <loc>${siteUrl}/</loc>
-        <changefreq>always</changefreq>
-        <priority>1.0</priority>
-    </url>
-    <url>
-        <loc>${siteUrl}/cupons</loc>
-        <changefreq>daily</changefreq>
-        <priority>0.8</priority>
-    </url>
-    <url>
-        <loc>${siteUrl}/contato</loc>
-        <changefreq>weekly</changefreq>
-        <priority>0.5</priority>
-    </url>
-    <url>
-        <loc>${siteUrl}/termos-de-uso</loc>
-        <changefreq>monthly</changefreq>
-        <priority>0.2</priority>
-    </url>
-    <url>
-        <loc>${siteUrl}/politica-de-privacidade</loc>
-        <changefreq>monthly</changefreq>
-        <priority>0.2</priority>
-    </url>`;
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>${escapeXml(`${siteUrl}/sitemap-static.xml`)}</loc>
+    <lastmod>${today}</lastmod>
+  </sitemap>`;
 
-    CATEGORY_OPTIONS.forEach((category) => {
-      const slug = category
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/&/g, ' e ')
-        .replace(/[^\w\s-]/g, '')
-        .trim()
-        .replace(/\s+/g, '-')
-        .replace(/-+/g, '-');
-
+    for (let page = 1; page <= chunkCount; page += 1) {
       xml += `
-    <url>
-        <loc>${siteUrl}/categoria/${slug}</loc>
-        <changefreq>daily</changefreq>
-        <priority>0.8</priority>
-    </url>`;
-    });
-
-    // Inserir cada produto no sitemap
-    if (products) {
-      products.forEach(p => {
-        const discount = p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
-        const priority = discount >= 40 ? '0.9' : discount >= 20 ? '0.8' : '0.7';
-        const lastmodBase = p.updated_at || p.created_at;
-        if (!p.slug || !lastmodBase) return;
-        xml += `
-    <url>
-        <loc>${siteUrl}/${p.slug}</loc>
-        <lastmod>${new Date(lastmodBase).toISOString().split('T')[0]}</lastmod>
-        <changefreq>daily</changefreq>
-        <priority>${priority}</priority>
-    </url>`;
-      });
+  <sitemap>
+    <loc>${escapeXml(`${siteUrl}/sitemap-products.xml?page=${page}`)}</loc>
+    <lastmod>${today}</lastmod>
+  </sitemap>`;
     }
 
     xml += `
-</urlset>`;
+</sitemapindex>`;
 
-    return new Response(xml, {
-      headers: {
-        'Content-Type': 'application/xml; charset=utf-8',
-        'Cache-Control': 'public, max-age=300, s-maxage=300'
-      }
-    });
-
-  } catch (err) {
-    return new Response('Error generating sitemap', { status: 500 });
+    return xmlResponse(xml);
+  } catch (error) {
+    console.error('Error generating sitemap index:', error);
+    return new Response('Error generating sitemap index', { status: 500 });
   }
 }
