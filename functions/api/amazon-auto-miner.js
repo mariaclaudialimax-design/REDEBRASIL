@@ -4,6 +4,7 @@ import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
+import { runWithConcurrency } from './_automation-utils.js';
 
 const AMAZON_TAG = 'redebrasilofe-20';
 const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.amazon.importPerRun;
@@ -11,6 +12,7 @@ const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxCategoriesPerRun;
 const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxPagesPerCategory;
+const AMAZON_SAVE_CONCURRENCY = 4;
 
 const CATEGORY_MAP = {
   'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
@@ -178,16 +180,19 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
     });
   }
 
-  const imports = [];
   const existingLinks = await loadExistingAmazonLinks(
     supabase,
     parsedProducts.map((product) => product.product_link),
   );
 
+  const selectedProducts = [];
   for (const productData of parsedProducts) {
-    if (imports.length >= maxItems) break;
+    if (selectedProducts.length >= maxItems) break;
     if (existingLinks.has(productData.product_link)) continue;
+    selectedProducts.push(productData);
+  }
 
+  const imports = await runWithConcurrency(selectedProducts, AMAZON_SAVE_CONCURRENCY, async (productData) => {
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -202,18 +207,18 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
     const saveResult = await saveRes.json().catch(() => ({}));
     if (!saveRes.ok || saveResult?.error) {
       console.warn('[Amazon AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
-      continue;
+      return null;
     }
 
-    imports.push({
+    return {
       name: productData.name,
       category,
       queued_whatsapp: saveResult.whatsapp?.length || 0,
       queued_telegram: saveResult.telegram?.length || 0,
-    });
-  }
+    };
+  });
 
-  return imports;
+  return imports.filter(Boolean);
 }
 
 async function loadExistingAmazonLinks(supabase, productLinks) {

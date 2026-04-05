@@ -3,6 +3,7 @@ import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
+import { runWithConcurrency } from './_automation-utils.js';
 
 const DEFAULT_TARGET_CATEGORIES = [
   'Eletrônicos',
@@ -19,12 +20,16 @@ const DEFAULT_TARGET_CATEGORIES = [
 
 const DEFAULT_IMPORT_BATCH_SIZE = BOT_IMPORT_LIMITS.shopee.importPerRun;
 const MAX_PER_CATEGORY_IN_BATCH = BOT_IMPORT_LIMITS.shopee.maxPerCategoryPerRun;
+const SHOPEE_PAGE_SIZE = 50;
+const SHOPEE_MAX_PAGE_SCANS_PER_RUN = 4;
+const SHOPEE_SAVE_CONCURRENCY = 4;
+const SHOPEE_MAX_PAGE = 100;
 
 export async function onRequestPost(context) {
   const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  const appId = (env.VITE_SHOPEE_APP_ID || '').trim();
-  const secret = (env.SHOPEE_SECRET || '').trim();
+  const appId = String(env.VITE_SHOPEE_APP_ID || '').trim();
+  const secret = String(env.SHOPEE_SECRET || '').trim();
 
   try {
     const urlObj = new URL(request.url);
@@ -43,107 +48,81 @@ export async function onRequestPost(context) {
     const lastRun = config.last_run ? new Date(config.last_run) : new Date(0);
     const diffMin = (now - lastRun) / (1000 * 60);
 
-    if (diffMin < config.interval_min) {
+    if (diffMin < Number(config.interval_min || 0)) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
-
-    const page = config.current_page || 1;
-    console.log(`[AutoBot] Minerando página ${page}...`);
 
     if (!appId || !secret) {
       return jsonResponse({ error: 'Credenciais Shopee ausentes no ambiente Cloudflare.' }, 500);
     }
 
-    const gqlQuery = `
-      query($limit: Int, $page: Int, $listType: Int, $isAMSOffer: Boolean) {
-        productOfferV2(limit: $limit, page: $page, listType: $listType, isAMSOffer: $isAMSOffer) {
-          nodes {
-            productName
-            productLink
-            offerLink
-            imageUrl
-            priceMin
-            commissionRate
-            priceDiscountRate
-            productCatIds
-          }
-        }
-      }
-    `;
-    const variables = { limit: 50, page, listType: 2, isAMSOffer: true };
-    const body = JSON.stringify({ query: gqlQuery, variables });
-    const timestamp = Math.floor(Date.now() / 1000);
-    const msgUint8 = new TextEncoder().encode(appId + timestamp + body + secret);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
-    const sig = Array.from(new Uint8Array(hashBuffer)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const startingPage = Math.max(1, Number(config.current_page || 1));
+    console.log(`[Shopee AutoBot] Minerando a partir da página ${startingPage}...`);
 
-    const shopeeRes = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${sig}`,
-      },
-      body,
+    const categoryNodes = await fetchShopeeCategoryList(appId, secret);
+    const { rawProducts, nextPage, scannedPages } = await collectShopeeOfferPages({
+      appId,
+      secret,
+      startingPage,
     });
 
-    const shopeeData = await shopeeRes.json();
-
-    if (shopeeData.errors) {
-      console.error('[AutoBot] Shopee API Error:', shopeeData.errors);
-      return jsonResponse({ error: shopeeData.errors[0]?.message || 'Shopee GraphQL error' }, 500);
+    if (!rawProducts.length) {
+      await supabase
+        .from('automation_settings')
+        .update({ current_page: nextPage, last_run: now.toISOString() })
+        .eq('id', 'shopee_bot');
+      return jsonResponse({
+        message: 'Shopee não retornou produtos novos nas páginas analisadas.',
+        scanned_pages: scannedPages,
+        next_page: nextPage,
+      });
     }
 
-    const rawProducts = shopeeData.data?.productOfferV2?.nodes || [];
-    const categoryNodes = await fetchShopeeCategoryList(appId, secret);
-
-    if (rawProducts.length === 0) {
-      await supabase.from('automation_settings').update({ current_page: 1 }).eq('id', 'shopee_bot');
-      return jsonResponse({ message: 'Shopee retornou vazio. Reiniciando contador de páginas.' });
-    }
-
-    const productLinks = rawProducts.map((p) => p.productLink);
-    const { data: existingProducts } = await supabase
-      .from('products')
-      .select('product_link')
-      .in('product_link', productLinks);
-
-    const existingLinks = new Set(existingProducts?.map((p) => p.product_link) || []);
+    const dedupedRawProducts = dedupeShopeeProducts(rawProducts);
+    const productLinks = dedupedRawProducts.map((product) => product.productLink).filter(Boolean);
+    const existingLinks = await loadExistingShopeeLinks(supabase, productLinks);
     const targetCategories = resolveConfiguredCategories(config?.categories);
 
-    const candidates = rawProducts
-      .filter((p) => !existingLinks.has(p.productLink))
-      .map((p) => {
-        const commRate = parseFloat(p.commissionRate || '0');
-        const commission = commRate < 1 ? commRate * 100 : commRate;
-        const nativeCategory = resolveShopeeNativeCategory(p.productCatIds, categoryNodes);
-        const inferredCategory = normalizeCategory(nativeCategory) || inferCategoryFromText(`${p.productName || ''} ${nativeCategory || ''}`);
+    const candidates = dedupedRawProducts
+      .filter((product) => !existingLinks.has(product.productLink))
+      .map((product) => {
+        const commissionRate = parseFloat(product.commissionRate || '0');
+        const commission = commissionRate < 1 ? commissionRate * 100 : commissionRate;
+        const nativeCategory = resolveShopeeNativeCategory(product.productCatIds, categoryNodes);
+        const inferredCategory =
+          normalizeCategory(nativeCategory) ||
+          inferCategoryFromText(`${product.productName || ''} ${nativeCategory || ''}`);
         const categoryMatch = inferredCategory ? targetCategories.includes(inferredCategory) : false;
-        return { ...p, commission, nativeCategory: inferredCategory, categoryMatch };
+        return {
+          ...product,
+          commission,
+          nativeCategory: inferredCategory,
+          categoryMatch,
+        };
       })
       .sort((a, b) => scoreCandidate(b, config.min_commission) - scoreCandidate(a, config.min_commission));
 
     const selectedProducts = selectBalancedProducts(candidates, targetCategories, config.min_commission);
-
-    const nextPage = page >= 100 ? 1 : page + 1;
 
     if (!selectedProducts.length) {
       await supabase
         .from('automation_settings')
         .update({ current_page: nextPage, last_run: now.toISOString() })
         .eq('id', 'shopee_bot');
-      return jsonResponse({ message: 'Shopee não retornou nada novo nem para fallback.' });
+      return jsonResponse({
+        message: 'Shopee não encontrou produtos inéditos suficientes neste ciclo.',
+        candidate_count: candidates.length,
+        scanned_pages: scannedPages,
+        next_page: nextPage,
+      });
     }
 
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
-    const saveResults = [];
-    let totalQueuedWhatsapp = 0;
-    let totalQueuedTelegram = 0;
-
-    for (const selectedProduct of selectedProducts) {
+    const saveResults = (await runWithConcurrency(selectedProducts, SHOPEE_SAVE_CONCURRENCY, async (selectedProduct) => {
       const slug = generateSlug(selectedProduct.productName);
       const currentPrice = parseShopeePrice(selectedProduct.priceMin);
-      const disc = selectedProduct.priceDiscountRate || 0;
-      const oldPrice = disc > 0 ? currentPrice / (1 - disc / 100) : 0;
+      const discountRate = Number(selectedProduct.priceDiscountRate || 0);
+      const oldPrice = discountRate > 0 ? currentPrice / (1 - discountRate / 100) : 0;
 
       const productData = {
         name: selectedProduct.productName,
@@ -170,24 +149,31 @@ export async function onRequestPost(context) {
         }),
       });
 
-      const saveResult = await saveRes.json();
-      saveResults.push({
+      const saveResult = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok || saveResult?.error) {
+        console.warn('[Shopee AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
+        return null;
+      }
+
+      return {
         name: selectedProduct.productName,
         category: selectedProduct.nativeCategory || null,
         priority_match: Boolean(selectedProduct.categoryMatch),
         commission: `${selectedProduct.commission.toFixed(1)}%`,
         queued_whatsapp: saveResult.whatsapp?.length || 0,
         queued_telegram: saveResult.telegram?.length || 0,
-      });
-      totalQueuedWhatsapp += saveResult.whatsapp?.length || 0;
-      totalQueuedTelegram += saveResult.telegram?.length || 0;
-    }
+      };
+    })).filter(Boolean);
 
-    if (selectedProducts.length > 0) {
+    const importedCount = saveResults.length;
+    const totalQueuedWhatsapp = saveResults.reduce((sum, item) => sum + Number(item.queued_whatsapp || 0), 0);
+    const totalQueuedTelegram = saveResults.reduce((sum, item) => sum + Number(item.queued_telegram || 0), 0);
+
+    if (importedCount > 0) {
       await bumpProductsCacheVersion(env);
     }
 
-    const dispatchResult = shouldDispatch && selectedProducts.length > 0
+    const dispatchResult = shouldDispatch && importedCount > 0
       ? await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
         success: false,
         error: error.message,
@@ -201,56 +187,163 @@ export async function onRequestPost(context) {
 
     return jsonResponse({
       success: true,
-      imported_count: selectedProducts.length,
+      imported_count: importedCount,
       imports: saveResults,
       prioritized_categories: targetCategories,
+      candidate_count: candidates.length,
+      scanned_pages: scannedPages,
+      next_page: nextPage,
       queued_whatsapp: totalQueuedWhatsapp,
       queued_telegram: totalQueuedTelegram,
       dispatch: dispatchResult,
     });
   } catch (err) {
-    console.error('[AutoBot Error]', err);
+    console.error('[Shopee AutoBot Error]', err);
     return jsonResponse({ error: err.message }, 500);
   }
 }
 
-async function fetchShopeeCategoryList(appId, secret) {
+async function collectShopeeOfferPages({ appId, secret, startingPage }) {
+  const rawProducts = [];
+  let currentPage = startingPage;
+  let scannedPages = 0;
+
+  for (let scan = 0; scan < SHOPEE_MAX_PAGE_SCANS_PER_RUN; scan += 1) {
+    const pageProducts = await fetchShopeeOfferPage(appId, secret, currentPage);
+    scannedPages += 1;
+
+    if (!pageProducts.length) {
+      return {
+        rawProducts,
+        scannedPages,
+        nextPage: 1,
+      };
+    }
+
+    rawProducts.push(...pageProducts);
+    currentPage = currentPage >= SHOPEE_MAX_PAGE ? 1 : currentPage + 1;
+
+    if (rawProducts.length >= DEFAULT_IMPORT_BATCH_SIZE * 3) {
+      break;
+    }
+  }
+
+  return {
+    rawProducts,
+    scannedPages,
+    nextPage: currentPage,
+  };
+}
+
+async function fetchShopeeOfferPage(appId, secret, page) {
   const query = `
-    query {
-      categoryList {
+    query($limit: Int, $page: Int, $listType: Int, $isAMSOffer: Boolean) {
+      productOfferV2(limit: $limit, page: $page, listType: $listType, isAMSOffer: $isAMSOffer) {
         nodes {
-          categoryId
-          categoryName
-          parentId
+          productName
+          productLink
+          offerLink
+          imageUrl
+          priceMin
+          commissionRate
+          priceDiscountRate
+          productCatIds
         }
       }
     }
   `;
-  const body = JSON.stringify({ query, variables: {} });
-  const timestamp = Math.floor(Date.now() / 1000);
-  const msgUint8 = new TextEncoder().encode(appId + timestamp + body + secret);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
-  const sig = Array.from(new Uint8Array(hashBuffer)).map((b) => b.toString(16).padStart(2, '0')).join('');
 
-  const response = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${sig}`,
-    },
-    body,
-  });
+  const payload = {
+    query,
+    variables: { limit: SHOPEE_PAGE_SIZE, page, listType: 2, isAMSOffer: true },
+  };
 
-  const data = await response.json();
+  const response = await callShopeeGraphQL(appId, secret, payload);
+  if (response?.errors) {
+    throw new Error(response.errors[0]?.message || 'Shopee GraphQL error');
+  }
+
+  return response?.data?.productOfferV2?.nodes || [];
+}
+
+async function fetchShopeeCategoryList(appId, secret) {
+  const payload = {
+    query: `
+      query {
+        categoryList {
+          nodes {
+            categoryId
+            categoryName
+            parentId
+          }
+        }
+      }
+    `,
+    variables: {},
+  };
+
+  const data = await callShopeeGraphQL(appId, secret, payload);
   if (data?.errors) {
-    console.warn('[AutoBot] Falha ao buscar categorias da Shopee:', data.errors[0]?.message || data.errors);
+    console.warn('[Shopee AutoBot] Falha ao buscar categorias da Shopee:', data.errors[0]?.message || data.errors);
     return [];
   }
 
   return data?.data?.categoryList?.nodes || [];
 }
 
-function resolveConfiguredCategories(rawCategories) {
+async function callShopeeGraphQL(appId, secret, payload) {
+  const body = JSON.stringify(payload);
+  const timestamp = Math.floor(Date.now() / 1000);
+  const msgUint8 = new TextEncoder().encode(appId + timestamp + body + secret);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+  const signature = Array.from(new Uint8Array(hashBuffer))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+
+  const response = await fetch('https://open-api.affiliate.shopee.com.br/graphql', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${signature}`,
+    },
+    body,
+  });
+
+  return response.json();
+}
+
+async function loadExistingShopeeLinks(supabase, productLinks) {
+  const uniqueLinks = [...new Set((productLinks || []).filter(Boolean))];
+  if (!uniqueLinks.length) return new Set();
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('product_link')
+    .in('product_link', uniqueLinks);
+
+  if (error) {
+    console.warn('[Shopee AutoBot] Falha ao consultar links existentes:', error.message);
+    return new Set();
+  }
+
+  return new Set((data || []).map((item) => item.product_link).filter(Boolean));
+}
+
+function dedupeShopeeProducts(products) {
+  const seenLinks = new Set();
+  const deduped = [];
+
+  for (const product of products || []) {
+    const link = String(product?.productLink || '').trim();
+    if (!link || seenLinks.has(link)) continue;
+    seenLinks.add(link);
+    deduped.push(product);
+  }
+
+  return deduped;
+}
+
+function resolveConfiguredCategories(_rawCategories) {
   return DEFAULT_TARGET_CATEGORIES;
 }
 
@@ -337,14 +430,14 @@ function parseShopeePrice(raw) {
 
 function generateSlug(text) {
   return (
-    text
+    String(text || '')
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '') +
     '-' +
-    Math.random().toString(36).substr(2, 5)
+    Math.random().toString(36).slice(2, 7)
   );
 }
 

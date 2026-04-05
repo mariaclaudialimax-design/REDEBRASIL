@@ -4,10 +4,12 @@ import { runDispatchQueue } from './_dispatch-queue.js';
 import { CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
+import { runWithConcurrency } from './_automation-utils.js';
 
 const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.magalu.importPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxPagesPerCategory;
+const MAGALU_SAVE_CONCURRENCY = 4;
 const MAGALU_FETCH_RETRIES = 3;
 const MAGALU_USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
@@ -157,17 +159,17 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     };
   }
 
-  const imports = [];
   const existingLinks = await loadExistingProductLinks(
     supabase,
     parsedProducts.map((product) => product.product_link),
   );
   const existingFamilyKeys = await loadRecentMagaluFamilyKeys(supabase);
   const queuedFamilyKeys = new Set();
+  const selectedProducts = [];
   let existingCount = 0;
   let saveFailedCount = 0;
   for (const productData of parsedProducts) {
-    if (imports.length >= remainingSlots) break;
+    if (selectedProducts.length >= remainingSlots) break;
 
     if (existingLinks.has(productData.product_link)) {
       existingCount += 1;
@@ -180,6 +182,13 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
       continue;
     }
 
+    if (familyKey) {
+      queuedFamilyKeys.add(familyKey);
+    }
+    selectedProducts.push(productData);
+  }
+
+  const imports = await runWithConcurrency(selectedProducts, MAGALU_SAVE_CONCURRENCY, async (productData) => {
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -195,22 +204,19 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     if (!saveRes.ok || saveResult?.error) {
       console.warn('[Magalu AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
       saveFailedCount += 1;
-      continue;
+      return null;
     }
 
-    if (familyKey) {
-      queuedFamilyKeys.add(familyKey);
-    }
-    imports.push({
+    return {
       name: productData.name,
       category,
       queued_whatsapp: saveResult.whatsapp?.length || 0,
       queued_telegram: saveResult.telegram?.length || 0,
-    });
-  }
+    };
+  });
 
   return {
-    imports,
+    imports: imports.filter(Boolean),
     parsedCount: parsedProducts.length,
     existingCount,
     saveFailedCount,
