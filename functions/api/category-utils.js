@@ -48,7 +48,9 @@ const CATEGORY_RULES = [
       'pendrive', 'ssd', 'hd', 'micro sd', 'cartao de memoria', 'smartwatch',
       'pelicula', 'pelicula de vidro', 'protetor de tela', 'tela de vidro', 'vidro temperado',
       'motorola', 'samsung', 'xiaomi', 'thinkphone', 'capa para celular', 'capinha',
-      'carregamento sem fio', 'dock station', 'hub usb',
+      'carregamento sem fio', 'dock station', 'hub usb', 'fonte de bancada',
+      'ring light', 'alto falante', 'xlr', 'plug xlr', 'processador de audio',
+      'radio mp3', 'multimidia', 'som automotivo', 'mp5',
     ],
   },
   {
@@ -61,7 +63,8 @@ const CATEGORY_RULES = [
       'porta', 'prateleira', 'almofada', 'travesseiro', 'lencol',
       'faca', 'facas', 'tabua', 'colher', 'garfo', 'espatula',
       'concha', 'escorredor', 'cozedor', 'ovos', 'kit de facas', 'silicone',
-      'talher', 'talheres',
+      'talher', 'talheres', 'lava roupas', 'amaciante', 'coala laundry',
+      'limpa roupas', 'pano de prato',
     ],
   },
   {
@@ -70,6 +73,7 @@ const CATEGORY_RULES = [
       'camiseta', 'camisa', 'vestido', 'calca', 'short', 'saia', 'blusa',
       'mochila', 'bolsa', 'sapato', 'tenis', 'roupa', 'roupas', 'moda',
       'acessorio', 'oculos', 'joia', 'cropped', 'top feminino', 'blusa feminina',
+      'colar', 'pulseira', 'bracelete', 'sandalia', 'chinelo',
     ],
   },
   {
@@ -82,6 +86,7 @@ const CATEGORY_RULES = [
       'sabonete liquido', 'body splash', 'desodorante corporal', 'colonia',
       'esmalte', 'unha', 'unhas', 'pedicure', 'lixa pe', 'calos',
       'pressao arterial', 'termometro', 'oximetro', 'glicemia', 'base matte',
+      'perfume', 'oleo finalizador', 'prancha de cabelo', 'massageador',
     ],
   },
   {
@@ -90,6 +95,7 @@ const CATEGORY_RULES = [
       'brinquedo', 'boneca', 'lego', 'pelucia', 'jogo', 'tabuleiro',
       'puzzle', 'quebra cabeca', 'hobby', 'colecion', 'kidz',
       'biscuit', 'artesanato', 'massa de biscuit', 'miniatura',
+      'livro', 'romance', 'autor', 'edicao', 'fenomeno do tiktok',
     ],
   },
   {
@@ -126,7 +132,8 @@ const CATEGORY_RULES = [
     terms: [
       'pet', 'caes', 'cachorro', 'gato', 'gatos', 'racao', 'ração', 'coleira',
       'areia higienica', 'areia higiênica', 'petisco', 'brinquedo pet', 'comedouro',
-      'bebedouro pet', 'anti pulga', 'antipulga',
+      'bebedouro pet', 'anti pulga', 'antipulga', 'vermifugo',
+      'antipulgas', 'caes gatos', 'shampoo caes', 'shampoo gatos',
     ],
   },
   {
@@ -157,7 +164,7 @@ const PRIORITY_CATEGORY_PATTERNS = [
   },
   {
     category: 'Pet',
-    patterns: [/\bantipulga[s]?\b/i, /\bcarrapato[s]?\b/i, /\bsimparic\b/i, /\brevolution\b/i, /\bnexgard\b/i, /\bvermifug/i],
+    patterns: [/\bantipulga[s]?\b/i, /\bcarrapato[s]?\b/i, /\bsimparic\b/i, /\brevolution\b/i, /\bnexgard\b/i, /\bvermifug/i, /\bc[aã]es?\b/i, /\bgatos?\b/i, /\bpet shop\b/i],
   },
   {
     category: 'Eletrônicos',
@@ -171,19 +178,24 @@ const PRIORITY_CATEGORY_PATTERNS = [
       /\bxiaomi\b/i,
       /\bcapa para celular\b/i,
       /\bcapinha\b/i,
+      /\bfonte de bancada\b/i,
+      /\bring light\b/i,
+      /\balto falante\b/i,
+      /\bxlr\b/i,
+      /\bprocessador de audio\b/i,
     ],
   },
   {
     category: 'Beleza e SaÃºde',
-    patterns: [/\bbody splash\b/i, /\bbase matte\b/i, /\besmalte\b/i, /\bunha[s]?\b/i, /\bdesodorante corporal\b/i, /\bpedicure\b/i, /\bcalo[s]?\b/i, /\bpressao arterial\b/i],
+    patterns: [/\bbody splash\b/i, /\bbase matte\b/i, /\besmalte\b/i, /\bunha[s]?\b/i, /\bdesodorante corporal\b/i, /\bpedicure\b/i, /\bcalo[s]?\b/i, /\bpressao arterial\b/i, /\bperfume\b/i, /\bprancha de cabelo\b/i, /\boleo finalizador\b/i],
   },
   {
     category: 'Moda e AcessÃ³rios',
-    patterns: [/\bhavaianas?\b/i, /\bchinelo\b/i, /\bsandalia\b/i],
+    patterns: [/\bhavaianas?\b/i, /\bchinelo\b/i, /\bsandalia\b/i, /\bcolar\b/i, /\bpulseira\b/i, /\bbracelete\b/i],
   },
   {
     category: 'Casa e DecoraÃ§Ã£o',
-    patterns: [/\bmop\b/i, /\bbalde\b/i, /\bcentrifuga\b/i, /\bmaquina de lavar\b/i, /\blavar roupa\b/i, /\bkit de limpeza\b/i, /\bcanfora\b/i],
+    patterns: [/\bmop\b/i, /\bbalde\b/i, /\bcentrifuga\b/i, /\bmaquina de lavar\b/i, /\blavar roupa\b/i, /\bkit de limpeza\b/i, /\bcanfora\b/i, /\bcoala laundry\b/i, /\bamaciante\b/i],
   },
   {
     category: 'Alimentos e Bebidas',
@@ -191,7 +203,7 @@ const PRIORITY_CATEGORY_PATTERNS = [
   },
   {
     category: 'Brinquedos e Hobbies',
-    patterns: [/\bbiscuit\b/i, /\bartesanato\b/i],
+    patterns: [/\bbiscuit\b/i, /\bartesanato\b/i, /\blivro\b/i, /\bromance\b/i, /\bdostoievski\b/i],
   },
 ];
 
@@ -294,6 +306,8 @@ const SEGMENT_STRICT_HIT_RULES = new Map([
   ['pesca', 2],
 ]);
 
+const SOURCE_REQUIRES_INFERENCE = new Set(['Pet', 'Bebês', 'Pesca']);
+
 export function getCategoryRoutingDecision({
   nativeCategory = null,
   aiCategory = null,
@@ -302,13 +316,21 @@ export function getCategoryRoutingDecision({
 } = {}) {
   const normalizedNative = normalizeCategory(nativeCategory);
   const normalizedAi = normalizeCategory(aiCategory);
-  const normalizedInferred = normalizeCategory(inferredCategory?.category);
+  const normalizedInferred = inferredCategory?.category || normalizeCategory(inferredCategory?.category);
+  const trustedNative =
+    normalizedNative && SOURCE_REQUIRES_INFERENCE.has(normalizedNative)
+      ? (normalizedInferred === normalizedNative && hasStrongSignals(inferredCategory) ? normalizedNative : null)
+      : normalizedNative;
+  const trustedAi =
+    normalizedAi && SOURCE_REQUIRES_INFERENCE.has(normalizedAi)
+      ? (normalizedInferred === normalizedAi && hasStrongSignals(inferredCategory) ? normalizedAi : null)
+      : normalizedAi;
   const finalCategory =
     (normalizedInferred && hasStrongSignals(inferredCategory) && normalizedInferred !== normalizedNative
       ? normalizedInferred
       : null) ||
-    normalizedNative ||
-    normalizedAi ||
+    trustedNative ||
+    trustedAi ||
     normalizedInferred ||
     normalizeCategory(fallbackCategory) ||
     CATEGORY_DEFAULT;
@@ -319,8 +341,8 @@ export function getCategoryRoutingDecision({
     normalizedInferred === finalCategory &&
     Number(inferredCategory?.hits || 0) >= strictMinHits;
   const supportedBySource =
-    (normalizedNative && normalizedNative === finalCategory) ||
-    (normalizedAi && normalizedAi === finalCategory);
+    (trustedNative && trustedNative === finalCategory) ||
+    (trustedAi && trustedAi === finalCategory);
 
   return {
     finalCategory,
