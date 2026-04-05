@@ -334,7 +334,7 @@ function isLowQualityAmazonTitle(value) {
   const hasProductHint = /(kit|armario|cozinha|radio|cabo|fone|camera|notebook|monitor|tapete|body|calca|blusa|camisa|bermuda|tenis|mala|mochila|cadeira|mesa|balcao|buffet|smart|relogio|headset|mouse|teclado|tv|som|modulo|multimidia|beb[eê]|brinquedo|pneu|automotivo)/i.test(normalized);
 
   if (!hasMeaningfulToken) return true;
-  if (!hasProductHint && tokens.length <= 2) return true;
+  if (!hasProductHint && tokens.length <= 3) return true;
   if (/\b(oferta|ofertas|promocao|promocoes)\b/i.test(normalized) && tokens.length <= 4 && !hasProductHint) return true;
 
   return false;
