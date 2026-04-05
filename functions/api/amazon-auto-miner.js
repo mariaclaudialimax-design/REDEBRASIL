@@ -117,9 +117,10 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
   const parsedProducts = [];
   const seenCanonicalKeys = new Set();
   const candidatePages = buildAmazonPageCandidates(searchUrl);
+  const desiredCandidateCount = Math.min(MAX_CANDIDATES_PER_CATEGORY, Math.max(maxItems * 3, maxItems));
 
   for (const pageUrl of candidatePages) {
-    if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) break;
+    if (parsedProducts.length >= desiredCandidateCount) break;
     const html = await fetchPage(pageUrl);
     if (!html) continue;
 
@@ -130,7 +131,7 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
 
     const $ = loadHtml(html);
     $('.s-result-item[data-component-type="s-search-result"]').each((_, el) => {
-      if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) return false;
+      if (parsedProducts.length >= desiredCandidateCount) return false;
 
       const imageElement = $(el).find('img').first();
       const title = $(el).find('h2 a span').text().trim() || $(el).find('h2').first().text().trim();
@@ -246,7 +247,7 @@ function rotateCategories(categories, now = new Date()) {
   const list = Array.isArray(categories) ? categories.filter(Boolean) : [];
   if (list.length <= 1) return list;
 
-  const cycleSeed = Math.floor(now.getTime() / (1000 * 60 * 5));
+  const cycleSeed = Math.floor(now.getTime() / (1000 * 60 * 3));
   const offset = cycleSeed % list.length;
   return [...list.slice(offset), ...list.slice(0, offset)];
 }
