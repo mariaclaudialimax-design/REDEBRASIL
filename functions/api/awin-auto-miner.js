@@ -3,9 +3,10 @@ import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { parseAllowedAwinAdvertisers } from './_awin.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
+import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
 
-const DEFAULT_IMPORT_BATCH_SIZE = 6;
-const DEFAULT_MAX_PER_ADVERTISER = 30;
+const DEFAULT_IMPORT_BATCH_SIZE = BOT_IMPORT_LIMITS.awin.importBatchSize;
+const DEFAULT_MAX_PER_ADVERTISER = BOT_IMPORT_LIMITS.awin.maxProductsPerAdvertiser;
 const DEFAULT_FEED_CANDIDATE_MULTIPLIER = 4;
 const DEFAULT_AWIN_QUARANTINE_MINUTES = 180;
 const DEFAULT_AWIN_MAX_FEED_BYTES = 4_500_000;

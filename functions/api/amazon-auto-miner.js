@@ -3,11 +3,12 @@ import { load as loadHtml } from 'cheerio';
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
+import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
 
 const AMAZON_TAG = 'redebrasilofe-20';
-const MAX_PRODUCTS_PER_RUN = 5;
-const MAX_CATEGORIES_PER_RUN = 3;
-const MAX_PER_CATEGORY_PER_RUN = 2;
+const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.amazon.importPerRun;
+const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxCategoriesPerRun;
+const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
 
 const CATEGORY_MAP = {
   'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',

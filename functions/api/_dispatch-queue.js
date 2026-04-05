@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from './_email-audience.js';
 import { resolveCategory } from './category-utils.js';
 import { normalizeAbsoluteUrl } from './_image-url.js';
+import { DISPATCH_QUALITY_PROFILE, scoreDispatchProduct } from './automation-profiles.js';
 import {
   canDispatchWithDelay,
   getActiveWhatsappTargets,
@@ -62,6 +63,8 @@ function buildSnapshot(product) {
     old_price: product.old_price,
     coupon_code: product.coupon_code || null,
     image_url: product.image_url || null,
+    category: product.category || null,
+    platform: product.platform || null,
   };
 }
 
@@ -79,6 +82,28 @@ function resolveBackfillCategorySlug(product) {
   return normalizeCategorySlug(resolveCategory(product) || product?.category);
 }
 
+function resolveDispatchDelayMinutes(value) {
+  return Math.max(DISPATCH_QUALITY_PROFILE.minimumDelayMinutes, Number(value || 0) || 0);
+}
+
+function getQueueRowQuality(row) {
+  return row?.payload?.quality || scoreDispatchProduct(row?.payload?.product || {});
+}
+
+function compareQueueRows(a, b) {
+  const qualityA = getQueueRowQuality(a);
+  const qualityB = getQueueRowQuality(b);
+  if (qualityB.score !== qualityA.score) return qualityB.score - qualityA.score;
+
+  const tierRank = { premium: 3, ok: 2, fallback: 1 };
+  const tierDiff = (tierRank[qualityB.tier] || 0) - (tierRank[qualityA.tier] || 0);
+  if (tierDiff !== 0) return tierDiff;
+
+  const createdA = new Date(a?.created_at || 0).getTime();
+  const createdB = new Date(b?.created_at || 0).getTime();
+  return createdB - createdA;
+}
+
 export function buildDispatchQueueItems({
   product,
   baseUrl,
@@ -92,6 +117,7 @@ export function buildDispatchQueueItems({
   const items = [];
   const snapshot = buildSnapshot(product);
   const normalizedCategory = normalizeCategorySlug(categorySlug);
+  const quality = scoreDispatchProduct({ ...product, category: categorySlug || product.category });
 
   for (const target of whatsappTargets || []) {
     items.push({
@@ -106,7 +132,8 @@ export function buildDispatchQueueItems({
         ai_caption: aiCaption || null,
         subject: target.subject || null,
         group_jid: target.group_jid,
-        delay_minutes: Number(target.whatsapp_delay_minutes || 10),
+        delay_minutes: resolveDispatchDelayMinutes(target.whatsapp_delay_minutes || 60),
+        quality,
         product: snapshot,
       },
     });
@@ -125,7 +152,8 @@ export function buildDispatchQueueItems({
         ai_caption: aiCaption || null,
         subject: 'Grupo padrao',
         group_jid: fallbackWhatsappGroupId,
-        delay_minutes: 10,
+        delay_minutes: resolveDispatchDelayMinutes(60),
+        quality,
         product: snapshot,
       },
     });
@@ -142,7 +170,8 @@ export function buildDispatchQueueItems({
       payload: {
         base_url: baseUrl,
         chat_id: target.telegram_chat_id,
-        delay_minutes: Number(target.telegram_delay_minutes || 10),
+        delay_minutes: resolveDispatchDelayMinutes(target.telegram_delay_minutes || 60),
+        quality,
         product: snapshot,
       },
     });
@@ -159,7 +188,8 @@ export function buildDispatchQueueItems({
       payload: {
         base_url: baseUrl,
         chat_id: fallbackTelegramChatId,
-        delay_minutes: 10,
+        delay_minutes: resolveDispatchDelayMinutes(60),
+        quality,
         product: snapshot,
       },
     });
@@ -395,6 +425,7 @@ async function ensureAutomaticBackfill(env, targets) {
       .filter((product) => resolveBackfillCategorySlug(product) === target.category_slug)
       .filter((product) => !queuedIds.has(String(product.id)))
       .filter((product) => !sentIds.has(String(product.id)))
+      .sort((a, b) => compareQueueRows({ payload: { product: a } }, { payload: { product: b } }))
       .slice(0, AUTO_BACKFILL_PRODUCTS_PER_GROUP);
 
     for (const product of candidates) {
@@ -421,7 +452,7 @@ function pickUniqueTargets(rows) {
   const seen = new Set();
   const selected = [];
 
-  for (const row of rows) {
+  for (const row of [...rows].sort(compareQueueRows)) {
     const key = `${row.channel}:${row.target_ref}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -536,8 +567,8 @@ export async function runDispatchQueue(env, options = {}) {
     const currentTarget = row.group_jid ? targetMap.get(row.group_jid) : null;
     const payload = row.payload || {};
     const delayMinutes = row.channel === 'telegram'
-      ? Number(currentTarget?.telegram_delay_minutes ?? payload.delay_minutes ?? 10)
-      : Number(currentTarget?.whatsapp_delay_minutes ?? payload.delay_minutes ?? 10);
+      ? resolveDispatchDelayMinutes(currentTarget?.telegram_delay_minutes ?? payload.delay_minutes ?? 60)
+      : resolveDispatchDelayMinutes(currentTarget?.whatsapp_delay_minutes ?? payload.delay_minutes ?? 60);
 
     if (row.group_jid && !currentTarget && payload.group_jid !== row.group_jid) {
       await updateQueueRow(env, row.id, {

@@ -89,6 +89,7 @@ const BOT_META: Record<BotKey, {
   reliability: string;
   accent: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
+  importPerRun: number;
 }> = {
   shopee: {
     id: 'shopee_bot',
@@ -99,6 +100,7 @@ const BOT_META: Record<BotKey, {
     reliability: 'Alta',
     accent: 'border-sky-200 bg-sky-50 text-sky-700',
     icon: ShoppingBag,
+    importPerRun: 36,
   },
   amazon: {
     id: 'amazon_bot',
@@ -109,6 +111,7 @@ const BOT_META: Record<BotKey, {
     reliability: 'Média',
     accent: 'border-amber-200 bg-amber-50 text-amber-700',
     icon: Store,
+    importPerRun: 18,
   },
   magalu: {
     id: 'magalu_bot',
@@ -119,6 +122,7 @@ const BOT_META: Record<BotKey, {
     reliability: 'Média',
     accent: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     icon: Store,
+    importPerRun: 18,
   },
   awin: {
     id: 'awin_bot',
@@ -129,6 +133,7 @@ const BOT_META: Record<BotKey, {
     reliability: 'Alta para cupons',
     accent: 'border-violet-200 bg-violet-50 text-violet-700',
     icon: Zap,
+    importPerRun: 24,
   },
 };
 
@@ -438,10 +443,11 @@ export function AutomationTab() {
             />
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">
             <MetricCard label="Intervalo configurado" value={`${currentBot.interval} minutos`} icon={Clock3} compact />
+            <MetricCard label="Importação por ciclo" value={`${currentMeta.importPerRun} produtos`} icon={ShoppingBag} compact />
             <MetricCard label="Próxima janela" value={currentStatus.nextRunLabel} icon={Activity} compact />
-            <MetricCard label="Leitura rápida" value={currentStatus.summaryLabel} icon={Target} compact />
+            <MetricCard label="Cadência nos grupos" value="1 post por hora" icon={Target} compact />
           </div>
 
           {selectedBot === 'awin' && (
@@ -556,7 +562,7 @@ export function AutomationTab() {
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Categorias</div>
-                  <p className="mt-1 text-xs text-slate-500">Use categorias para guiar o bot e reduzir coleta desperdiçada.</p>
+                  <p className="mt-1 text-xs text-slate-500">Essas categorias servem como referência operacional e de distribuição. A coleta para o site segue ampla.</p>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -656,10 +662,10 @@ export function AutomationTab() {
               Recomendações
             </div>
             <div className="mt-4 space-y-3 text-xs text-slate-600">
-              <Recommendation text="Shopee pode rodar mais agressivo porque usa API oficial." />
-              <Recommendation text="Amazon e Magalu ficam mais saudáveis com categorias bem filtradas e intervalos medianos." />
-              <Recommendation text="AWIN hoje está excelente para cupons. Produtos pesados por feed devem ficar em job dedicado." />
-              <Recommendation text="Com a fila centralizada, o worker atual aguenta melhor os bots juntos do que antes." />
+              <Recommendation text="O site agora prioriza volume: cada bot importa um lote maior por ciclo para acelerar o crescimento do catálogo." />
+              <Recommendation text="WhatsApp e Telegram usam cadência mínima de 60 minutos por destino, mirando perto de 24 posts por dia." />
+              <Recommendation text="A fila prioriza premium, depois ok, e só usa fallback quando falta produto melhor para não deixar o grupo vazio." />
+              <Recommendation text="AWIN continua mais conservadora para produtos pesados por feed, enquanto cupons seguem sendo o caminho mais estável." />
             </div>
           </section>
         </aside>

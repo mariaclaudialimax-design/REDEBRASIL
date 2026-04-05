@@ -3,10 +3,11 @@ import { load as loadHtml } from 'cheerio';
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
+import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
 
-const MAX_PRODUCTS_PER_RUN = 5;
-const MAX_CANDIDATES_PER_CATEGORY = 24;
-const MAX_PAGES_PER_CATEGORY = 3;
+const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.magalu.importPerRun;
+const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
+const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxPagesPerCategory;
 const MAGALU_FETCH_RETRIES = 3;
 const MAGALU_USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',

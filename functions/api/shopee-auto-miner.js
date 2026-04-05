@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
+import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
 
 const DEFAULT_TARGET_CATEGORIES = [
   'Eletrônicos',
@@ -16,8 +17,8 @@ const DEFAULT_TARGET_CATEGORIES = [
   'Alimentos e Bebidas',
 ];
 
-const DEFAULT_IMPORT_BATCH_SIZE = 4;
-const MAX_PER_CATEGORY_IN_BATCH = 1;
+const DEFAULT_IMPORT_BATCH_SIZE = BOT_IMPORT_LIMITS.shopee.importPerRun;
+const MAX_PER_CATEGORY_IN_BATCH = BOT_IMPORT_LIMITS.shopee.maxPerCategoryPerRun;
 
 export async function onRequestPost(context) {
   const { request, env } = context;
