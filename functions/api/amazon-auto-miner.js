@@ -141,7 +141,7 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
     const oldPrice = parseBrazilianPrice(oldPriceText);
 
     if (!title || !href || !imageUrl || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
-    if (isLowQualityAmazonTitle(title)) return;
+    if (isLowQualityAmazonTitle(title) || shouldRejectAmazonCatalogNoise(title)) return;
 
     const cleanPath = canonicalizeAmazonProductUrl(href);
     const canonicalKey = buildAmazonCanonicalKey(cleanPath, title);
@@ -318,6 +318,15 @@ function isLowQualityAmazonTitle(value) {
   if (!normalized) return true;
   if (['generic', 'generico', 'genérico'].includes(normalized)) return true;
 
+  const blockedPatterns = [
+    /\b(outre|x\s*pression|kanekalon|weave|braid|braids|lace|wig|wigs|yaki|afro twist)\b/i,
+    /\bhuman hair\b/i,
+    /\bcabelo humano\b.*\b(pack|pacote)\b/i,
+    /\bpack of\b/i,
+    /\bpurple pack\b/i,
+  ];
+  if (blockedPatterns.some((pattern) => pattern.test(normalized))) return true;
+
   const tokens = normalized.split(' ').filter(Boolean);
   if (tokens.length < 2) return true;
 
@@ -328,6 +337,30 @@ function isLowQualityAmazonTitle(value) {
   if (!hasProductHint && tokens.length <= 2) return true;
 
   return false;
+}
+
+function shouldRejectAmazonCatalogNoise(value) {
+  const normalized = String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return true;
+
+  const blockedPatterns = [
+    /\b(outre|x\s*pression|kanekalon|weave|braid|braids|lace|wig|wigs|yaki|afro twist)\b/i,
+    /\bhuman hair\b/i,
+    /\bcabelo humano\b.*\b(pack|pacote)\b/i,
+    /\bpack of\b/i,
+    /\bpurple pack\b/i,
+    /\bpre stretched\b/i,
+    /\bspringy afro twist\b/i,
+  ];
+
+  return blockedPatterns.some((pattern) => pattern.test(normalized));
 }
 
 function pickLargestAmazonDynamicImage(rawValue) {
