@@ -9,6 +9,8 @@ const AMAZON_TAG = 'redebrasilofe-20';
 const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.amazon.importPerRun;
 const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxCategoriesPerRun;
 const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
+const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxCandidatesPerCategory;
+const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxPagesPerCategory;
 
 const CATEGORY_MAP = {
   'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
@@ -23,6 +25,8 @@ const CATEGORY_MAP = {
 export async function onRequestPost(context) {
   const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  let attemptedRun = false;
+  let attemptIso = null;
 
   if (!verifyCronSecret(request, env)) {
     return jsonResponse({ error: 'NÃ£o autorizado.' }, 401);
@@ -48,6 +52,8 @@ export async function onRequestPost(context) {
     if (diffMin < Number(config.interval_min || 0)) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
+    attemptedRun = true;
+    attemptIso = now.toISOString();
 
     const selectedCategories = rotateCategories(resolveConfiguredCategories(config.categories), now)
       .slice(0, MAX_CATEGORIES_PER_RUN);
@@ -84,11 +90,6 @@ export async function onRequestPost(context) {
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
 
-    await supabase
-      .from('automation_settings')
-      .update({ last_run: now.toISOString() })
-      .eq('id', 'amazon_bot');
-
     return jsonResponse({
       success: true,
       imported_count: importedCount,
@@ -99,82 +100,93 @@ export async function onRequestPost(context) {
   } catch (error) {
     console.error('[Amazon AutoBot Error]', error);
     return jsonResponse({ error: error.message || 'Falha no minerador Amazon.' }, 500);
+  } finally {
+    if (attemptedRun && attemptIso) {
+      await supabase
+        .from('automation_settings')
+        .update({ last_run: attemptIso })
+        .eq('id', 'amazon_bot');
+    }
   }
 }
 
 async function processAmazonCategory({ category, searchUrl, baseUrl, config, supabase, maxItems = MAX_PER_CATEGORY_PER_RUN }) {
   if (!searchUrl) return [];
-  const html = await fetchPage(searchUrl);
-  if (!html) return [];
-
-  if (html.includes('api-services-support@amazon.com') || html.toLowerCase().includes('captcha')) {
-    console.warn('[Amazon AutoBot] Captcha ou bloqueio detectado.');
-    return [];
-  }
-
-  const $ = loadHtml(html);
   const parsedProducts = [];
   const seenCanonicalKeys = new Set();
+  const candidatePages = buildAmazonPageCandidates(searchUrl);
 
-  $('.s-result-item[data-component-type="s-search-result"]').each((_, el) => {
-    const imageElement = $(el).find('img').first();
-    const title = $(el).find('h2 a span').text().trim() || $(el).find('h2').first().text().trim();
-    const href =
-      $(el).find('h2 a').first().attr('href') ||
-      $(el).find('a[href*="/dp/"]').first().attr('href') ||
-      $(el).find('a').first().attr('href');
-    const imageUrl = resolveAmazonImageUrl({
-      src: $(el).find('.s-image').attr('src') || imageElement.attr('src'),
-      srcset: imageElement.attr('srcset'),
-      dynamicImage: imageElement.attr('data-a-dynamic-image'),
+  for (const pageUrl of candidatePages) {
+    if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) break;
+    const html = await fetchPage(pageUrl);
+    if (!html) continue;
+
+    if (html.includes('api-services-support@amazon.com') || html.toLowerCase().includes('captcha')) {
+      console.warn('[Amazon AutoBot] Captcha ou bloqueio detectado.');
+      continue;
+    }
+
+    const $ = loadHtml(html);
+    $('.s-result-item[data-component-type="s-search-result"]').each((_, el) => {
+      if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) return false;
+
+      const imageElement = $(el).find('img').first();
+      const title = $(el).find('h2 a span').text().trim() || $(el).find('h2').first().text().trim();
+      const href =
+        $(el).find('h2 a').first().attr('href') ||
+        $(el).find('a[href*="/dp/"]').first().attr('href') ||
+        $(el).find('a').first().attr('href');
+      const imageUrl = resolveAmazonImageUrl({
+        src: $(el).find('.s-image').attr('src') || imageElement.attr('src'),
+        srcset: imageElement.attr('srcset'),
+        dynamicImage: imageElement.attr('data-a-dynamic-image'),
+      });
+      const whole = $(el).find('.a-price-whole').first().text().replace(/[^0-9]/g, '');
+      const fraction = $(el).find('.a-price-fraction').first().text().replace(/[^0-9]/g, '');
+      const offscreenPrice = parseBrazilianPrice($(el).find('.a-price .a-offscreen').first().text());
+      const currentPrice = Number.isFinite(offscreenPrice) && offscreenPrice > 0
+        ? offscreenPrice
+        : Number.parseFloat(`${whole}.${fraction || '00'}`);
+      const oldPriceText = $(el)
+        .find('.a-price.a-text-price span.a-offscreen')
+        .first()
+        .text()
+        .trim();
+      const oldPrice = parseBrazilianPrice(oldPriceText);
+
+      if (!title || !href || !imageUrl || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
+      if (isLowQualityAmazonTitle(title) || shouldRejectAmazonCatalogNoise(title)) return;
+
+      const cleanPath = canonicalizeAmazonProductUrl(href);
+      const canonicalKey = buildAmazonCanonicalKey(cleanPath, title);
+      if (!cleanPath || seenCanonicalKeys.has(canonicalKey)) return;
+      seenCanonicalKeys.add(canonicalKey);
+      const affiliateUrl = `${cleanPath}?&linkCode=ll2&tag=${AMAZON_TAG}&ref_=as_li_ss_tl`;
+
+      parsedProducts.push({
+        name: title.slice(0, 150),
+        slug: generateSlug(title),
+        image_url: imageUrl,
+        price: currentPrice,
+        old_price: Number.isFinite(oldPrice) ? oldPrice : Number.parseFloat((currentPrice * 1.15).toFixed(2)),
+        affiliate_url: affiliateUrl,
+        product_link: cleanPath,
+        platform: 'amazon',
+        category,
+        description: `Oferta importada automaticamente da Amazon Brasil em ${category}.`,
+      });
     });
-    const whole = $(el).find('.a-price-whole').first().text().replace(/[^0-9]/g, '');
-    const fraction = $(el).find('.a-price-fraction').first().text().replace(/[^0-9]/g, '');
-    const offscreenPrice = parseBrazilianPrice($(el).find('.a-price .a-offscreen').first().text());
-    const currentPrice = Number.isFinite(offscreenPrice) && offscreenPrice > 0
-      ? offscreenPrice
-      : Number.parseFloat(`${whole}.${fraction || '00'}`);
-    const oldPriceText = $(el)
-      .find('.a-price.a-text-price span.a-offscreen')
-      .first()
-      .text()
-      .trim();
-    const oldPrice = parseBrazilianPrice(oldPriceText);
-
-    if (!title || !href || !imageUrl || !Number.isFinite(currentPrice) || currentPrice <= 0) return;
-    if (isLowQualityAmazonTitle(title) || shouldRejectAmazonCatalogNoise(title)) return;
-
-    const cleanPath = canonicalizeAmazonProductUrl(href);
-    const canonicalKey = buildAmazonCanonicalKey(cleanPath, title);
-    if (!cleanPath || seenCanonicalKeys.has(canonicalKey)) return;
-    seenCanonicalKeys.add(canonicalKey);
-    const affiliateUrl = `${cleanPath}?&linkCode=ll2&tag=${AMAZON_TAG}&ref_=as_li_ss_tl`;
-
-    parsedProducts.push({
-      name: title.slice(0, 150),
-      slug: generateSlug(title),
-      image_url: imageUrl,
-      price: currentPrice,
-      old_price: Number.isFinite(oldPrice) ? oldPrice : Number.parseFloat((currentPrice * 1.15).toFixed(2)),
-      affiliate_url: affiliateUrl,
-      product_link: cleanPath,
-      platform: 'amazon',
-      category,
-      description: `Oferta importada automaticamente da Amazon Brasil em ${category}.`,
-    });
-  });
+  }
 
   const imports = [];
+  const existingLinks = await loadExistingAmazonLinks(
+    supabase,
+    parsedProducts.map((product) => product.product_link),
+  );
+
   for (const productData of parsedProducts) {
     if (imports.length >= maxItems) break;
-
-    const { data: existing } = await supabase
-      .from('products')
-      .select('id')
-      .eq('product_link', productData.product_link)
-      .maybeSingle();
-
-    if (existing?.id) continue;
+    if (existingLinks.has(productData.product_link)) continue;
 
     const saveRes = await fetch(`${baseUrl}/api/save-product`, {
       method: 'POST',
@@ -204,6 +216,23 @@ async function processAmazonCategory({ category, searchUrl, baseUrl, config, sup
   return imports;
 }
 
+async function loadExistingAmazonLinks(supabase, productLinks) {
+  const uniqueLinks = [...new Set((productLinks || []).filter(Boolean))];
+  if (!uniqueLinks.length) return new Set();
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('product_link')
+    .in('product_link', uniqueLinks);
+
+  if (error) {
+    console.warn('[Amazon AutoBot] Falha ao consultar links existentes:', error.message);
+    return new Set();
+  }
+
+  return new Set((data || []).map((item) => item.product_link).filter(Boolean));
+}
+
 function resolveConfiguredCategories(_rawCategories) {
   return Object.keys(CATEGORY_MAP);
 }
@@ -215,6 +244,26 @@ function rotateCategories(categories, now = new Date()) {
   const cycleSeed = Math.floor(now.getTime() / (1000 * 60 * 5));
   const offset = cycleSeed % list.length;
   return [...list.slice(offset), ...list.slice(0, offset)];
+}
+
+function buildAmazonPageCandidates(searchUrl) {
+  const candidates = [];
+
+  for (let page = 1; page <= MAX_PAGES_PER_CATEGORY; page += 1) {
+    try {
+      const target = new URL(searchUrl);
+      if (page > 1) {
+        target.searchParams.set('page', String(page));
+      } else {
+        target.searchParams.delete('page');
+      }
+      candidates.push(target.toString());
+    } catch (_error) {
+      candidates.push(page === 1 ? searchUrl : `${searchUrl}${searchUrl.includes('?') ? '&' : '?'}page=${page}`);
+    }
+  }
+
+  return [...new Set(candidates)];
 }
 
 async function fetchPage(url) {

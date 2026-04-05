@@ -7,6 +7,8 @@ export const BOT_IMPORT_LIMITS = {
     importPerRun: 18,
     maxCategoriesPerRun: 6,
     maxPerCategoryPerRun: 3,
+    maxCandidatesPerCategory: 30,
+    maxPagesPerCategory: 4,
   },
   magalu: {
     importPerRun: 18,

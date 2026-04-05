@@ -30,6 +30,8 @@ function buildCategoryMap(storeUrl) {
 export async function onRequestPost(context) {
   const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  let attemptedRun = false;
+  let attemptIso = null;
 
   if (!verifyCronSecret(request, env)) {
     return jsonResponse({ error: 'Não autorizado.' }, 401);
@@ -55,6 +57,8 @@ export async function onRequestPost(context) {
     if (diffMin < Number(config.interval_min || 0)) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
+    attemptedRun = true;
+    attemptIso = now.toISOString();
 
     const storeUrl = String(env.MAGALU_STORE_URL || 'https://www.magazinevoce.com.br/magazineredebrasiloferta').replace(/\/$/, '');
     const categoryMap = buildCategoryMap(storeUrl);
@@ -99,11 +103,6 @@ export async function onRequestPost(context) {
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
 
-    await supabase
-      .from('automation_settings')
-      .update({ last_run: now.toISOString() })
-      .eq('id', 'magalu_bot');
-
     return jsonResponse({
       success: true,
       imported_count: importedCount,
@@ -114,6 +113,13 @@ export async function onRequestPost(context) {
   } catch (error) {
     console.error('[Magalu AutoBot Error]', error);
     return jsonResponse({ error: error.message || 'Falha no minerador Magalu.' }, 500);
+  } finally {
+    if (attemptedRun && attemptIso) {
+      await supabase
+        .from('automation_settings')
+        .update({ last_run: attemptIso })
+        .eq('id', 'magalu_bot');
+    }
   }
 }
 
