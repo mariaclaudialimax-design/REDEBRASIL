@@ -15,7 +15,7 @@ const MAX_RETRY_MINUTES = 30;
 const MAX_QUEUE_BATCH = 200;
 const MAX_QUEUE_SCAN = 1200;
 const AUTO_BACKFILL_PRODUCTS_PER_GROUP = 1;
-const AUTO_BACKFILL_LOOKBACK = 160;
+const AUTO_BACKFILL_LOOKBACK = 1000;
 const STALE_PENDING_HOURS = 12;
 const UPDATE_BATCH_SIZE = 100;
 
@@ -88,6 +88,10 @@ function resolveDispatchDelayMinutes(value) {
 
 function buildDelayKey(channel, groupJid = null) {
   return `${channel}:${groupJid || '__default__'}`;
+}
+
+function normalizePlatform(value) {
+  return String(value || '').trim().toLowerCase();
 }
 
 function shouldRunQueueMaintenance(options = {}) {
@@ -447,13 +451,33 @@ async function ensureAutomaticBackfill(env, targets) {
 
   if (logsError) throw logsError;
 
+  const recentLogProductIds = [...new Set((recentLogs || []).map((row) => row.product_id).filter(Boolean))];
+  let logProductsById = new Map();
+  if (recentLogProductIds.length) {
+    const { data: logProducts, error: logProductsError } = await supabase
+      .from('products')
+      .select('id, platform')
+      .in('id', recentLogProductIds);
+
+    if (logProductsError) throw logProductsError;
+    logProductsById = new Map((logProducts || []).map((product) => [String(product.id), product]));
+  }
+
   const sentByGroup = new Map();
+  const lastPlatformByGroup = new Map();
   for (const row of recentLogs || []) {
     const key = row.group_jid;
     if (!sentByGroup.has(key)) {
       sentByGroup.set(key, new Set());
     }
     sentByGroup.get(key).add(String(row.product_id));
+
+    if (!lastPlatformByGroup.has(key)) {
+      const product = logProductsById.get(String(row.product_id));
+      if (product?.platform) {
+        lastPlatformByGroup.set(key, normalizePlatform(product.platform));
+      }
+    }
   }
 
   const queueItems = [];
@@ -467,6 +491,7 @@ async function ensureAutomaticBackfill(env, targets) {
       !targetCategory ||
       targetCategory === 'geral' ||
       targetCategory === 'general';
+    const lastPlatform = lastPlatformByGroup.get(target.group_jid) || null;
 
     const candidates = (recentProducts || [])
       .filter((product) => {
@@ -475,10 +500,16 @@ async function ensureAutomaticBackfill(env, targets) {
       })
       .filter((product) => !queuedIds.has(String(product.id)))
       .filter((product) => !sentIds.has(String(product.id)))
-      .sort((a, b) => compareQueueRows({ payload: { product: a } }, { payload: { product: b } }))
+      .sort((a, b) => compareQueueRows({ payload: { product: a } }, { payload: { product: b } }));
+
+    const diversifiedCandidates = lastPlatform
+      ? candidates.filter((product) => normalizePlatform(product.platform) !== lastPlatform)
+      : candidates;
+
+    const selectedCandidates = (diversifiedCandidates.length ? diversifiedCandidates : candidates)
       .slice(0, AUTO_BACKFILL_PRODUCTS_PER_GROUP);
 
-    for (const product of candidates) {
+    for (const product of selectedCandidates) {
       queueItems.push(
         ...buildDispatchQueueItems({
           product,
