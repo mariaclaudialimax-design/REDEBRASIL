@@ -83,6 +83,7 @@ export async function onRequestPost(context) {
       const pageBudget = isFallbackAttempt ? AMAZON_FALLBACK_CATEGORY_PAGES : MAX_PAGES_PER_CATEGORY;
 
       const categoryImports = await processAmazonCategory({
+        env,
         category,
         searchUrl: CATEGORY_MAP[category],
         baseUrl,
@@ -132,6 +133,7 @@ export async function onRequestPost(context) {
 }
 
 async function processAmazonCategory({
+  env,
   category,
   searchUrl,
   baseUrl,

@@ -77,6 +77,7 @@ export async function onRequestPost(context) {
       if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
 
       const categoryResult = await processMagaluCategory({
+        env,
         category,
         pageUrl: categoryMap[category],
         baseUrl,
@@ -131,7 +132,7 @@ export async function onRequestPost(context) {
   }
 }
 
-async function processMagaluCategory({ category, pageUrl, baseUrl, config, supabase, remainingSlots, startingPage = 1 }) {
+async function processMagaluCategory({ env, category, pageUrl, baseUrl, config, supabase, remainingSlots, startingPage = 1 }) {
   if (!pageUrl || remainingSlots <= 0) {
     return {
       imports: [],
