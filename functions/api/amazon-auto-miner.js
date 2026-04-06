@@ -116,11 +116,9 @@ export async function onRequestPost(context) {
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
 
-    const nextPage = importedCount < AMAZON_MIN_HEALTHY_IMPORTS
+    const nextPage = startingPage >= AMAZON_MAX_SEARCH_PAGE
       ? 1
-      : (startingPage >= AMAZON_MAX_SEARCH_PAGE
-        ? 1
-        : Math.min(AMAZON_MAX_SEARCH_PAGE, startingPage + MAX_PAGES_PER_CATEGORY));
+      : Math.min(AMAZON_MAX_SEARCH_PAGE, startingPage + MAX_PAGES_PER_CATEGORY);
 
     await supabase
       .from('automation_settings')
