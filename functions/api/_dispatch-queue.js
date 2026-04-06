@@ -94,6 +94,38 @@ function normalizePlatform(value) {
   return String(value || '').trim().toLowerCase();
 }
 
+function buildPlatformPriorityMap(platformCounts = new Map(), lastPlatform = null, candidates = []) {
+  const candidatePlatforms = [...new Set((candidates || []).map((product) => normalizePlatform(product.platform)).filter(Boolean))];
+  const ordered = candidatePlatforms.sort((left, right) => {
+    const leftCount = platformCounts.get(left) || 0;
+    const rightCount = platformCounts.get(right) || 0;
+    if (leftCount !== rightCount) return leftCount - rightCount;
+    if (left === lastPlatform && right !== lastPlatform) return 1;
+    if (right === lastPlatform && left !== lastPlatform) return -1;
+    return left.localeCompare(right);
+  });
+
+  return new Map(ordered.map((platform, index) => [platform, index]));
+}
+
+function selectBackfillCandidates(candidates = [], options = {}) {
+  const count = Math.max(1, Number(options.count) || AUTO_BACKFILL_PRODUCTS_PER_GROUP);
+  const lastPlatform = normalizePlatform(options.lastPlatform);
+  const platformCounts = options.platformCounts instanceof Map ? options.platformCounts : new Map();
+  const platformPriority = buildPlatformPriorityMap(platformCounts, lastPlatform, candidates);
+
+  return [...candidates]
+    .sort((left, right) => {
+      const leftPlatform = normalizePlatform(left.platform);
+      const rightPlatform = normalizePlatform(right.platform);
+      const leftPriority = platformPriority.get(leftPlatform) ?? Number.MAX_SAFE_INTEGER;
+      const rightPriority = platformPriority.get(rightPlatform) ?? Number.MAX_SAFE_INTEGER;
+      if (leftPriority !== rightPriority) return leftPriority - rightPriority;
+      return compareQueueRows({ payload: { product: left } }, { payload: { product: right } });
+    })
+    .slice(0, count);
+}
+
 function shouldRunQueueMaintenance(options = {}) {
   if (options.forceMaintenance) return true;
   if (!options.lightMode) return true;
@@ -465,6 +497,7 @@ async function ensureAutomaticBackfill(env, targets) {
 
   const sentByGroup = new Map();
   const lastPlatformByGroup = new Map();
+  const platformCountsByGroup = new Map();
   for (const row of recentLogs || []) {
     const key = row.group_jid;
     if (!sentByGroup.has(key)) {
@@ -472,10 +505,19 @@ async function ensureAutomaticBackfill(env, targets) {
     }
     sentByGroup.get(key).add(String(row.product_id));
 
+    const product = logProductsById.get(String(row.product_id));
+    const productPlatform = normalizePlatform(product?.platform);
+    if (!platformCountsByGroup.has(key)) {
+      platformCountsByGroup.set(key, new Map());
+    }
+    if (productPlatform) {
+      const platformCounts = platformCountsByGroup.get(key);
+      platformCounts.set(productPlatform, (platformCounts.get(productPlatform) || 0) + 1);
+    }
+
     if (!lastPlatformByGroup.has(key)) {
-      const product = logProductsById.get(String(row.product_id));
-      if (product?.platform) {
-        lastPlatformByGroup.set(key, normalizePlatform(product.platform));
+      if (productPlatform) {
+        lastPlatformByGroup.set(key, productPlatform);
       }
     }
   }
@@ -502,12 +544,11 @@ async function ensureAutomaticBackfill(env, targets) {
       .filter((product) => !sentIds.has(String(product.id)))
       .sort((a, b) => compareQueueRows({ payload: { product: a } }, { payload: { product: b } }));
 
-    const diversifiedCandidates = lastPlatform
-      ? candidates.filter((product) => normalizePlatform(product.platform) !== lastPlatform)
-      : candidates;
-
-    const selectedCandidates = (diversifiedCandidates.length ? diversifiedCandidates : candidates)
-      .slice(0, AUTO_BACKFILL_PRODUCTS_PER_GROUP);
+    const selectedCandidates = selectBackfillCandidates(candidates, {
+      count: AUTO_BACKFILL_PRODUCTS_PER_GROUP,
+      lastPlatform,
+      platformCounts: platformCountsByGroup.get(target.group_jid) || new Map(),
+    });
 
     for (const product of selectedCandidates) {
       queueItems.push(

@@ -50,25 +50,20 @@ async function runScheduledTasks(env, mode = 'auto') {
   if (shouldRunRollup) supportTasks.push({ label: 'analytics-rollup', run: () => runAnalyticsRollup(env, appUrl) });
   if (shouldRunAlerts) supportTasks.push({ label: 'analytics-alerts', run: () => runAnalyticsAlerts(env, appUrl) });
 
-  await runTaskGroup(minerTasks);
-  await runTaskGroup(supportTasks);
+  await runTaskSequence(minerTasks);
+  await runTaskSequence(supportTasks);
 }
 
-async function runTaskGroup(tasks = []) {
+async function runTaskSequence(tasks = []) {
   if (!Array.isArray(tasks) || !tasks.length) return;
 
-  const results = await Promise.allSettled(
-    tasks.map(async (task) => {
+  for (const task of tasks) {
+    try {
       await task.run();
-      return task.label;
-    }),
-  );
-
-  results.forEach((result, index) => {
-    if (result.status === 'fulfilled') return;
-    const label = tasks[index]?.label || 'unknown';
-    console.error(`[Cron] Task failure (${label}):`, result.reason?.message || result.reason || 'unknown');
-  });
+    } catch (error) {
+      console.error(`[Cron] Task failure (${task.label || 'unknown'}):`, error?.message || error || 'unknown');
+    }
+  }
 }
 
 async function runMiner(env, appUrl) {
