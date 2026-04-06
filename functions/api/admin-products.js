@@ -34,6 +34,20 @@ function createSupabaseClient(env, timeoutMs = 10000) {
   });
 }
 
+async function getExactProductsCount(supabase, search) {
+  let query = supabase
+    .from('products')
+    .select('id', { count: 'exact', head: true });
+
+  if (search) {
+    query = query.ilike('name', `%${search}%`);
+  }
+
+  const { count, error } = await query;
+  if (error) throw error;
+  return Number(count || 0);
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
 
@@ -45,18 +59,21 @@ export async function onRequestGet(context) {
     const limit = Math.min(60, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '30', 10) || 30));
     const search = String(url.searchParams.get('search') || '').trim();
     const offset = (page - 1) * limit;
+    const supabase = createSupabaseClient(env);
+    const exactCountPromise = getExactProductsCount(supabase, search).catch(() => null);
 
     const snapshot = await getProductsSnapshot(env);
     if (snapshot.length && !search) {
       const filteredSnapshot = (snapshot || []).filter((item) => matchesSearch(item, search));
       const snapshotPage = filteredSnapshot.slice(offset, offset + limit);
       const snapshotHasMore = filteredSnapshot.length > offset + limit;
+      const exactTotal = await exactCountPromise;
       return new Response(JSON.stringify({
         data: snapshotPage,
-        total: filteredSnapshot.length,
-        has_more: snapshotHasMore,
+        total: exactTotal ?? filteredSnapshot.length,
+        has_more: (exactTotal ?? filteredSnapshot.length) > offset + limit,
         source: 'kv-snapshot',
-        degraded: false,
+        degraded: exactTotal == null,
       }), {
         status: 200,
         headers: {
@@ -66,10 +83,9 @@ export async function onRequestGet(context) {
       });
     }
 
-    const supabase = createSupabaseClient(env);
     let query = supabase
       .from('products')
-      .select(PRODUCT_LIST_SELECT_FIELDS, { count: 'planned' })
+      .select(PRODUCT_LIST_SELECT_FIELDS)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -77,15 +93,16 @@ export async function onRequestGet(context) {
       query = query.ilike('name', `%${search}%`);
     }
 
-    const { data, error, count } = await query;
+    const { data, error } = await query;
     if (error) throw error;
+    const exactTotal = await exactCountPromise;
 
     return new Response(JSON.stringify({
       data: data || [],
-      total: count || 0,
-      has_more: Number(count || 0) > offset + limit,
+      total: exactTotal ?? 0,
+      has_more: Number(exactTotal || 0) > offset + limit,
       source: 'supabase',
-      degraded: false,
+      degraded: exactTotal == null,
     }), {
       status: 200,
       headers: {
