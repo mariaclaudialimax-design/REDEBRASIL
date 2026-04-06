@@ -84,11 +84,10 @@ export async function onRequestPost(context) {
 
     const rescueCategories = [];
     if (importedCount < AMAZON_MIN_HEALTHY_IMPORTS) {
-      const rescueCategory = AMAZON_RESCUE_CATEGORIES.find(
-        (category) => CATEGORY_MAP[category] && !selectedCategories.includes(category),
-      );
+      for (const rescueCategory of AMAZON_RESCUE_CATEGORIES) {
+        if (importedCount >= AMAZON_MIN_HEALTHY_IMPORTS) break;
+        if (!CATEGORY_MAP[rescueCategory] || selectedCategories.includes(rescueCategory)) continue;
 
-      if (rescueCategory) {
         rescueCategories.push(rescueCategory);
         const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
         const rescueImports = await processAmazonCategory({

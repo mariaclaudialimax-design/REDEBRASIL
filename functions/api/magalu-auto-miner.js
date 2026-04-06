@@ -15,6 +15,7 @@ const MAGALU_FETCH_RETRIES = 2;
 const MAGALU_MAX_SEARCH_PAGE = 60;
 const MAGALU_FRESH_FALLBACK_PAGES = 1;
 const MAGALU_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
+const MAGALU_RESCUE_PAGE_BUDGET = 1;
 const MAGALU_USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
@@ -65,7 +66,8 @@ export async function onRequestPost(context) {
     const startingPage = Math.max(1, Number(config.current_page || 1));
     const storeUrl = String(env.MAGALU_STORE_URL || 'https://www.magazinevoce.com.br/magazineredebrasiloferta').replace(/\/$/, '');
     const categoryMap = buildCategoryMap(storeUrl);
-    const selectedCategories = rotateCategories(resolveConfiguredCategories(categoryMap), now).slice(0, MAX_CATEGORIES_PER_RUN);
+    const rotatedCategories = rotateCategories(resolveConfiguredCategories(categoryMap), now);
+    const selectedCategories = rotatedCategories.slice(0, MAX_CATEGORIES_PER_RUN);
 
     let importedCount = 0;
     const imports = [];
@@ -82,6 +84,7 @@ export async function onRequestPost(context) {
         supabase,
         maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
         startingPage,
+        pageBudget: MAX_PAGES_PER_CATEGORY,
       });
 
       importedCount += categoryResult.imports.length;
@@ -92,6 +95,37 @@ export async function onRequestPost(context) {
         existing_count: categoryResult.existingCount,
         imported_count: categoryResult.imports.length,
       });
+    }
+
+    const rescueCategories = [];
+    if (importedCount < MAGALU_MIN_HEALTHY_IMPORTS) {
+      for (const category of rotatedCategories.slice(MAX_CATEGORIES_PER_RUN)) {
+        if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
+
+        rescueCategories.push(category);
+        const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
+        const categoryResult = await processMagaluCategory({
+          env,
+          category,
+          pageUrl: categoryMap[category],
+          supabase,
+          maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
+          startingPage: 1,
+          pageBudget: MAGALU_RESCUE_PAGE_BUDGET,
+        });
+
+        importedCount += categoryResult.imports.length;
+        imports.push(...categoryResult.imports);
+        diagnostics.push({
+          category,
+          parsed_count: categoryResult.parsedCount,
+          existing_count: categoryResult.existingCount,
+          imported_count: categoryResult.imports.length,
+          rescue: true,
+        });
+
+        if (importedCount >= MAGALU_MIN_HEALTHY_IMPORTS) break;
+      }
     }
 
     if (importedCount > 0) {
@@ -124,6 +158,7 @@ export async function onRequestPost(context) {
       imported_count: importedCount,
       imports,
       diagnostics,
+      rescue_categories: rescueCategories,
       scanned_from_page: startingPage,
       next_page: nextPage,
       dispatch: dispatchResult,
@@ -141,6 +176,7 @@ async function processMagaluCategory({
   supabase,
   maxItems = MAX_PER_CATEGORY_PER_RUN,
   startingPage = 1,
+  pageBudget = MAX_PAGES_PER_CATEGORY,
 }) {
   if (!pageUrl || maxItems <= 0) {
     return { imports: [], parsedCount: 0, existingCount: 0 };
@@ -149,7 +185,7 @@ async function processMagaluCategory({
   const desiredCandidateCount = Math.min(MAX_CANDIDATES_PER_CATEGORY, Math.max(maxItems * 3, maxItems));
   const parsedProducts = [];
   const seenLinks = new Set();
-  const candidatePages = buildMagaluPageCandidates(pageUrl, startingPage);
+  const candidatePages = buildMagaluPageCandidates(pageUrl, startingPage, pageBudget);
 
   for (const candidatePage of candidatePages) {
     if (parsedProducts.length >= desiredCandidateCount) break;
@@ -407,11 +443,12 @@ function extractMagaluProducts($, category, seenLinks = new Set(), remaining = M
   return parsedProducts;
 }
 
-function buildMagaluPageCandidates(pageUrl, startingPage = 1) {
+function buildMagaluPageCandidates(pageUrl, startingPage = 1, pageBudget = MAX_PAGES_PER_CATEGORY) {
   const candidates = [];
   const safeStartPage = Math.max(1, Math.min(MAGALU_MAX_SEARCH_PAGE, Number(startingPage) || 1));
+  const safeBudget = Math.max(1, Math.min(MAX_PAGES_PER_CATEGORY, Number(pageBudget) || 1));
 
-  for (let offset = 0; offset < MAX_PAGES_PER_CATEGORY; offset += 1) {
+  for (let offset = 0; offset < safeBudget; offset += 1) {
     const page = safeStartPage + offset > MAGALU_MAX_SEARCH_PAGE
       ? ((safeStartPage + offset - 1) % MAGALU_MAX_SEARCH_PAGE) + 1
       : safeStartPage + offset;
