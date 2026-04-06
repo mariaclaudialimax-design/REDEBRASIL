@@ -13,6 +13,7 @@ const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxPagesPerCategory;
 const AMAZON_SAVE_CONCURRENCY = 4;
+const AMAZON_MAX_CATEGORY_ATTEMPTS_PER_RUN = Math.max(MAX_CATEGORIES_PER_RUN * 2, MAX_CATEGORIES_PER_RUN);
 
 const CATEGORY_MAP = {
   'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
@@ -57,15 +58,19 @@ export async function onRequestPost(context) {
     attemptedRun = true;
     attemptIso = now.toISOString();
 
-    const selectedCategories = rotateCategories(resolveConfiguredCategories(config.categories), now)
-      .slice(0, MAX_CATEGORIES_PER_RUN);
+    const rotatedCategories = rotateCategories(resolveConfiguredCategories(config.categories), now);
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
 
     let importedCount = 0;
     const imports = [];
+    const attemptedCategories = [];
+    let attemptedCount = 0;
 
-    for (const category of selectedCategories) {
+    for (const category of rotatedCategories) {
       if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
+      if (attemptedCount >= AMAZON_MAX_CATEGORY_ATTEMPTS_PER_RUN) break;
+      attemptedCount += 1;
+      attemptedCategories.push(category);
       const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
 
       const categoryImports = await processAmazonCategory({
@@ -96,7 +101,7 @@ export async function onRequestPost(context) {
       success: true,
       imported_count: importedCount,
       imports,
-      selected_categories: selectedCategories,
+      selected_categories: attemptedCategories,
       dispatch: dispatchResult,
     });
   } catch (error) {
