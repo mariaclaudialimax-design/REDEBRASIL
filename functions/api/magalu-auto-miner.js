@@ -10,6 +10,7 @@ const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.magalu.importPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxPagesPerCategory;
 const MAGALU_FETCH_RETRIES = 3;
+const MAGALU_MAX_SEARCH_PAGE = 60;
 const MAGALU_USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
@@ -62,6 +63,7 @@ export async function onRequestPost(context) {
       .update({ last_run: attemptIso })
       .eq('id', 'magalu_bot');
 
+    const startingPage = Math.max(1, Number(config.current_page || 1));
     const storeUrl = String(env.MAGALU_STORE_URL || 'https://www.magazinevoce.com.br/magazineredebrasiloferta').replace(/\/$/, '');
     const categoryMap = buildCategoryMap(storeUrl);
     const selectedCategories = rotateCategories(resolveConfiguredCategories(config.categories, categoryMap));
@@ -81,6 +83,7 @@ export async function onRequestPost(context) {
         config,
         supabase,
         remainingSlots: MAX_PRODUCTS_PER_RUN - importedCount,
+        startingPage,
       });
 
       importedCount += categoryResult.imports.length;
@@ -105,11 +108,21 @@ export async function onRequestPost(context) {
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
 
+    const nextPage = startingPage >= MAGALU_MAX_SEARCH_PAGE
+      ? 1
+      : Math.min(MAGALU_MAX_SEARCH_PAGE, startingPage + MAX_PAGES_PER_CATEGORY);
+    await supabase
+      .from('automation_settings')
+      .update({ current_page: nextPage })
+      .eq('id', 'magalu_bot');
+
     return jsonResponse({
       success: true,
       imported_count: importedCount,
       imports,
       diagnostics,
+      scanned_from_page: startingPage,
+      next_page: nextPage,
       dispatch: dispatchResult,
     });
   } catch (error) {
@@ -118,7 +131,7 @@ export async function onRequestPost(context) {
   }
 }
 
-async function processMagaluCategory({ category, pageUrl, baseUrl, config, supabase, remainingSlots }) {
+async function processMagaluCategory({ category, pageUrl, baseUrl, config, supabase, remainingSlots, startingPage = 1 }) {
   if (!pageUrl || remainingSlots <= 0) {
     return {
       imports: [],
@@ -130,7 +143,7 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
 
   const parsedProducts = [];
   const seenLinks = new Set();
-  const candidatePages = buildMagaluPageCandidates(pageUrl);
+  const candidatePages = buildMagaluPageCandidates(pageUrl, startingPage);
 
   for (const candidatePage of candidatePages) {
     if (parsedProducts.length >= MAX_CANDIDATES_PER_CATEGORY) break;
@@ -399,10 +412,14 @@ function extractMagaluProducts($, category, seenLinks = new Set()) {
   return parsedProducts;
 }
 
-function buildMagaluPageCandidates(pageUrl) {
+function buildMagaluPageCandidates(pageUrl, startingPage = 1) {
   const candidates = [];
+  const safeStartPage = Math.max(1, Math.min(MAGALU_MAX_SEARCH_PAGE, Number(startingPage) || 1));
 
-  for (let page = 1; page <= MAX_PAGES_PER_CATEGORY; page += 1) {
+  for (let offset = 0; offset < MAX_PAGES_PER_CATEGORY; offset += 1) {
+    const page = safeStartPage + offset > MAGALU_MAX_SEARCH_PAGE
+      ? ((safeStartPage + offset - 1) % MAGALU_MAX_SEARCH_PAGE) + 1
+      : safeStartPage + offset;
     try {
       const target = new URL(pageUrl);
       if (page > 1) {
