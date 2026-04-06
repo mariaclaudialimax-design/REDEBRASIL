@@ -13,7 +13,9 @@ const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxPagesPerCategory;
 const AMAZON_SAVE_CONCURRENCY = 4;
-const AMAZON_MAX_CATEGORY_ATTEMPTS_PER_RUN = Math.max(MAX_CATEGORIES_PER_RUN * 2, MAX_CATEGORIES_PER_RUN);
+const AMAZON_MAX_CATEGORY_ATTEMPTS_PER_RUN = MAX_CATEGORIES_PER_RUN + 1;
+const AMAZON_FALLBACK_CATEGORY_PAGES = 1;
+const AMAZON_FALLBACK_CATEGORY_MAX_ITEMS = Math.max(3, Math.ceil(MAX_PER_CATEGORY_PER_RUN / 2));
 
 const CATEGORY_MAP = {
   'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
@@ -72,6 +74,11 @@ export async function onRequestPost(context) {
       attemptedCount += 1;
       attemptedCategories.push(category);
       const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
+      const isFallbackAttempt = attemptedCount > MAX_CATEGORIES_PER_RUN;
+      const maxItemsForAttempt = isFallbackAttempt
+        ? Math.min(AMAZON_FALLBACK_CATEGORY_MAX_ITEMS, remainingSlots)
+        : Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots);
+      const pageBudget = isFallbackAttempt ? AMAZON_FALLBACK_CATEGORY_PAGES : MAX_PAGES_PER_CATEGORY;
 
       const categoryImports = await processAmazonCategory({
         category,
@@ -79,7 +86,8 @@ export async function onRequestPost(context) {
         baseUrl,
         config,
         supabase,
-        maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
+        maxItems: maxItemsForAttempt,
+        pageBudget,
       });
 
       importedCount += categoryImports.length;
@@ -117,11 +125,19 @@ export async function onRequestPost(context) {
   }
 }
 
-async function processAmazonCategory({ category, searchUrl, baseUrl, config, supabase, maxItems = MAX_PER_CATEGORY_PER_RUN }) {
+async function processAmazonCategory({
+  category,
+  searchUrl,
+  baseUrl,
+  config,
+  supabase,
+  maxItems = MAX_PER_CATEGORY_PER_RUN,
+  pageBudget = MAX_PAGES_PER_CATEGORY,
+}) {
   if (!searchUrl) return [];
   const parsedProducts = [];
   const seenCanonicalKeys = new Set();
-  const candidatePages = buildAmazonPageCandidates(searchUrl);
+  const candidatePages = buildAmazonPageCandidates(searchUrl, pageBudget);
   const desiredCandidateCount = Math.min(MAX_CANDIDATES_PER_CATEGORY, Math.max(maxItems * 3, maxItems));
 
   for (const pageUrl of candidatePages) {
@@ -257,10 +273,11 @@ function rotateCategories(categories, now = new Date()) {
   return [...list.slice(offset), ...list.slice(0, offset)];
 }
 
-function buildAmazonPageCandidates(searchUrl) {
+function buildAmazonPageCandidates(searchUrl, pageBudget = MAX_PAGES_PER_CATEGORY) {
   const candidates = [];
+  const safePageBudget = Math.max(1, Math.min(MAX_PAGES_PER_CATEGORY, Number(pageBudget) || 1));
 
-  for (let page = 1; page <= MAX_PAGES_PER_CATEGORY; page += 1) {
+  for (let page = 1; page <= safePageBudget; page += 1) {
     try {
       const target = new URL(searchUrl);
       if (page > 1) {
