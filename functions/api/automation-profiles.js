@@ -4,11 +4,11 @@ export const BOT_IMPORT_LIMITS = {
     maxPerCategoryPerRun: 4,
   },
   amazon: {
-    importPerRun: 18,
+    importPerRun: 12,
     maxCategoriesPerRun: 2,
-    maxPerCategoryPerRun: 9,
-    maxCandidatesPerCategory: 18,
-    maxPagesPerCategory: 2,
+    maxPerCategoryPerRun: 6,
+    maxCandidatesPerCategory: 12,
+    maxPagesPerCategory: 1,
   },
   magalu: {
     importPerRun: 18,
