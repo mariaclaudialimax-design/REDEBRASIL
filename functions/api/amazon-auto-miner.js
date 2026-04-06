@@ -16,6 +16,7 @@ const AMAZON_MAX_CATEGORY_ATTEMPTS_PER_RUN = MAX_CATEGORIES_PER_RUN + 1;
 const AMAZON_FALLBACK_CATEGORY_PAGES = 1;
 const AMAZON_FALLBACK_CATEGORY_MAX_ITEMS = Math.max(3, Math.ceil(MAX_PER_CATEGORY_PER_RUN / 2));
 const AMAZON_MAX_SEARCH_PAGE = 60;
+const AMAZON_FRESH_FALLBACK_PAGES = 1;
 
 const CATEGORY_MAP = {
   'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
@@ -285,6 +286,23 @@ function buildAmazonPageCandidates(searchUrl, pageBudget = MAX_PAGES_PER_CATEGOR
       candidates.push(target.toString());
     } catch (_error) {
       candidates.push(page === 1 ? searchUrl : `${searchUrl}${searchUrl.includes('?') ? '&' : '?'}page=${page}`);
+    }
+  }
+
+  if (safeStartPage > 1) {
+    for (let offset = 0; offset < AMAZON_FRESH_FALLBACK_PAGES; offset += 1) {
+      const page = 1 + offset;
+      try {
+        const target = new URL(searchUrl);
+        if (page > 1) {
+          target.searchParams.set('page', String(page));
+        } else {
+          target.searchParams.delete('page');
+        }
+        candidates.push(target.toString());
+      } catch (_error) {
+        candidates.push(page === 1 ? searchUrl : `${searchUrl}${searchUrl.includes('?') ? '&' : '?'}page=${page}`);
+      }
     }
   }
 
