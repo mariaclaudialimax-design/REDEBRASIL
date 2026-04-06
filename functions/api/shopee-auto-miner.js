@@ -21,9 +21,13 @@ const DEFAULT_TARGET_CATEGORIES = [
 const DEFAULT_IMPORT_BATCH_SIZE = BOT_IMPORT_LIMITS.shopee.importPerRun;
 const MAX_PER_CATEGORY_IN_BATCH = BOT_IMPORT_LIMITS.shopee.maxPerCategoryPerRun;
 const SHOPEE_PAGE_SIZE = 50;
-const SHOPEE_MAX_PAGE_SCANS_PER_RUN = 4;
+const SHOPEE_MAX_PAGE_SCANS_PER_RUN = 10;
 const SHOPEE_SAVE_CONCURRENCY = 4;
 const SHOPEE_MAX_PAGE = 100;
+const SHOPEE_TARGET_POOL_SIZE = Math.max(
+  DEFAULT_IMPORT_BATCH_SIZE * 8,
+  SHOPEE_PAGE_SIZE * SHOPEE_MAX_PAGE_SCANS_PER_RUN,
+);
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -223,7 +227,7 @@ async function collectShopeeOfferPages({ appId, secret, startingPage }) {
     rawProducts.push(...pageProducts);
     currentPage = currentPage >= SHOPEE_MAX_PAGE ? 1 : currentPage + 1;
 
-    if (rawProducts.length >= DEFAULT_IMPORT_BATCH_SIZE * 3) {
+    if (rawProducts.length >= SHOPEE_TARGET_POOL_SIZE) {
       break;
     }
   }
