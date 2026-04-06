@@ -157,6 +157,7 @@ async function processAmazonCategory({
 
   const parsedProducts = [];
   const seenCanonicalKeys = new Set();
+  const seenTitleKeys = new Set();
   const candidatePages = buildAmazonPageCandidates(searchUrl, pageBudget, startingPage);
   const desiredCandidateCount = Math.min(MAX_CANDIDATES_PER_CATEGORY, Math.max(maxItems * 3, maxItems));
 
@@ -203,9 +204,11 @@ async function processAmazonCategory({
 
       const productLink = canonicalizeAmazonProductUrl(href);
       const canonicalKey = buildAmazonCanonicalKey(productLink, title);
-      if (!productLink || seenCanonicalKeys.has(canonicalKey)) return;
+      const titleKey = normalizeAmazonKey(title);
+      if (!productLink || seenCanonicalKeys.has(canonicalKey) || seenTitleKeys.has(titleKey)) return;
 
       seenCanonicalKeys.add(canonicalKey);
+      seenTitleKeys.add(titleKey);
       parsedProducts.push({
         name: title.slice(0, 180),
         slug: generateSlug(title),
