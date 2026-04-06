@@ -4,12 +4,11 @@ import { runDispatchQueue } from './_dispatch-queue.js';
 import { CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
-import { runWithConcurrency } from './_automation-utils.js';
+import { insertAutomationProducts } from './_automation-save.js';
 
 const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.magalu.importPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxPagesPerCategory;
-const MAGALU_SAVE_CONCURRENCY = 4;
 const MAGALU_FETCH_RETRIES = 3;
 const MAGALU_USER_AGENTS = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
@@ -182,36 +181,19 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     selectedProducts.push(productData);
   }
 
-  const imports = await runWithConcurrency(selectedProducts, MAGALU_SAVE_CONCURRENCY, async (productData) => {
-    const saveRes = await fetch(`${baseUrl}/api/save-product`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        productData,
-        whatsapp_notify: false,
-        telegram_notify: false,
-        skip_cache_bump: true,
-        defer_distribution: true,
-      }),
-    });
-
-    const saveResult = await saveRes.json().catch(() => ({}));
-    if (!saveRes.ok || saveResult?.error) {
-      console.warn('[Magalu AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
-      saveFailedCount += 1;
-      return null;
-    }
-
-    return {
+  const insertedProducts = await insertAutomationProducts(supabase, selectedProducts, { batchSize: 9 });
+  const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
+  const imports = selectedProducts
+    .filter((productData) => insertedBySlug.has(productData.slug))
+    .map((productData) => ({
       name: productData.name,
       category,
-      queued_whatsapp: saveResult.whatsapp?.length || 0,
-      queued_telegram: saveResult.telegram?.length || 0,
-    };
-  });
+      queued_whatsapp: 0,
+      queued_telegram: 0,
+    }));
 
   return {
-    imports: imports.filter(Boolean),
+    imports,
     parsedCount: parsedProducts.length,
     existingCount,
     saveFailedCount,

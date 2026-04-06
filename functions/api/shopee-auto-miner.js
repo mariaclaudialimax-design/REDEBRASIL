@@ -3,7 +3,7 @@ import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
-import { runWithConcurrency } from './_automation-utils.js';
+import { insertAutomationProducts } from './_automation-save.js';
 
 const DEFAULT_TARGET_CATEGORIES = [
   'Eletrônicos',
@@ -22,7 +22,6 @@ const DEFAULT_IMPORT_BATCH_SIZE = BOT_IMPORT_LIMITS.shopee.importPerRun;
 const MAX_PER_CATEGORY_IN_BATCH = BOT_IMPORT_LIMITS.shopee.maxPerCategoryPerRun;
 const SHOPEE_PAGE_SIZE = 50;
 const SHOPEE_MAX_PAGE_SCANS_PER_RUN = 24;
-const SHOPEE_SAVE_CONCURRENCY = 4;
 const SHOPEE_MAX_PAGE = 5000;
 const SHOPEE_TARGET_POOL_SIZE = Math.max(
   DEFAULT_IMPORT_BATCH_SIZE * 8,
@@ -125,14 +124,13 @@ export async function onRequestPost(context) {
       });
     }
 
-    const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
-    const saveResults = (await runWithConcurrency(selectedProducts, SHOPEE_SAVE_CONCURRENCY, async (selectedProduct) => {
+    const productRows = selectedProducts.map((selectedProduct) => {
       const slug = generateSlug(selectedProduct.productName);
       const currentPrice = parseShopeePrice(selectedProduct.priceMin);
       const discountRate = Number(selectedProduct.priceDiscountRate || 0);
       const oldPrice = discountRate > 0 ? currentPrice / (1 - discountRate / 100) : 0;
 
-      const productData = {
+      return {
         name: selectedProduct.productName,
         slug,
         image_url: selectedProduct.imageUrl,
@@ -146,37 +144,24 @@ export async function onRequestPost(context) {
         bullet_points: [],
       };
 
-      const saveRes = await fetch(`${baseUrl}/api/save-product`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productData,
-          whatsapp_notify: false,
-          telegram_notify: false,
-          skip_cache_bump: true,
-          defer_distribution: true,
-        }),
-      });
+    });
 
-      const saveResult = await saveRes.json().catch(() => ({}));
-      if (!saveRes.ok || saveResult?.error) {
-        console.warn('[Shopee AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
-        return null;
-      }
-
-      return {
+    const insertedProducts = await insertAutomationProducts(supabase, productRows, { batchSize: 12 });
+    const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
+    const saveResults = selectedProducts
+      .filter((selectedProduct) => insertedBySlug.has(generateSlug(selectedProduct.productName)))
+      .map((selectedProduct) => ({
         name: selectedProduct.productName,
         category: selectedProduct.nativeCategory || null,
         priority_match: Boolean(selectedProduct.categoryMatch),
         commission: `${selectedProduct.commission.toFixed(1)}%`,
-        queued_whatsapp: saveResult.whatsapp?.length || 0,
-        queued_telegram: saveResult.telegram?.length || 0,
-      };
-    })).filter(Boolean);
+        queued_whatsapp: 0,
+        queued_telegram: 0,
+      }));
 
-    const importedCount = saveResults.length;
-    const totalQueuedWhatsapp = saveResults.reduce((sum, item) => sum + Number(item.queued_whatsapp || 0), 0);
-    const totalQueuedTelegram = saveResults.reduce((sum, item) => sum + Number(item.queued_telegram || 0), 0);
+    const importedCount = insertedProducts.length;
+    const totalQueuedWhatsapp = 0;
+    const totalQueuedTelegram = 0;
 
     if (importedCount > 0) {
       await bumpProductsCacheVersion(env);

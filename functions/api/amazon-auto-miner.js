@@ -4,7 +4,7 @@ import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, CATEGORY_DEFAULT } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
-import { runWithConcurrency } from './_automation-utils.js';
+import { insertAutomationProducts } from './_automation-save.js';
 
 const AMAZON_TAG = 'redebrasilofe-20';
 const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.amazon.importPerRun;
@@ -12,7 +12,6 @@ const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxCategoriesPerRun;
 const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxPagesPerCategory;
-const AMAZON_SAVE_CONCURRENCY = 4;
 const AMAZON_MAX_CATEGORY_ATTEMPTS_PER_RUN = MAX_CATEGORIES_PER_RUN + 1;
 const AMAZON_FALLBACK_CATEGORY_PAGES = 1;
 const AMAZON_FALLBACK_CATEGORY_MAX_ITEMS = Math.max(3, Math.ceil(MAX_PER_CATEGORY_PER_RUN / 2));
@@ -208,34 +207,17 @@ async function processAmazonCategory({
     selectedProducts.push(productData);
   }
 
-  const imports = await runWithConcurrency(selectedProducts, AMAZON_SAVE_CONCURRENCY, async (productData) => {
-    const saveRes = await fetch(`${baseUrl}/api/save-product`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        productData,
-        whatsapp_notify: false,
-        telegram_notify: false,
-        skip_cache_bump: true,
-        defer_distribution: true,
-      }),
-    });
+  const insertedProducts = await insertAutomationProducts(supabase, selectedProducts, { batchSize: 9 });
+  const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
 
-    const saveResult = await saveRes.json().catch(() => ({}));
-    if (!saveRes.ok || saveResult?.error) {
-      console.warn('[Amazon AutoBot] Falha ao salvar produto:', saveResult?.error || saveRes.status);
-      return null;
-    }
-
-    return {
+  return selectedProducts
+    .filter((productData) => insertedBySlug.has(productData.slug))
+    .map((productData) => ({
       name: productData.name,
       category,
-      queued_whatsapp: saveResult.whatsapp?.length || 0,
-      queued_telegram: saveResult.telegram?.length || 0,
-    };
-  });
-
-  return imports.filter(Boolean);
+      queued_whatsapp: 0,
+      queued_telegram: 0,
+    }));
 }
 
 async function loadExistingAmazonLinks(supabase, productLinks) {
