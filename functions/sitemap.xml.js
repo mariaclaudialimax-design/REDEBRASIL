@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-const PRODUCTS_PER_SITEMAP = 5000;
+const PRODUCTS_PER_SITEMAP = 1000;
 
 function xmlResponse(body) {
   return new Response(body, {
