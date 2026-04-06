@@ -30,8 +30,6 @@ const CATEGORY_MAP = {
 export async function onRequestPost(context) {
   const { request, env } = context;
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  let attemptedRun = false;
-  let attemptIso = null;
 
   if (!verifyCronSecret(request, env)) {
     return jsonResponse({ error: 'NÃ£o autorizado.' }, 401);
@@ -57,8 +55,11 @@ export async function onRequestPost(context) {
     if (diffMin < Number(config.interval_min || 0)) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
-    attemptedRun = true;
-    attemptIso = now.toISOString();
+    const attemptIso = now.toISOString();
+    await supabase
+      .from('automation_settings')
+      .update({ last_run: attemptIso })
+      .eq('id', 'amazon_bot');
 
     const rotatedCategories = rotateCategories(resolveConfiguredCategories(config.categories), now);
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
@@ -115,13 +116,6 @@ export async function onRequestPost(context) {
   } catch (error) {
     console.error('[Amazon AutoBot Error]', error);
     return jsonResponse({ error: error.message || 'Falha no minerador Amazon.' }, 500);
-  } finally {
-    if (attemptedRun && attemptIso) {
-      await supabase
-        .from('automation_settings')
-        .update({ last_run: attemptIso })
-        .eq('id', 'amazon_bot');
-    }
   }
 }
 
@@ -220,9 +214,10 @@ async function processAmazonCategory({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         productData,
-        whatsapp_notify: config.post_whatsapp,
-        telegram_notify: config.post_telegram,
+        whatsapp_notify: false,
+        telegram_notify: false,
         skip_cache_bump: true,
+        defer_distribution: true,
       }),
     });
 

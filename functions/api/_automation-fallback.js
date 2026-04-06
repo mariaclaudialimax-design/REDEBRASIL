@@ -7,8 +7,8 @@ const AUTOMATION_FALLBACK_ROUTES = [
   { id: 'awin_bot', path: '/api/awin-auto-miner?dispatch=0' },
 ];
 
-const AUTOMATION_SWEEP_INTERVAL_MS = 30 * 1000;
-const AUTOMATION_OVERDUE_GRACE_MS = 30 * 1000;
+const AUTOMATION_SWEEP_INTERVAL_MS = 60 * 1000;
+const AUTOMATION_OVERDUE_GRACE_MS = 90 * 1000;
 
 let lastAutomationSweepAt = 0;
 const automationKickState = new Map();
@@ -44,11 +44,17 @@ export async function maybeKickOverdueAutomations(context) {
       const lastKickAt = automationKickState.get(bot.id) || 0;
       return now - lastKickAt >= Math.max(intervalMs, AUTOMATION_SWEEP_INTERVAL_MS);
     })
+    .sort((a, b) => {
+      const overdueA = now - new Date(a.last_run || 0).getTime();
+      const overdueB = now - new Date(b.last_run || 0).getTime();
+      return overdueB - overdueA;
+    })
     .map((bot) => {
       automationKickState.set(bot.id, now);
       return AUTOMATION_FALLBACK_ROUTES.find((entry) => entry.id === bot.id);
     })
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, 1);
 
   if (!overdueRoutes.length) return;
 

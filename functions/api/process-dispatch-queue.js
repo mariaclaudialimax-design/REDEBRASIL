@@ -25,7 +25,15 @@ export async function onRequestPost(context) {
       });
     }
 
-    const summary = await runDispatchQueue(context.env, { limit: 60 });
+    const url = new URL(context.request.url);
+    const limit = Math.min(60, Math.max(1, Number(url.searchParams.get('limit') || 60)));
+    const lightMode = url.searchParams.get('light') === '1';
+    const forceMaintenance = url.searchParams.get('maintenance') === '1';
+    const summary = await runDispatchQueue(context.env, {
+      limit,
+      lightMode,
+      forceMaintenance,
+    });
     return new Response(JSON.stringify({ success: true, ...summary }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },

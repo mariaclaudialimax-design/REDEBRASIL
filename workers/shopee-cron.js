@@ -32,16 +32,22 @@ async function runScheduledTasks(env, mode = 'auto') {
   const shouldRunAlerts = mode === 'all' || mode === 'alerts' || (mode === 'auto' && minute % 30 === 5);
 
   const tasks = [];
-  if (shouldRunMiner) tasks.push(runMiner(env, appUrl));
-  if (shouldRunAmazonMiner) tasks.push(runAmazonMiner(env, appUrl));
-  if (shouldRunMagaluMiner) tasks.push(runMagaluMiner(env, appUrl));
-  if (shouldRunAwinMiner) tasks.push(runAwinMiner(env, appUrl));
-  if (shouldRunAwinTransactions) tasks.push(runAwinTransactions(env, appUrl));
-  if (shouldRunDispatchQueue) tasks.push(runDispatchQueue(env, appUrl));
-  if (shouldRunRollup) tasks.push(runAnalyticsRollup(env, appUrl));
-  if (shouldRunAlerts) tasks.push(runAnalyticsAlerts(env, appUrl));
+  if (shouldRunMiner) tasks.push(() => runMiner(env, appUrl));
+  if (shouldRunMagaluMiner) tasks.push(() => runMagaluMiner(env, appUrl));
+  if (shouldRunAmazonMiner) tasks.push(() => runAmazonMiner(env, appUrl));
+  if (shouldRunAwinMiner) tasks.push(() => runAwinMiner(env, appUrl));
+  if (shouldRunDispatchQueue) tasks.push(() => runDispatchQueue(env, appUrl));
+  if (shouldRunAwinTransactions) tasks.push(() => runAwinTransactions(env, appUrl));
+  if (shouldRunRollup) tasks.push(() => runAnalyticsRollup(env, appUrl));
+  if (shouldRunAlerts) tasks.push(() => runAnalyticsAlerts(env, appUrl));
 
-  await Promise.allSettled(tasks);
+  for (const task of tasks) {
+    try {
+      await task();
+    } catch (error) {
+      console.error('[Cron] Task failure:', error?.message || error);
+    }
+  }
 }
 
 async function runMiner(env, appUrl) {
@@ -148,7 +154,7 @@ async function runAnalyticsRollup(env, appUrl) {
 async function runDispatchQueue(env, appUrl) {
   console.log('[Cron] Disparando processamento da fila de dispatch');
   try {
-    const response = await fetch(`${appUrl}/api/process-dispatch-queue`, {
+    const response = await fetch(`${appUrl}/api/process-dispatch-queue?limit=24&light=1`, {
       method: 'POST',
       headers: {
         'x-internal-token': env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '',

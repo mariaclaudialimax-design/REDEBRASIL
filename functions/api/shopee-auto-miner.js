@@ -61,6 +61,10 @@ export async function onRequestPost(context) {
     }
 
     const startingPage = Math.max(1, Number(config.current_page || 1));
+    await persistShopeeProgress(supabase, {
+      currentPage: startingPage,
+      lastRunIso: now.toISOString(),
+    });
     console.log(`[Shopee AutoBot] Minerando a partir da página ${startingPage}...`);
 
     const categoryNodes = await fetchShopeeCategoryList(appId, secret);
@@ -147,9 +151,10 @@ export async function onRequestPost(context) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           productData,
-          whatsapp_notify: config.post_whatsapp,
-          telegram_notify: config.post_telegram,
+          whatsapp_notify: false,
+          telegram_notify: false,
           skip_cache_bump: true,
+          defer_distribution: true,
         }),
       });
 

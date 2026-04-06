@@ -86,6 +86,12 @@ function resolveDispatchDelayMinutes(value) {
   return Math.max(DISPATCH_QUALITY_PROFILE.minimumDelayMinutes, Number(value || 0) || 0);
 }
 
+function shouldRunQueueMaintenance(options = {}) {
+  if (options.forceMaintenance) return true;
+  if (!options.lightMode) return true;
+  return new Date().getUTCMinutes() % 10 === 0;
+}
+
 function getQueueRowQuality(row) {
   return row?.payload?.quality || scoreDispatchProduct(row?.payload?.product || {});
 }
@@ -353,26 +359,19 @@ async function cancelExpiredPendingQueueRows(env) {
 async function ensureAutomaticBackfill(env, targets) {
   const supabase = getSupabaseAdmin(env);
   const baseUrl = String(env.APP_URL || env.PUBLIC_SITE_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
-  const segmentTargets = (targets || []).filter((target) =>
-    target.group_jid &&
-    target.group_type !== 'general' &&
-    target.category_slug &&
-    target.category_slug !== 'geral' &&
-    target.category_slug !== 'general',
-  );
+  const eligibleTargets = (targets || []).filter((target) => target.group_jid);
 
-  if (!segmentTargets.length) return [];
+  if (!eligibleTargets.length) return [];
 
-  const targetIds = segmentTargets.map((target) => target.group_jid);
+  const targetIds = eligibleTargets.map((target) => target.group_jid);
 
   const { data: queueRows, error: queueError } = await supabase
     .from('whatsapp_dispatch_queue')
-    .select('group_jid, product_id, status')
+    .select('group_jid, product_id, status, channel')
     .in('group_jid', targetIds)
-    .eq('channel', 'whatsapp')
     .in('status', ['pending', 'processing'])
     .order('created_at', { ascending: false })
-    .limit(400);
+    .limit(800);
 
   if (queueError) throw queueError;
 
@@ -385,7 +384,7 @@ async function ensureAutomaticBackfill(env, targets) {
     queuedByGroup.get(key).add(String(row.product_id));
   }
 
-  const groupsNeedingBackfill = segmentTargets.filter((target) => !queuedByGroup.get(target.group_jid)?.size);
+  const groupsNeedingBackfill = eligibleTargets.filter((target) => !queuedByGroup.get(target.group_jid)?.size);
   if (!groupsNeedingBackfill.length) return [];
 
   const { data: recentProducts, error: productsError } = await supabase
@@ -398,11 +397,10 @@ async function ensureAutomaticBackfill(env, targets) {
 
   const { data: recentLogs, error: logsError } = await supabase
     .from('whatsapp_dispatch_logs')
-    .select('group_jid, product_id')
-    .eq('channel', 'whatsapp')
+    .select('group_jid, product_id, channel')
     .in('group_jid', groupsNeedingBackfill.map((target) => target.group_jid))
     .order('sent_at', { ascending: false })
-    .limit(500);
+    .limit(800);
 
   if (logsError) throw logsError;
 
@@ -420,9 +418,18 @@ async function ensureAutomaticBackfill(env, targets) {
   for (const target of groupsNeedingBackfill) {
     const queuedIds = queuedByGroup.get(target.group_jid) || new Set();
     const sentIds = sentByGroup.get(target.group_jid) || new Set();
+    const targetCategory = normalizeCategorySlug(target.category_slug);
+    const targetIsGeneral =
+      target.group_type === 'general' ||
+      !targetCategory ||
+      targetCategory === 'geral' ||
+      targetCategory === 'general';
 
     const candidates = (recentProducts || [])
-      .filter((product) => resolveBackfillCategorySlug(product) === target.category_slug)
+      .filter((product) => {
+        if (targetIsGeneral) return true;
+        return resolveBackfillCategorySlug(product) === targetCategory;
+      })
       .filter((product) => !queuedIds.has(String(product.id)))
       .filter((product) => !sentIds.has(String(product.id)))
       .sort((a, b) => compareQueueRows({ payload: { product: a } }, { payload: { product: b } }))
@@ -436,7 +443,7 @@ async function ensureAutomaticBackfill(env, targets) {
           categorySlug: resolveBackfillCategorySlug(product),
           aiCaption: null,
           whatsappTargets: [target],
-          telegramTargets: [],
+          telegramTargets: target.allow_telegram_post && target.telegram_chat_id ? [target] : [],
           fallbackWhatsappGroupId: null,
           fallbackTelegramChatId: null,
         }),
@@ -542,12 +549,13 @@ async function sendTelegramDispatch(env, settings, row) {
 
 export async function runDispatchQueue(env, options = {}) {
   const limit = Math.min(MAX_QUEUE_BATCH, Math.max(1, Number(options.limit) || 40));
+  const runMaintenance = shouldRunQueueMaintenance(options);
   const supabase = getSupabaseAdmin(env);
   const settingsClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
   const { data: settings } = await settingsClient.from('settings').select('*').eq('id', 'global').single();
   const targets = await getActiveWhatsappTargets(env);
-  const cancelledInactive = await cancelInactiveWhatsappQueueRows(env, targets);
-  const cancelledExpired = await cancelExpiredPendingQueueRows(env);
+  const cancelledInactive = runMaintenance ? await cancelInactiveWhatsappQueueRows(env, targets) : 0;
+  const cancelledExpired = runMaintenance ? await cancelExpiredPendingQueueRows(env) : 0;
   await ensureAutomaticBackfill(env, targets);
   const targetMap = new Map(targets.map((target) => [target.group_jid, target]));
   const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit)).slice(0, limit);
@@ -658,11 +666,15 @@ export async function runDispatchQueue(env, options = {}) {
     }
   }
 
-  const { count } = await supabase
-    .from('whatsapp_dispatch_queue')
-    .select('*', { count: 'exact', head: true })
-    .eq('status', 'pending');
+  if (runMaintenance) {
+    const { count } = await supabase
+      .from('whatsapp_dispatch_queue')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'pending');
 
-  summary.pending_total = count || 0;
+    summary.pending_total = count || 0;
+  } else {
+    summary.pending_total = null;
+  }
   return summary;
 }

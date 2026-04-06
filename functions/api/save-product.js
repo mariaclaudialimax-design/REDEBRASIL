@@ -181,7 +181,14 @@ export async function onRequestPost(context) {
   const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
 
   try {
-    const { productData, id, whatsapp_notify, telegram_notify, skip_cache_bump = false } = await request.json();
+    const {
+      productData,
+      id,
+      whatsapp_notify,
+      telegram_notify,
+      skip_cache_bump = false,
+      defer_distribution = false,
+    } = await request.json();
     await captureRemoteImageIfNeeded(env, supabase, productData);
 
     const nativeCategory = normalizeCategory(productData.category);
@@ -207,26 +214,29 @@ export async function onRequestPost(context) {
       await bumpProductsCacheVersion(env);
     }
 
-    const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
-    const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
-    const normalizedCategory = normalizeCategorySlug(product.category);
-    const routingCategory = normalizeCategorySlug(categoryDecision.segmentCategory);
-    const allTargets = await getActiveWhatsappTargets(env);
-    const scopedTargets = resolveWhatsappTargetsForCategory(allTargets, routingCategory);
-    const telegramTargets = scopedTargets.filter((target) => target.allow_telegram_post && target.telegram_chat_id);
+    let queuedDispatches = [];
+    if (!defer_distribution) {
+      const { data: settings } = await supabase.from('settings').select('*').eq('id', 'global').single();
+      const baseUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
+      const normalizedCategory = normalizeCategorySlug(product.category);
+      const routingCategory = normalizeCategorySlug(categoryDecision.segmentCategory);
+      const allTargets = await getActiveWhatsappTargets(env);
+      const scopedTargets = resolveWhatsappTargetsForCategory(allTargets, routingCategory);
+      const telegramTargets = scopedTargets.filter((target) => target.allow_telegram_post && target.telegram_chat_id);
 
-    const queueItems = buildDispatchQueueItems({
-      product,
-      baseUrl,
-      categorySlug: routingCategory || normalizedCategory,
-      aiCaption,
-      whatsappTargets: whatsapp_notify && env.EVOLUTION_API_URL ? scopedTargets : [],
-      telegramTargets: telegram_notify && settings?.telegram_bot_token ? telegramTargets : [],
-      fallbackWhatsappGroupId: whatsapp_notify && env.EVOLUTION_API_URL ? env.EVOLUTION_WA_GROUP_ID : null,
-      fallbackTelegramChatId: telegram_notify && settings?.telegram_bot_token ? settings?.telegram_chat_id : null,
-    });
+      const queueItems = buildDispatchQueueItems({
+        product,
+        baseUrl,
+        categorySlug: routingCategory || normalizedCategory,
+        aiCaption,
+        whatsappTargets: whatsapp_notify && env.EVOLUTION_API_URL ? scopedTargets : [],
+        telegramTargets: telegram_notify && settings?.telegram_bot_token ? telegramTargets : [],
+        fallbackWhatsappGroupId: whatsapp_notify && env.EVOLUTION_API_URL ? env.EVOLUTION_WA_GROUP_ID : null,
+        fallbackTelegramChatId: telegram_notify && settings?.telegram_bot_token ? settings?.telegram_chat_id : null,
+      });
 
-    const queuedDispatches = await enqueueDispatchQueueItems(env, queueItems);
+      queuedDispatches = await enqueueDispatchQueueItems(env, queueItems);
+    }
 
     return new Response(JSON.stringify({
       success: true,
@@ -249,6 +259,7 @@ export async function onRequestPost(context) {
           available_after: entry.available_after,
         })),
       ai_enhanced: Boolean(aiCaption),
+      distribution_deferred: Boolean(defer_distribution),
     }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
