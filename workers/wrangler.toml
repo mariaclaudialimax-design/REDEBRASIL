@@ -8,3 +8,4 @@ crons = ["*/1 * * * *"]  # Pulso de 1 minuto (mínimo possível)
 [vars]
 APP_URL = "https://redebrasilofertas.com.br"
 CRON_SECRET = "shopee-cron-2024"
+PAUSE_AUTOMATION_TASKS = "1"

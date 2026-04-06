@@ -19,6 +19,12 @@ export default {
 };
 
 async function runScheduledTasks(env, mode = 'auto') {
+  const automationPaused = String(env.PAUSE_AUTOMATION_TASKS || '').trim() === '1';
+  if (automationPaused && mode === 'auto') {
+    console.log('[Cron] Automatic automation tasks paused by PAUSE_AUTOMATION_TASKS=1');
+    return;
+  }
+
   const appUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').trim().replace(/\/$/, '');
   const minute = new Date().getUTCMinutes();
 
