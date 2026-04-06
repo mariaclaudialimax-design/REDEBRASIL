@@ -1,6 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
 import { getCacheBinding, getProductsCacheVersion } from './cache-utils.js';
-import { maybeKickOverdueAutomations } from './_automation-fallback.js';
 
 function platformPatterns(input) {
   const value = String(input || '').toLowerCase().trim();
@@ -58,7 +57,6 @@ function dedupeProducts(items) {
 export async function onRequestGet(context) {
   const { env, request } = context;
   const url = new URL(request.url);
-  await maybeKickOverdueAutomations(context).catch(() => {});
   
   const platform = url.searchParams.get('platform');
   const category = String(url.searchParams.get('category') || '').trim();

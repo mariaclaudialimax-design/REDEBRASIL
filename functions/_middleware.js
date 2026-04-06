@@ -1,6 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
 import { normalizeAbsoluteUrl } from './api/_image-url.js';
-import { maybeKickOverdueAutomations } from './api/_automation-fallback.js';
 
 const RESERVED_SINGLE_SEGMENT_ROUTES = new Set([
   'admin',
@@ -216,8 +215,6 @@ export async function onRequest(context) {
   if (!['GET', 'HEAD'].includes(request.method)) {
     return context.next();
   }
-
-  await maybeKickOverdueAutomations(context).catch(() => {});
 
   const url = new URL(request.url);
   if (shouldSkipSeo(url.pathname)) {
