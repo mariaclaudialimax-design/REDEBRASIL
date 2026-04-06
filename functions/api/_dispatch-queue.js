@@ -356,6 +356,37 @@ async function cancelExpiredPendingQueueRows(env) {
   });
 }
 
+async function cancelDuplicatePendingQueueRows(env) {
+  const supabase = getSupabaseAdmin(env);
+  const { data, error } = await supabase
+    .from('whatsapp_dispatch_queue')
+    .select('id, channel, target_ref, created_at')
+    .in('status', ['pending', 'processing'])
+    .order('created_at', { ascending: false })
+    .limit(MAX_QUEUE_SCAN);
+
+  if (error) throw error;
+
+  const keepers = new Set();
+  const duplicateIds = [];
+
+  for (const row of data || []) {
+    const key = `${row.channel}:${row.target_ref}`;
+    if (keepers.has(key)) {
+      duplicateIds.push(row.id);
+      continue;
+    }
+    keepers.add(key);
+  }
+
+  if (!duplicateIds.length) return 0;
+
+  return updateQueueRowsInBatches(env, duplicateIds, {
+    status: 'cancelled',
+    error_message: 'Fila compactada para manter somente a proxima oferta por destino.',
+  });
+}
+
 async function ensureAutomaticBackfill(env, targets) {
   const supabase = getSupabaseAdmin(env);
   const baseUrl = String(env.APP_URL || env.PUBLIC_SITE_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
@@ -556,6 +587,7 @@ export async function runDispatchQueue(env, options = {}) {
   const targets = await getActiveWhatsappTargets(env);
   const cancelledInactive = runMaintenance ? await cancelInactiveWhatsappQueueRows(env, targets) : 0;
   const cancelledExpired = runMaintenance ? await cancelExpiredPendingQueueRows(env) : 0;
+  const cancelledDuplicate = runMaintenance ? await cancelDuplicatePendingQueueRows(env) : 0;
   await ensureAutomaticBackfill(env, targets);
   const targetMap = new Map(targets.map((target) => [target.group_jid, target]));
   const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit)).slice(0, limit);
@@ -568,6 +600,7 @@ export async function runDispatchQueue(env, options = {}) {
     cancelled: 0,
     cancelled_stale: cancelledInactive,
     cancelled_expired: cancelledExpired,
+    cancelled_duplicate: cancelledDuplicate,
     processed: [],
   };
 
