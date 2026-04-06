@@ -146,7 +146,7 @@ export async function onRequestPost(context) {
 
     });
 
-    const insertedProducts = await insertAutomationProducts(supabase, productRows, { batchSize: 12 });
+    const insertedProducts = await insertAutomationProducts(supabase, productRows, { batchSize: 12, env });
     const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
     const saveResults = selectedProducts
       .filter((selectedProduct) => insertedBySlug.has(generateSlug(selectedProduct.productName)))

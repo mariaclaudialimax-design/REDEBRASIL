@@ -1,56 +1,61 @@
-﻿import { createClient } from '@supabase/supabase-js';
-import { getCacheBinding, getProductsCacheVersion } from './cache-utils.js';
+import { createClient } from '@supabase/supabase-js';
+import { getProductsSnapshot, listPlatformsFromProducts } from './cache-utils.js';
+
+function jsonResponse(payload, extraHeaders = {}) {
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=900',
+      ...extraHeaders,
+    },
+  });
+}
+
+function createSupabaseClient(env, timeoutMs = 8000) {
+  return createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: {
+      fetch: (resource, options = {}) =>
+        fetch(resource, {
+          ...options,
+          signal: AbortSignal.timeout(timeoutMs),
+        }),
+    },
+  });
+}
 
 export async function onRequestGet(context) {
   const { env } = context;
-  const kv = getCacheBinding(env);
-  const cacheVersion = await getProductsCacheVersion(env);
-  const cacheKey = `available_platforms:${cacheVersion}`;
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+
+  const snapshot = await getProductsSnapshot(env);
+  if (snapshot.length) {
+    return jsonResponse(listPlatformsFromProducts(snapshot), {
+      'X-Data-Source': 'kv-snapshot',
+    });
+  }
+
+  const supabase = createSupabaseClient(env);
 
   try {
-    if (kv?.get) {
-      const cached = await kv.get(cacheKey);
-      if (cached) {
-        return new Response(cached, {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=900',
-            'X-Cache': 'HIT',
-            'X-Cache-Version': cacheVersion,
-          }
-        });
-      }
-    }
-
-    const { data: platforms, error: pError } = await supabase
+    const { data: platforms, error } = await supabase
       .from('products')
       .select('platform')
       .not('platform', 'is', null);
 
-    if (pError) throw pError;
+    if (error) throw error;
 
     const uniquePlatforms = Array.from(
-      new Set((platforms || []).map((p) => p.platform).filter(Boolean))
+      new Set((platforms || []).map((item) => item.platform).filter(Boolean)),
     );
-    const payload = JSON.stringify(uniquePlatforms);
 
-    if (kv?.put) {
-      await kv.put(cacheKey, payload, { expirationTtl: 900 });
-    }
-
-    return new Response(payload, {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=900',
-        'X-Cache': 'MISS',
-        'X-Cache-Version': cacheVersion,
-      }
+    return jsonResponse(uniquePlatforms, {
+      'X-Data-Source': 'supabase',
     });
-
-  } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+  } catch (error) {
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 }

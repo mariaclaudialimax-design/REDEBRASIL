@@ -1,5 +1,6 @@
 import { normalizeAbsoluteUrl } from './_image-url.js';
 import { CATEGORY_DEFAULT, inferCategoryFromProduct, normalizeCategory } from './category-utils.js';
+import { prependProductsSnapshot, PRODUCT_LIST_SELECT_FIELDS } from './cache-utils.js';
 
 const DEFAULT_BATCH_SIZE = 12;
 
@@ -37,7 +38,7 @@ async function insertSingleProduct(supabase, product) {
   const { data, error } = await supabase
     .from('products')
     .insert([product])
-    .select('id,name,slug,category,created_at')
+    .select(PRODUCT_LIST_SELECT_FIELDS)
     .single();
 
   if (error) {
@@ -54,6 +55,7 @@ async function insertSingleProduct(supabase, product) {
 
 export async function insertAutomationProducts(supabase, products, options = {}) {
   const batchSize = Math.max(1, Math.min(25, Number(options.batchSize) || DEFAULT_BATCH_SIZE));
+  const env = options.env || null;
   const sanitized = (products || [])
     .map((product) => sanitizeProduct(product))
     .filter((product) =>
@@ -71,7 +73,7 @@ export async function insertAutomationProducts(supabase, products, options = {})
     const { data, error } = await supabase
       .from('products')
       .insert(batch)
-      .select('id,name,slug,category,created_at');
+      .select(PRODUCT_LIST_SELECT_FIELDS);
 
     if (!error) {
       inserted.push(...(data || []));
@@ -82,6 +84,10 @@ export async function insertAutomationProducts(supabase, products, options = {})
       const row = await insertSingleProduct(supabase, product);
       if (row) inserted.push(row);
     }
+  }
+
+  if (env && inserted.length) {
+    await prependProductsSnapshot(env, inserted);
   }
 
   return inserted;

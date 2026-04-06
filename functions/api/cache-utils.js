@@ -1,13 +1,88 @@
 const CACHE_VERSION_KEY = 'products_cache_version';
+const PRODUCTS_SNAPSHOT_KEY = 'products_recent_snapshot_v1';
+const PRODUCTS_SNAPSHOT_MAX_ITEMS = 2000;
+
+export const PRODUCT_LIST_SELECT_FIELDS = 'id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,created_at';
 
 export function getCacheBinding(env) {
   return env?.PRODUCT_CACHE || env?.CACHE_KV || env?.KV || null;
 }
 
-/**
- * Bump de versão de cache para listas de produtos.
- * Funciona quando houver binding KV (CACHE_KV/KV) e não quebra em ambientes sem KV.
- */
+function normalizeCachedProduct(product = {}) {
+  const id = product?.id ? String(product.id).trim() : '';
+  const slug = product?.slug ? String(product.slug).trim() : '';
+  const affiliateUrl = product?.affiliate_url ? String(product.affiliate_url).trim() : '';
+
+  if (!id || !slug || !affiliateUrl) return null;
+
+  return {
+    id,
+    name: String(product.name || '').trim(),
+    slug,
+    image_url: String(product.image_url || '').trim(),
+    price: Number(product.price || 0),
+    old_price: Number(product.old_price || 0),
+    affiliate_url: affiliateUrl,
+    platform: String(product.platform || '').trim(),
+    category: String(product.category || '').trim(),
+    coupon_code: product.coupon_code ? String(product.coupon_code).trim() : null,
+    created_at: product.created_at ? new Date(product.created_at).toISOString() : new Date(0).toISOString(),
+  };
+}
+
+function dedupeProductsById(products = []) {
+  const seen = new Set();
+  const deduped = [];
+
+  for (const item of products) {
+    const normalized = normalizeCachedProduct(item);
+    if (!normalized || seen.has(normalized.id)) continue;
+    seen.add(normalized.id);
+    deduped.push(normalized);
+  }
+
+  return deduped;
+}
+
+function sortProductsByCreatedAt(products = []) {
+  return [...products].sort((left, right) => {
+    const leftTs = Date.parse(left?.created_at || '') || 0;
+    const rightTs = Date.parse(right?.created_at || '') || 0;
+    return rightTs - leftTs;
+  });
+}
+
+function serializeSnapshot(products = []) {
+  return JSON.stringify({
+    updated_at: new Date().toISOString(),
+    items: sortProductsByCreatedAt(dedupeProductsById(products)).slice(0, PRODUCTS_SNAPSHOT_MAX_ITEMS),
+  });
+}
+
+function parseSnapshot(raw) {
+  if (!raw) return [];
+
+  try {
+    const parsed = JSON.parse(raw);
+    const items = Array.isArray(parsed) ? parsed : parsed?.items;
+    if (!Array.isArray(items)) return [];
+    return sortProductsByCreatedAt(dedupeProductsById(items)).slice(0, PRODUCTS_SNAPSHOT_MAX_ITEMS);
+  } catch (error) {
+    console.warn('[cache-utils] parseSnapshot failed:', error?.message || error);
+    return [];
+  }
+}
+
+export function listPlatformsFromProducts(products = []) {
+  return Array.from(
+    new Set(
+      (products || [])
+        .map((product) => String(product?.platform || '').trim())
+        .filter(Boolean),
+    ),
+  );
+}
+
 export async function bumpProductsCacheVersion(env) {
   try {
     const kv = getCacheBinding(env);
@@ -31,5 +106,48 @@ export async function getProductsCacheVersion(env) {
   } catch (error) {
     console.warn('[cache-utils] getProductsCacheVersion failed:', error?.message || error);
     return '1';
+  }
+}
+
+export async function getProductsSnapshot(env) {
+  try {
+    const kv = getCacheBinding(env);
+    if (!kv || typeof kv.get !== 'function') return [];
+    const raw = await kv.get(PRODUCTS_SNAPSHOT_KEY);
+    return parseSnapshot(raw);
+  } catch (error) {
+    console.warn('[cache-utils] getProductsSnapshot failed:', error?.message || error);
+    return [];
+  }
+}
+
+export async function writeProductsSnapshot(env, products) {
+  try {
+    const kv = getCacheBinding(env);
+    if (!kv || typeof kv.put !== 'function') return 0;
+
+    const normalized = sortProductsByCreatedAt(dedupeProductsById(products)).slice(0, PRODUCTS_SNAPSHOT_MAX_ITEMS);
+    await kv.put(PRODUCTS_SNAPSHOT_KEY, serializeSnapshot(normalized));
+    return normalized.length;
+  } catch (error) {
+    console.warn('[cache-utils] writeProductsSnapshot failed:', error?.message || error);
+    return 0;
+  }
+}
+
+export async function prependProductsSnapshot(env, products) {
+  try {
+    const normalizedIncoming = sortProductsByCreatedAt(dedupeProductsById(products)).slice(0, PRODUCTS_SNAPSHOT_MAX_ITEMS);
+    if (!normalizedIncoming.length) return 0;
+
+    const current = await getProductsSnapshot(env);
+    const merged = sortProductsByCreatedAt(
+      dedupeProductsById([...normalizedIncoming, ...current]),
+    ).slice(0, PRODUCTS_SNAPSHOT_MAX_ITEMS);
+
+    return await writeProductsSnapshot(env, merged);
+  } catch (error) {
+    console.warn('[cache-utils] prependProductsSnapshot failed:', error?.message || error);
+    return 0;
   }
 }

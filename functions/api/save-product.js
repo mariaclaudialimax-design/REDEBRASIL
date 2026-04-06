@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFromProduct, inferCategoryWithScore, getCategoryRoutingDecision } from './category-utils.js';
 import { buildDispatchQueueItems, enqueueDispatchQueueItems } from './_dispatch-queue.js';
 import { getActiveWhatsappTargets, normalizeCategorySlug, resolveWhatsappTargetsForCategory } from './_whatsapp-admin.js';
-import { bumpProductsCacheVersion } from './cache-utils.js';
+import { bumpProductsCacheVersion, prependProductsSnapshot } from './cache-utils.js';
 import { buildPublicAssetUrl, normalizeAbsoluteUrl } from './_image-url.js';
 
 const R2_CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -210,6 +210,7 @@ export async function onRequestPost(context) {
     const productToSave = id ? { ...productData, id } : productData;
     const { data: product, error: saveError } = await supabase.from('products').upsert([productToSave], { onConflict: 'id' }).select().single();
     if (saveError) throw saveError;
+    await prependProductsSnapshot(env, [product]);
     if (!skip_cache_bump) {
       await bumpProductsCacheVersion(env);
     }

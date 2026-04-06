@@ -194,7 +194,7 @@ async function processMagaluCategory({ category, pageUrl, baseUrl, config, supab
     selectedProducts.push(productData);
   }
 
-  const insertedProducts = await insertAutomationProducts(supabase, selectedProducts, { batchSize: 9 });
+  const insertedProducts = await insertAutomationProducts(supabase, selectedProducts, { batchSize: 9, env });
   const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
   const imports = selectedProducts
     .filter((productData) => insertedBySlug.has(productData.slug))
