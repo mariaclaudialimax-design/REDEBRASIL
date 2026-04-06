@@ -37,23 +37,38 @@ async function runScheduledTasks(env, mode = 'auto') {
   const shouldRunRollup = mode === 'all' || mode === 'analytics' || (mode === 'auto' && minute % 5 === 0);
   const shouldRunAlerts = mode === 'all' || mode === 'alerts' || (mode === 'auto' && minute % 30 === 5);
 
-  const tasks = [];
-  if (shouldRunMiner) tasks.push(() => runMiner(env, appUrl));
-  if (shouldRunMagaluMiner) tasks.push(() => runMagaluMiner(env, appUrl));
-  if (shouldRunAmazonMiner) tasks.push(() => runAmazonMiner(env, appUrl));
-  if (shouldRunAwinMiner) tasks.push(() => runAwinMiner(env, appUrl));
-  if (shouldRunDispatchQueue) tasks.push(() => runDispatchQueue(env, appUrl));
-  if (shouldRunAwinTransactions) tasks.push(() => runAwinTransactions(env, appUrl));
-  if (shouldRunRollup) tasks.push(() => runAnalyticsRollup(env, appUrl));
-  if (shouldRunAlerts) tasks.push(() => runAnalyticsAlerts(env, appUrl));
+  const minerTasks = [];
+  const supportTasks = [];
 
-  for (const task of tasks) {
-    try {
-      await task();
-    } catch (error) {
-      console.error('[Cron] Task failure:', error?.message || error);
-    }
-  }
+  if (shouldRunMiner) minerTasks.push({ label: 'shopee', run: () => runMiner(env, appUrl) });
+  if (shouldRunMagaluMiner) minerTasks.push({ label: 'magalu', run: () => runMagaluMiner(env, appUrl) });
+  if (shouldRunAmazonMiner) minerTasks.push({ label: 'amazon', run: () => runAmazonMiner(env, appUrl) });
+  if (shouldRunAwinMiner) minerTasks.push({ label: 'awin', run: () => runAwinMiner(env, appUrl) });
+
+  if (shouldRunDispatchQueue) supportTasks.push({ label: 'dispatch-queue', run: () => runDispatchQueue(env, appUrl) });
+  if (shouldRunAwinTransactions) supportTasks.push({ label: 'awin-transactions', run: () => runAwinTransactions(env, appUrl) });
+  if (shouldRunRollup) supportTasks.push({ label: 'analytics-rollup', run: () => runAnalyticsRollup(env, appUrl) });
+  if (shouldRunAlerts) supportTasks.push({ label: 'analytics-alerts', run: () => runAnalyticsAlerts(env, appUrl) });
+
+  await runTaskGroup(minerTasks);
+  await runTaskGroup(supportTasks);
+}
+
+async function runTaskGroup(tasks = []) {
+  if (!Array.isArray(tasks) || !tasks.length) return;
+
+  const results = await Promise.allSettled(
+    tasks.map(async (task) => {
+      await task.run();
+      return task.label;
+    }),
+  );
+
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') return;
+    const label = tasks[index]?.label || 'unknown';
+    console.error(`[Cron] Task failure (${label}):`, result.reason?.message || result.reason || 'unknown');
+  });
 }
 
 async function runMiner(env, appUrl) {
