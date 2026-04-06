@@ -16,6 +16,12 @@ const AMAZON_MAX_CATEGORY_ATTEMPTS_PER_RUN = MAX_CATEGORIES_PER_RUN + 1;
 const AMAZON_FALLBACK_CATEGORY_PAGES = 1;
 const AMAZON_FALLBACK_CATEGORY_MAX_ITEMS = Math.max(3, Math.ceil(MAX_PER_CATEGORY_PER_RUN / 2));
 const AMAZON_MAX_SEARCH_PAGE = 60;
+const AMAZON_FETCH_RETRIES = 3;
+const AMAZON_USER_AGENTS = [
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+];
 const AMAZON_FRESH_FALLBACK_PAGES = 1;
 const AMAZON_RESCUE_CATEGORIES = ['Casa e Decoração', 'Automotivo', 'Eletrônicos', 'Bebês'];
 
@@ -180,7 +186,7 @@ async function processAmazonCategory({
 
   for (const pageUrl of candidatePages) {
     if (parsedProducts.length >= desiredCandidateCount) break;
-    const html = await fetchPage(pageUrl);
+    const html = await fetchAmazonPage(pageUrl);
     if (!html) continue;
 
     if (html.includes('api-services-support@amazon.com') || html.toLowerCase().includes('captcha')) {
@@ -359,6 +365,33 @@ async function fetchPage(url) {
   }
 }
 
+async function fetchAmazonPage(url) {
+  for (let attempt = 0; attempt < AMAZON_FETCH_RETRIES; attempt += 1) {
+    const userAgent = AMAZON_USER_AGENTS[attempt % AMAZON_USER_AGENTS.length];
+    try {
+      const response = await fetch(withAmazonCacheBust(url), {
+        headers: buildAmazonHeaders(userAgent),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const html = await response.text();
+      if (looksLikeBlockedAmazonHtml(html)) {
+        console.warn('[Amazon AutoBot] HTML bloqueado/sem resultados detectado, tentativa:', attempt + 1, url);
+        continue;
+      }
+
+      return html;
+    } catch (error) {
+      console.warn('[Amazon AutoBot] Erro ao buscar pÃƒÂ¡gina:', url, error.message);
+    }
+  }
+
+  return null;
+}
+
 function parseBrazilianPrice(value) {
   const normalized = String(value || '')
     .replace(/[^\d,.-]/g, '')
@@ -527,6 +560,45 @@ function pickLargestSrcsetUrl(rawValue) {
 
   candidates.sort((a, b) => b.scale - a.scale);
   return candidates[0]?.url || '';
+}
+
+function buildAmazonHeaders(userAgent) {
+  return {
+    'User-Agent': userAgent,
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+    'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
+    Referer: 'https://www.google.com/',
+    'Upgrade-Insecure-Requests': '1',
+    Cookie: 'i18n-prefs=BRL; lc-acbbr=pt_BR;',
+  };
+}
+
+function withAmazonCacheBust(url) {
+  const target = new URL(url);
+  target.searchParams.set('_rb', `${Date.now()}${Math.random().toString(36).slice(2, 6)}`);
+  return target.toString();
+}
+
+function looksLikeBlockedAmazonHtml(html) {
+  const source = String(html || '');
+  if (!source) return true;
+
+  const lower = source.toLowerCase();
+  if (
+    lower.includes('captcha') ||
+    lower.includes('api-services-support@amazon.com') ||
+    lower.includes('enter the characters you see below') ||
+    lower.includes('sorry, we just need to make sure')
+  ) {
+    return true;
+  }
+
+  return !(
+    lower.includes('s-search-results') ||
+    lower.includes('data-component-type="s-search-result"')
+  );
 }
 
 function generateSlug(text) {
