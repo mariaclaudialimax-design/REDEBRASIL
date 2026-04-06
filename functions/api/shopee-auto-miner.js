@@ -71,10 +71,10 @@ export async function onRequestPost(context) {
     });
 
     if (!rawProducts.length) {
-      await supabase
-        .from('automation_settings')
-        .update({ current_page: nextPage, last_run: now.toISOString() })
-        .eq('id', 'shopee_bot');
+      await persistShopeeProgress(supabase, {
+        currentPage: nextPage,
+        lastRunIso: now.toISOString(),
+      });
       return jsonResponse({
         message: 'Shopee não retornou produtos novos nas páginas analisadas.',
         scanned_pages: scannedPages,
@@ -109,10 +109,10 @@ export async function onRequestPost(context) {
     const selectedProducts = selectBalancedProducts(candidates, targetCategories, config.min_commission);
 
     if (!selectedProducts.length) {
-      await supabase
-        .from('automation_settings')
-        .update({ current_page: nextPage, last_run: now.toISOString() })
-        .eq('id', 'shopee_bot');
+      await persistShopeeProgress(supabase, {
+        currentPage: nextPage,
+        lastRunIso: now.toISOString(),
+      });
       return jsonResponse({
         message: 'Shopee não encontrou produtos inéditos suficientes neste ciclo.',
         candidate_count: candidates.length,
@@ -184,10 +184,10 @@ export async function onRequestPost(context) {
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
 
-    await supabase
-      .from('automation_settings')
-      .update({ last_run: now.toISOString(), current_page: nextPage })
-      .eq('id', 'shopee_bot');
+    await persistShopeeProgress(supabase, {
+      currentPage: nextPage,
+      lastRunIso: now.toISOString(),
+    });
 
     return jsonResponse({
       success: true,
@@ -205,6 +205,65 @@ export async function onRequestPost(context) {
     console.error('[Shopee AutoBot Error]', err);
     return jsonResponse({ error: err.message }, 500);
   }
+}
+
+async function persistShopeeProgress(supabase, { currentPage, lastRunIso }) {
+  const safePage = Math.min(
+    SHOPEE_MAX_PAGE,
+    Math.max(1, Math.trunc(Number(currentPage) || 1)),
+  );
+  const payload = {
+    current_page: safePage,
+    last_run: lastRunIso,
+  };
+
+  const updateResult = await supabase
+    .from('automation_settings')
+    .update(payload)
+    .eq('id', 'shopee_bot')
+    .select('id, current_page, last_run')
+    .maybeSingle();
+
+  if (!updateResult.error && updateResult.data) {
+    return updateResult.data;
+  }
+
+  console.warn(
+    '[Shopee AutoBot] Falha ao persistir progresso via update:',
+    updateResult.error?.message || 'linha nao encontrada',
+  );
+
+  const upsertResult = await supabase
+    .from('automation_settings')
+    .upsert([{ id: 'shopee_bot', ...payload }], { onConflict: 'id' })
+    .select('id, current_page, last_run')
+    .maybeSingle();
+
+  if (!upsertResult.error && upsertResult.data) {
+    return upsertResult.data;
+  }
+
+  console.error(
+    '[Shopee AutoBot] Falha ao persistir progresso via upsert:',
+    upsertResult.error?.message || 'linha nao encontrada',
+  );
+
+  const lastRunOnlyResult = await supabase
+    .from('automation_settings')
+    .update({ last_run: lastRunIso })
+    .eq('id', 'shopee_bot')
+    .select('id, current_page, last_run')
+    .maybeSingle();
+
+  if (lastRunOnlyResult.error) {
+    console.error(
+      '[Shopee AutoBot] Falha ao persistir last_run isoladamente:',
+      lastRunOnlyResult.error.message,
+    );
+    return null;
+  }
+
+  return lastRunOnlyResult.data || null;
 }
 
 async function collectShopeeOfferPages({ appId, secret, startingPage }) {
