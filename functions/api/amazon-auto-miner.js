@@ -17,6 +17,7 @@ const AMAZON_FALLBACK_CATEGORY_PAGES = 1;
 const AMAZON_FALLBACK_CATEGORY_MAX_ITEMS = Math.max(3, Math.ceil(MAX_PER_CATEGORY_PER_RUN / 2));
 const AMAZON_MAX_SEARCH_PAGE = 60;
 const AMAZON_FRESH_FALLBACK_PAGES = 1;
+const AMAZON_RESCUE_CATEGORIES = ['Casa e Decoração', 'Automotivo', 'Eletrônicos', 'Bebês'];
 
 const CATEGORY_MAP = {
   'EletrÃ´nicos': 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
@@ -99,6 +100,32 @@ export async function onRequestPost(context) {
       imports.push(...categoryImports);
     }
 
+    const rescueCategories = [];
+    if (importedCount < Math.min(MAX_PRODUCTS_PER_RUN, MAX_PER_CATEGORY_PER_RUN)) {
+      for (const category of AMAZON_RESCUE_CATEGORIES) {
+        if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
+        if (attemptedCategories.includes(category)) continue;
+        if (!CATEGORY_MAP[category]) continue;
+
+        rescueCategories.push(category);
+        const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
+        const categoryImports = await processAmazonCategory({
+          env,
+          category,
+          searchUrl: CATEGORY_MAP[category],
+          baseUrl,
+          config,
+          supabase,
+          maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
+          pageBudget: 1,
+          startingPage: 1,
+        });
+
+        importedCount += categoryImports.length;
+        imports.push(...categoryImports);
+      }
+    }
+
     if (importedCount > 0) {
       await bumpProductsCacheVersion(env);
     }
@@ -123,6 +150,7 @@ export async function onRequestPost(context) {
       imported_count: importedCount,
       imports,
       selected_categories: attemptedCategories,
+      rescue_categories: rescueCategories,
       scanned_from_page: startingPage,
       next_page: nextPage,
       dispatch: dispatchResult,
