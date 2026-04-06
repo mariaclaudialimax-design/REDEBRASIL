@@ -1,9 +1,12 @@
 import { getSupabaseAdmin, json, requireAdmin } from './_email-audience.js';
+import { deleteCacheKey, getJsonCache, putJsonCache } from './cache-utils.js';
 
 const DEFAULT_IMPORT_DELAY_MS = 2500;
 const MAX_IMPORT_DELAY_MS = 15000;
 const MIN_IMPORT_DELAY_MS = 1000;
 const MAX_IMPORT_BATCH_SIZE = 80;
+const WHATSAPP_TARGETS_CACHE_KEY = 'whatsapp_active_targets_v1';
+const WHATSAPP_TARGETS_CACHE_TTL = 90;
 
 function unique(values) {
   return Array.from(new Set(values.filter(Boolean)));
@@ -526,6 +529,7 @@ export async function upsertWhatsappGroups(env, groups) {
     .select('*');
 
   if (error) throw error;
+  await deleteCacheKey(env, WHATSAPP_TARGETS_CACHE_KEY);
   return data || [];
 }
 
@@ -640,6 +644,7 @@ export async function updateWhatsappGroupRecord(env, groupJid, changes) {
       .eq('group_jid', groupJid);
   }
 
+  await deleteCacheKey(env, WHATSAPP_TARGETS_CACHE_KEY);
   return data;
 }
 
@@ -660,6 +665,11 @@ export async function logWhatsappAction(env, entry) {
 }
 
 export async function getActiveWhatsappTargets(env) {
+  const cached = await getJsonCache(env, WHATSAPP_TARGETS_CACHE_KEY);
+  if (Array.isArray(cached) && cached.length) {
+    return cached;
+  }
+
   const supabase = getSupabaseAdmin(env);
   const { data, error } = await supabase
     .from('whatsapp_groups')
@@ -678,7 +688,7 @@ export async function getActiveWhatsappTargets(env) {
   }
 
   if (data?.length) {
-    return data.map((group) => ({
+    const targets = data.map((group) => ({
       group_jid: group.group_jid,
       subject: group.subject,
       category_slug: normalizeCategorySlug(group.category_slug) || null,
@@ -689,6 +699,8 @@ export async function getActiveWhatsappTargets(env) {
       telegram_delay_minutes: group.telegram_delay_minutes || 10,
       is_default: Boolean(group.is_default),
     }));
+    await putJsonCache(env, WHATSAPP_TARGETS_CACHE_KEY, targets, WHATSAPP_TARGETS_CACHE_TTL);
+    return targets;
   }
 
   if (env.EVOLUTION_WA_GROUP_ID) {

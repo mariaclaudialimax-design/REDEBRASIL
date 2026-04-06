@@ -1,10 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from './_email-audience.js';
 import { resolveCategory } from './category-utils.js';
 import { normalizeAbsoluteUrl } from './_image-url.js';
 import { DISPATCH_QUALITY_PROFILE, scoreDispatchProduct } from './automation-profiles.js';
+import { getProductsSnapshot } from './cache-utils.js';
+import { getGlobalSettingsCached } from './_settings-cache.js';
 import {
-  canDispatchWithDelay,
   getActiveWhatsappTargets,
   logDispatchAttempt,
   normalizeCategorySlug,
@@ -84,6 +84,10 @@ function resolveBackfillCategorySlug(product) {
 
 function resolveDispatchDelayMinutes(value) {
   return Math.max(DISPATCH_QUALITY_PROFILE.minimumDelayMinutes, Number(value || 0) || 0);
+}
+
+function buildDelayKey(channel, groupJid = null) {
+  return `${channel}:${groupJid || '__default__'}`;
 }
 
 function shouldRunQueueMaintenance(options = {}) {
@@ -418,13 +422,21 @@ async function ensureAutomaticBackfill(env, targets) {
   const groupsNeedingBackfill = eligibleTargets.filter((target) => !queuedByGroup.get(target.group_jid)?.size);
   if (!groupsNeedingBackfill.length) return [];
 
-  const { data: recentProducts, error: productsError } = await supabase
-    .from('products')
-    .select('id,slug,name,description,platform,price,old_price,coupon_code,image_url,category,created_at')
-    .order('created_at', { ascending: false })
-    .limit(AUTO_BACKFILL_LOOKBACK);
+  const snapshotProducts = await getProductsSnapshot(env);
+  let recentProducts = Array.isArray(snapshotProducts) && snapshotProducts.length
+    ? snapshotProducts.slice(0, AUTO_BACKFILL_LOOKBACK)
+    : null;
 
-  if (productsError) throw productsError;
+  if (!recentProducts?.length) {
+    const { data: dbProducts, error: productsError } = await supabase
+      .from('products')
+      .select('id,slug,name,description,platform,price,old_price,coupon_code,image_url,category,created_at')
+      .order('created_at', { ascending: false })
+      .limit(AUTO_BACKFILL_LOOKBACK);
+
+    if (productsError) throw productsError;
+    recentProducts = dbProducts || [];
+  }
 
   const { data: recentLogs, error: logsError } = await supabase
     .from('whatsapp_dispatch_logs')
@@ -498,6 +510,50 @@ function pickUniqueTargets(rows) {
   }
 
   return selected;
+}
+
+async function loadLatestSentMap(env) {
+  const supabase = getSupabaseAdmin(env);
+  const { data, error } = await supabase
+    .from('whatsapp_dispatch_logs')
+    .select('group_jid, channel, sent_at, created_at, status')
+    .eq('status', 'sent')
+    .order('sent_at', { ascending: false })
+    .limit(1200);
+
+  if (error) throw error;
+
+  const latestMap = new Map();
+  for (const row of data || []) {
+    const key = buildDelayKey(row.channel, row.group_jid || null);
+    if (latestMap.has(key)) continue;
+    latestMap.set(key, row.sent_at || row.created_at || null);
+  }
+
+  return latestMap;
+}
+
+function getDelayStateFromMap(latestSentMap, { groupJid = null, channel, delayMinutes }) {
+  const latest = latestSentMap.get(buildDelayKey(channel, groupJid));
+  if (!latest) {
+    return { allowed: true, nextAllowedAt: null, latest: null };
+  }
+
+  const sentAt = new Date(latest);
+  if (Number.isNaN(sentAt.getTime())) {
+    return { allowed: true, nextAllowedAt: null, latest };
+  }
+
+  const nextAllowedAt = addMinutes(sentAt, Number(delayMinutes || 0));
+  return {
+    allowed: nextAllowedAt.getTime() <= Date.now(),
+    nextAllowedAt: nextAllowedAt.toISOString(),
+    latest,
+  };
+}
+
+function markSentInMap(latestSentMap, { groupJid = null, channel }, sentAtIso) {
+  latestSentMap.set(buildDelayKey(channel, groupJid), sentAtIso || toIsoNow());
 }
 
 async function sendWhatsappDispatch(env, row) {
@@ -582,8 +638,7 @@ export async function runDispatchQueue(env, options = {}) {
   const limit = Math.min(MAX_QUEUE_BATCH, Math.max(1, Number(options.limit) || 40));
   const runMaintenance = shouldRunQueueMaintenance(options);
   const supabase = getSupabaseAdmin(env);
-  const settingsClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  const { data: settings } = await settingsClient.from('settings').select('*').eq('id', 'global').single();
+  const settings = await getGlobalSettingsCached(env).catch(() => ({}));
   const targets = await getActiveWhatsappTargets(env);
   const cancelledInactive = runMaintenance ? await cancelInactiveWhatsappQueueRows(env, targets) : 0;
   const cancelledExpired = runMaintenance ? await cancelExpiredPendingQueueRows(env) : 0;
@@ -591,6 +646,7 @@ export async function runDispatchQueue(env, options = {}) {
   await ensureAutomaticBackfill(env, targets);
   const targetMap = new Map(targets.map((target) => [target.group_jid, target]));
   const pendingRows = pickUniqueTargets(await loadPendingQueueRows(env, limit)).slice(0, limit);
+  const latestSentMap = await loadLatestSentMap(env);
 
   const summary = {
     scanned: pendingRows.length,
@@ -621,7 +677,7 @@ export async function runDispatchQueue(env, options = {}) {
       continue;
     }
 
-    const delayState = await canDispatchWithDelay(env, {
+    const delayState = getDelayStateFromMap(latestSentMap, {
       groupJid: row.group_jid,
       channel: row.channel,
       delayMinutes,
@@ -664,6 +720,11 @@ export async function runDispatchQueue(env, options = {}) {
         },
       });
 
+      markSentInMap(latestSentMap, {
+        groupJid: claimed.group_jid ?? null,
+        channel: claimed.channel,
+      }, toIsoNow());
+
       summary.sent += 1;
       summary.processed.push({ id: claimed.id, status: 'sent' });
     } catch (error) {
@@ -702,7 +763,7 @@ export async function runDispatchQueue(env, options = {}) {
   if (runMaintenance) {
     const { count } = await supabase
       .from('whatsapp_dispatch_queue')
-      .select('*', { count: 'exact', head: true })
+      .select('*', { count: 'planned', head: true })
       .eq('status', 'pending');
 
     summary.pending_total = count || 0;

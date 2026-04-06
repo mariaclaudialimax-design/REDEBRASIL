@@ -37,6 +37,12 @@ async function queryWithTimeout<T>(promise: Promise<T>, ms: number, message: str
   }
 }
 
+async function getAdminAuthHeaders() {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 const compressImage = (file: File): Promise<Blob> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -124,32 +130,22 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
     setLoading(true);
     setErrorMessage(null);
     try {
-      const from = (currentPage - 1) * pageSize;
-      const to = from + pageSize - 1;
       const cleanSearch = debouncedSearchTerm;
-
-      let query = supabase
-        .from('products')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
-      if (cleanSearch) {
-        query = query.ilike('name', `%${cleanSearch}%`);
-      }
-
-      const queryPromise = query;
-      const response: any = await queryWithTimeout(
-        queryPromise,
+      const headers = await getAdminAuthHeaders();
+      const response = await queryWithTimeout(
+        fetch(`/api/admin-products?page=${currentPage}&limit=${pageSize}&search=${encodeURIComponent(cleanSearch)}`, {
+          headers,
+        }),
         REQUEST_TIMEOUT_MS,
         'A consulta de produtos demorou demais.',
       );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'Erro ao carregar produtos.');
 
       if (requestRef.current.id !== id) return;
-      const { data, error, count } = response;
-      if (error) throw error;
-      if (data) setProducts(data);
-      setTotalCount(count || 0);
+      const data = Array.isArray(payload?.data) ? payload.data : [];
+      setProducts(data);
+      setTotalCount(Number(payload?.total) || 0);
     } catch (err: any) {
       if (requestRef.current.id !== id) return;
       const authError = String(err?.message || '').toLowerCase();
@@ -166,6 +162,35 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       if (requestRef.current.id === id) {
         setLoading(false);
       }
+    }
+  }
+
+  async function openProductEditor(product: Product) {
+    try {
+      const needsHydration =
+        !product.description ||
+        !Array.isArray(product.bullet_points) ||
+        typeof product.product_link === 'undefined';
+
+      if (!needsHydration) {
+        setEditingProduct({ ...product, whatsapp_notify: true as any, telegram_notify: true as any });
+        setIsModalOpen(true);
+        return;
+      }
+
+      const response: any = await queryWithTimeout(
+        supabase.from('products').select('*').eq('id', product.id).single(),
+        REQUEST_TIMEOUT_MS,
+        'A consulta do produto demorou demais.',
+      );
+
+      const { data, error } = response;
+      if (error) throw error;
+
+      setEditingProduct({ ...data, whatsapp_notify: true as any, telegram_notify: true as any });
+      setIsModalOpen(true);
+    } catch (err: any) {
+      alert('Erro ao carregar produto: ' + (err?.message || 'Falha desconhecida'));
     }
   }
 
@@ -354,10 +379,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                 <tr key={product.id} className="hover:bg-[#fafafa]">
                   <td
                     className="px-5 py-4 cursor-pointer"
-                    onClick={() => {
-                      setEditingProduct({ ...product, whatsapp_notify: true as any, telegram_notify: true as any });
-                      setIsModalOpen(true);
-                    }}
+                    onClick={() => openProductEditor(product)}
                   >
                     <div className="flex items-center gap-3">
                       <img src={product.image_url} className="h-11 w-11 rounded-md border border-[#ececec] object-cover" />
@@ -388,10 +410,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                   <td className="px-5 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <button
-                        onClick={() => {
-                          setEditingProduct(product);
-                          setIsModalOpen(true);
-                        }}
+                        onClick={() => openProductEditor(product)}
                         className="h-8 w-8 rounded-md border border-[#e7e7e7] text-slate-500 hover:bg-[#f5f5f5]"
                       >
                         <Edit2 size={14} className="mx-auto" />

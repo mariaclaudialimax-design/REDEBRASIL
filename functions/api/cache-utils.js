@@ -8,6 +8,45 @@ export function getCacheBinding(env) {
   return env?.PRODUCT_CACHE || env?.CACHE_KV || env?.KV || null;
 }
 
+export async function getJsonCache(env, key) {
+  try {
+    const kv = getCacheBinding(env);
+    if (!kv || typeof kv.get !== 'function' || !key) return null;
+    const raw = await kv.get(String(key));
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (error) {
+    console.warn('[cache-utils] getJsonCache failed:', error?.message || error);
+    return null;
+  }
+}
+
+export async function putJsonCache(env, key, value, expirationTtl = 60) {
+  try {
+    const kv = getCacheBinding(env);
+    if (!kv || typeof kv.put !== 'function' || !key) return false;
+    await kv.put(String(key), JSON.stringify(value), {
+      expirationTtl: Math.max(1, Number(expirationTtl) || 60),
+    });
+    return true;
+  } catch (error) {
+    console.warn('[cache-utils] putJsonCache failed:', error?.message || error);
+    return false;
+  }
+}
+
+export async function deleteCacheKey(env, key) {
+  try {
+    const kv = getCacheBinding(env);
+    if (!kv || typeof kv.delete !== 'function' || !key) return false;
+    await kv.delete(String(key));
+    return true;
+  } catch (error) {
+    console.warn('[cache-utils] deleteCacheKey failed:', error?.message || error);
+    return false;
+  }
+}
+
 function normalizeCachedProduct(product = {}) {
   const id = product?.id ? String(product.id).trim() : '';
   const slug = product?.slug ? String(product.slug).trim() : '';
