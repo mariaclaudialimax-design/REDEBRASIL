@@ -3,16 +3,8 @@ import { CATEGORY_PROMPT, CATEGORY_DEFAULT, normalizeCategory, inferCategoryFrom
 import { buildDispatchQueueItems, enqueueDispatchQueueItems } from './_dispatch-queue.js';
 import { getActiveWhatsappTargets, normalizeCategorySlug, resolveWhatsappTargetsForCategory } from './_whatsapp-admin.js';
 import { bumpProductsCacheVersion, prependProductsSnapshot } from './cache-utils.js';
-import { buildPublicAssetUrl, normalizeAbsoluteUrl } from './_image-url.js';
-
-const R2_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-
-async function sha256Hex(buffer) {
-  const digest = await crypto.subtle.digest('SHA-256', buffer);
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
+import { normalizeAbsoluteUrl } from './_image-url.js';
+import { captureImageToR2 } from './capture-image-to-r2.js';
 
 async function captureRemoteImageIfNeeded(env, supabase, productData) {
   const normalizedInputImageUrl = normalizeAbsoluteUrl(productData.image_url);
@@ -21,15 +13,21 @@ async function captureRemoteImageIfNeeded(env, supabase, productData) {
     return;
   }
 
-  productData.image_url = normalizedInputImageUrl;
-
-  if (normalizedInputImageUrl.includes(env.SUPABASE_URL) || normalizedInputImageUrl.includes('pub-')) {
+  // Try R2 first, fall back to Supabase Storage
+  if (env.IMAGES_BUCKET && env.R2_PUBLIC_DOMAIN) {
+    productData.image_url = await captureImageToR2(env, normalizedInputImageUrl);
     return;
   }
+
+  productData.image_url = normalizedInputImageUrl;
+
+  // Fallback: Supabase Storage
+  if (normalizedInputImageUrl.includes(env.SUPABASE_URL)) return;
 
   try {
     const imageRes = await fetch(normalizedInputImageUrl, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!imageRes.ok) return;
@@ -37,21 +35,9 @@ async function captureRemoteImageIfNeeded(env, supabase, productData) {
     const contentType = imageRes.headers.get('content-type') || 'image/jpeg';
     const ext = contentType.split('/')[1] || 'jpg';
     const arrayBuffer = await imageRes.arrayBuffer();
-    const hash = (await sha256Hex(arrayBuffer)).slice(0, 20);
-    const fileName = `remote/${hash}.${ext}`;
-
-    if (env.IMAGES_BUCKET && env.R2_PUBLIC_DOMAIN) {
-      await env.IMAGES_BUCKET.put(fileName, arrayBuffer, {
-        httpMetadata: {
-          contentType,
-          cacheControl: R2_CACHE_CONTROL,
-        },
-      });
-      productData.image_url = buildPublicAssetUrl(env.R2_PUBLIC_DOMAIN, fileName);
-      return;
-    }
-
+    const fileName = `remote/${crypto.randomUUID()}.${ext}`;
     const blob = new Blob([arrayBuffer], { type: contentType });
+
     const { error: uploadError } = await supabase.storage.from('images').upload(fileName, blob, {
       contentType,
       cacheControl: '3600',

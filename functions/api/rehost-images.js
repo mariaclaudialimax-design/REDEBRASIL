@@ -3,11 +3,23 @@ import { buildPublicAssetUrl, normalizeAbsoluteUrl } from './_image-url.js';
 
 export async function onRequestGet(context) {
   const { env } = context;
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  
-  // Tente obter a URL pública do R2 de uma variável de ambiente, ou use um fallback
-  // O ideal é você colocar R2_PUBLIC_DOMAIN no seu painel da Cloudflare
-  const r2PublicUrl = env.R2_PUBLIC_DOMAIN || 'https://pub-your-id.r2.dev'; 
+  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: {
+      fetch: (resource, fetchOptions = {}) =>
+        fetch(resource, {
+          ...fetchOptions,
+          signal: AbortSignal.timeout(5000),
+        }),
+    },
+  });
+
+  const r2PublicUrl = String(env.R2_PUBLIC_DOMAIN || '').replace(/\/$/, '') || '';
+  if (!r2PublicUrl || !env.IMAGES_BUCKET) {
+    return new Response(JSON.stringify({
+      error: 'R2 não configurado. Configure R2_PUBLIC_DOMAIN + IMAGES_BUCKET no wrangler.jsonc ou panel.'
+    }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+  } 
 
   try {
     // 1. Busca produtos que ainda usam imagens externas ou do Supabase antigo

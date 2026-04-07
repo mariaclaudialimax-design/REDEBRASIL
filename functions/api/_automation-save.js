@@ -37,14 +37,14 @@ function chunk(items, size = DEFAULT_BATCH_SIZE) {
 async function insertSingleProduct(supabase, product) {
   const { data, error } = await supabase
     .from('products')
-    .insert([product])
+    .upsert([product], { onConflict: 'id', ignoreDuplicates: true })
     .select(PRODUCT_LIST_SELECT_FIELDS)
     .single();
 
   if (error) {
     const message = String(error.message || '').toLowerCase();
     const code = String(error.code || '').trim();
-    if (code === '23505' || message.includes('duplicate key')) {
+    if (code === '23505' || message.includes('duplicate')) {
       return null;
     }
     throw error;
@@ -72,17 +72,16 @@ export async function insertAutomationProducts(supabase, products, options = {})
   for (const batch of chunk(sanitized, batchSize)) {
     const { data, error } = await supabase
       .from('products')
-      .insert(batch)
+      .upsert(batch, { onConflict: 'id', ignoreDuplicates: true })
       .select(PRODUCT_LIST_SELECT_FIELDS);
 
-    if (!error) {
-      inserted.push(...(data || []));
-      continue;
-    }
-
-    for (const product of batch) {
-      const row = await insertSingleProduct(supabase, product);
-      if (row) inserted.push(row);
+    if (!error && data) {
+      inserted.push(...data);
+    } else {
+      for (const product of batch) {
+        const row = await insertSingleProduct(supabase, product);
+        if (row) inserted.push(row);
+      }
     }
   }
 

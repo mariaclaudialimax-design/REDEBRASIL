@@ -7,6 +7,13 @@ export function getSupabaseAdmin(env) {
 
   return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: {
+      fetch: (resource, fetchOptions = {}) =>
+        fetch(resource, {
+          ...fetchOptions,
+          signal: AbortSignal.timeout(5000),
+        }),
+    },
   });
 }
 
@@ -18,6 +25,13 @@ export function getSupabasePublic(env) {
 
   return createClient(env.SUPABASE_URL, publicKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: {
+      fetch: (resource, fetchOptions = {}) =>
+        fetch(resource, {
+          ...fetchOptions,
+          signal: AbortSignal.timeout(5000),
+        }),
+    },
   });
 }
 
