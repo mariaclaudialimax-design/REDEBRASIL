@@ -104,7 +104,7 @@ export async function onRequestPost(context) {
     }
 
     const rescueCategories = [];
-    if (importedCount < MAGALU_MIN_HEALTHY_IMPORTS) {
+    if (importedCount < MAX_PRODUCTS_PER_RUN) {
       for (const category of rotatedCategories.slice(MAX_CATEGORIES_PER_RUN)) {
         if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
 
@@ -130,7 +130,6 @@ export async function onRequestPost(context) {
           rescue: true,
         });
 
-        if (importedCount >= MAGALU_MIN_HEALTHY_IMPORTS) break;
       }
     }
 

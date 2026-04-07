@@ -18,7 +18,6 @@ export default {
   },
 };
 
-const MINER_STAGGER_MS = 1500;
 const MINER_TIMEOUT_MS = 40000;
 const SUPPORT_TIMEOUT_MS = 20000;
 
@@ -54,7 +53,7 @@ async function runScheduledTasks(env, mode = 'auto') {
   if (shouldRunRollup) supportTasks.push({ label: 'analytics-rollup', run: (signal) => runAnalyticsRollup(env, appUrl, signal) });
   if (shouldRunAlerts) supportTasks.push({ label: 'analytics-alerts', run: (signal) => runAnalyticsAlerts(env, appUrl, signal) });
 
-  await runTaskWave(minerTasks, { staggerMs: MINER_STAGGER_MS, timeoutMs: MINER_TIMEOUT_MS });
+  await runTaskSequence(minerTasks, { timeoutMs: MINER_TIMEOUT_MS });
   await runTaskSequence(supportTasks, { timeoutMs: SUPPORT_TIMEOUT_MS });
 }
 
@@ -64,19 +63,6 @@ async function runTaskSequence(tasks = [], options = {}) {
   for (const task of tasks) {
     await runTaskWithTimeout(task, options.timeoutMs || SUPPORT_TIMEOUT_MS);
   }
-}
-
-async function runTaskWave(tasks = [], options = {}) {
-  if (!Array.isArray(tasks) || !tasks.length) return;
-
-  const staggerMs = Math.max(0, Number(options.staggerMs) || 0);
-  const timeoutMs = Math.max(1000, Number(options.timeoutMs) || MINER_TIMEOUT_MS);
-
-  await Promise.allSettled(
-    tasks.map((task, index) =>
-      delay(index * staggerMs).then(() => runTaskWithTimeout(task, timeoutMs)),
-    ),
-  );
 }
 
 async function runTaskWithTimeout(task, timeoutMs) {
@@ -90,10 +76,6 @@ async function runTaskWithTimeout(task, timeoutMs) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
 }
 
 async function runMiner(env, appUrl, signal) {

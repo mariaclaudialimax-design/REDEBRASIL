@@ -17,7 +17,6 @@ const AMAZON_STABLE_SEARCH_PAGE = 2;
 const AMAZON_MAX_SEARCH_PAGE = 2;
 const AMAZON_FRESH_FALLBACK_PAGES = 0;
 const AMAZON_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
-const AMAZON_RESCUE_CATEGORIES = ['Casa e Decoracao', 'Automotivo', 'Eletronicos', 'Bebes'];
 
 const CATEGORY_MAP = {
   Eletronicos: 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
@@ -90,9 +89,12 @@ export async function onRequestPost(context) {
 
     const rescueCategories = [];
     if (importedCount < AMAZON_MIN_HEALTHY_IMPORTS) {
-      for (const rescueCategory of AMAZON_RESCUE_CATEGORIES) {
-        if (importedCount >= AMAZON_MIN_HEALTHY_IMPORTS) break;
-        if (!CATEGORY_MAP[rescueCategory] || selectedCategories.includes(rescueCategory)) continue;
+      const rescuePool = rotateCategories(resolveConfiguredCategories(), new Date(now.getTime() + 60 * 1000))
+        .filter((category) => !selectedCategories.includes(category));
+
+      for (const rescueCategory of rescuePool) {
+        if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
+        if (!CATEGORY_MAP[rescueCategory]) continue;
 
         rescueCategories.push(rescueCategory);
         const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
