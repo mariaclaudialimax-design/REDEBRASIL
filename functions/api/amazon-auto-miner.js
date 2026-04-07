@@ -12,8 +12,10 @@ const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxCategoriesPerRun;
 const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxPagesPerCategory;
+const AMAZON_FETCH_TIMEOUT_MS = 12000;
+const AMAZON_STABLE_SEARCH_PAGE = 2;
 const AMAZON_MAX_SEARCH_PAGE = 2;
-const AMAZON_FRESH_FALLBACK_PAGES = 1;
+const AMAZON_FRESH_FALLBACK_PAGES = 0;
 const AMAZON_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
 const AMAZON_RESCUE_CATEGORIES = ['Casa e Decoracao', 'Automotivo', 'Eletronicos', 'Bebes'];
 
@@ -57,8 +59,12 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
 
-    const startingPage = Math.max(1, Number(config.current_page || 1));
-    const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
+    const startingPage = resolveAmazonStartingPage(config.current_page);
+    const nextPage = resolveNextAmazonPage(startingPage);
+    await persistAmazonProgress(supabase, {
+      currentPage: nextPage,
+      lastRunIso: now.toISOString(),
+    });
     const selectedCategories = rotateCategories(resolveConfiguredCategories(), now).slice(0, MAX_CATEGORIES_PER_RUN);
 
     let importedCount = 0;
@@ -115,18 +121,6 @@ export async function onRequestPost(context) {
         error: error.message,
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
-
-    const nextPage = startingPage >= AMAZON_MAX_SEARCH_PAGE
-      ? 1
-      : Math.min(AMAZON_MAX_SEARCH_PAGE, startingPage + MAX_PAGES_PER_CATEGORY);
-
-    await supabase
-      .from('automation_settings')
-      .update({
-        current_page: nextPage,
-        last_run: new Date().toISOString(),
-      })
-      .eq('id', 'amazon_bot');
 
     return jsonResponse({
       success: true,
@@ -287,7 +281,7 @@ function rotateCategories(categories, now = new Date()) {
 function buildAmazonPageCandidates(searchUrl, pageBudget = MAX_PAGES_PER_CATEGORY, startingPage = 1) {
   const candidates = [];
   const safeBudget = Math.max(1, Math.min(2, Number(pageBudget) || 1));
-  const safeStartPage = Math.max(1, Math.min(AMAZON_MAX_SEARCH_PAGE, Number(startingPage) || 1));
+  const safeStartPage = resolveAmazonStartingPage(startingPage);
 
   for (let offset = 0; offset < safeBudget; offset += 1) {
     const page = safeStartPage + offset > AMAZON_MAX_SEARCH_PAGE
@@ -303,6 +297,18 @@ function buildAmazonPageCandidates(searchUrl, pageBudget = MAX_PAGES_PER_CATEGOR
   }
 
   return [...new Set(candidates)];
+}
+
+function resolveAmazonStartingPage(value) {
+  const page = Number(value) || AMAZON_STABLE_SEARCH_PAGE;
+  if (page < AMAZON_STABLE_SEARCH_PAGE || page > AMAZON_MAX_SEARCH_PAGE) {
+    return AMAZON_STABLE_SEARCH_PAGE;
+  }
+  return page;
+}
+
+function resolveNextAmazonPage(startingPage) {
+  return resolveAmazonStartingPage(startingPage);
 }
 
 function buildAmazonPageUrl(searchUrl, page) {
@@ -327,6 +333,7 @@ async function fetchPage(url) {
         'Cache-Control': 'no-cache',
         Pragma: 'no-cache',
       },
+      signal: AbortSignal.timeout(AMAZON_FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -513,6 +520,36 @@ function generateSlug(text) {
       .replace(/(^-|-$)/g, '')
       .slice(0, 80) || CATEGORY_DEFAULT.toLowerCase()
   ) + `-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+async function persistAmazonProgress(supabase, { currentPage, lastRunIso }) {
+  const payload = {
+    current_page: resolveNextAmazonPage(currentPage),
+    last_run: lastRunIso,
+  };
+
+  const updateResult = await supabase
+    .from('automation_settings')
+    .update(payload)
+    .eq('id', 'amazon_bot')
+    .select('id,current_page,last_run')
+    .maybeSingle();
+
+  if (!updateResult.error && updateResult.data) {
+    return updateResult.data;
+  }
+
+  const upsertResult = await supabase
+    .from('automation_settings')
+    .upsert([{ id: 'amazon_bot', ...payload }], { onConflict: 'id' })
+    .select('id,current_page,last_run')
+    .maybeSingle();
+
+  if (!upsertResult.error && upsertResult.data) {
+    return upsertResult.data;
+  }
+
+  throw updateResult.error || upsertResult.error || new Error('Falha ao persistir progresso da Amazon.');
 }
 
 function verifyCronSecret(request, env) {

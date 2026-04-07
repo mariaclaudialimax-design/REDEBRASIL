@@ -18,6 +18,10 @@ export default {
   },
 };
 
+const MINER_STAGGER_MS = 1500;
+const MINER_TIMEOUT_MS = 40000;
+const SUPPORT_TIMEOUT_MS = 20000;
+
 async function runScheduledTasks(env, mode = 'auto') {
   const automationPaused = String(env.PAUSE_AUTOMATION_TASKS || '').trim() === '1';
   if (automationPaused && mode === 'auto') {
@@ -40,33 +44,59 @@ async function runScheduledTasks(env, mode = 'auto') {
   const minerTasks = [];
   const supportTasks = [];
 
-  if (shouldRunMiner) minerTasks.push({ label: 'shopee', run: () => runMiner(env, appUrl) });
-  if (shouldRunMagaluMiner) minerTasks.push({ label: 'magalu', run: () => runMagaluMiner(env, appUrl) });
-  if (shouldRunAmazonMiner) minerTasks.push({ label: 'amazon', run: () => runAmazonMiner(env, appUrl) });
-  if (shouldRunAwinMiner) minerTasks.push({ label: 'awin', run: () => runAwinMiner(env, appUrl) });
+  if (shouldRunMiner) minerTasks.push({ label: 'shopee', run: (signal) => runMiner(env, appUrl, signal) });
+  if (shouldRunMagaluMiner) minerTasks.push({ label: 'magalu', run: (signal) => runMagaluMiner(env, appUrl, signal) });
+  if (shouldRunAmazonMiner) minerTasks.push({ label: 'amazon', run: (signal) => runAmazonMiner(env, appUrl, signal) });
+  if (shouldRunAwinMiner) minerTasks.push({ label: 'awin', run: (signal) => runAwinMiner(env, appUrl, signal) });
 
-  if (shouldRunDispatchQueue) supportTasks.push({ label: 'dispatch-queue', run: () => runDispatchQueue(env, appUrl) });
-  if (shouldRunAwinTransactions) supportTasks.push({ label: 'awin-transactions', run: () => runAwinTransactions(env, appUrl) });
-  if (shouldRunRollup) supportTasks.push({ label: 'analytics-rollup', run: () => runAnalyticsRollup(env, appUrl) });
-  if (shouldRunAlerts) supportTasks.push({ label: 'analytics-alerts', run: () => runAnalyticsAlerts(env, appUrl) });
+  if (shouldRunDispatchQueue) supportTasks.push({ label: 'dispatch-queue', run: (signal) => runDispatchQueue(env, appUrl, signal) });
+  if (shouldRunAwinTransactions) supportTasks.push({ label: 'awin-transactions', run: (signal) => runAwinTransactions(env, appUrl, signal) });
+  if (shouldRunRollup) supportTasks.push({ label: 'analytics-rollup', run: (signal) => runAnalyticsRollup(env, appUrl, signal) });
+  if (shouldRunAlerts) supportTasks.push({ label: 'analytics-alerts', run: (signal) => runAnalyticsAlerts(env, appUrl, signal) });
 
-  await runTaskSequence(minerTasks);
-  await runTaskSequence(supportTasks);
+  await runTaskWave(minerTasks, { staggerMs: MINER_STAGGER_MS, timeoutMs: MINER_TIMEOUT_MS });
+  await runTaskSequence(supportTasks, { timeoutMs: SUPPORT_TIMEOUT_MS });
 }
 
-async function runTaskSequence(tasks = []) {
+async function runTaskSequence(tasks = [], options = {}) {
   if (!Array.isArray(tasks) || !tasks.length) return;
 
   for (const task of tasks) {
-    try {
-      await task.run();
-    } catch (error) {
-      console.error(`[Cron] Task failure (${task.label || 'unknown'}):`, error?.message || error || 'unknown');
-    }
+    await runTaskWithTimeout(task, options.timeoutMs || SUPPORT_TIMEOUT_MS);
   }
 }
 
-async function runMiner(env, appUrl) {
+async function runTaskWave(tasks = [], options = {}) {
+  if (!Array.isArray(tasks) || !tasks.length) return;
+
+  const staggerMs = Math.max(0, Number(options.staggerMs) || 0);
+  const timeoutMs = Math.max(1000, Number(options.timeoutMs) || MINER_TIMEOUT_MS);
+
+  await Promise.allSettled(
+    tasks.map((task, index) =>
+      delay(index * staggerMs).then(() => runTaskWithTimeout(task, timeoutMs)),
+    ),
+  );
+}
+
+async function runTaskWithTimeout(task, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(`${task.label || 'task'} timed out`), timeoutMs);
+
+  try {
+    await task.run(controller.signal);
+  } catch (error) {
+    console.error(`[Cron] Task failure (${task.label || 'unknown'}):`, error?.message || error || 'unknown');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, Math.max(0, Number(ms) || 0)));
+}
+
+async function runMiner(env, appUrl, signal) {
   console.log(`[Cron] Disparando minerador: ${appUrl}`);
   try {
     const response = await fetch(`${appUrl}/api/shopee-auto-miner?dispatch=0`, {
@@ -75,6 +105,7 @@ async function runMiner(env, appUrl) {
         'Content-Type': 'application/json',
         'X-Cron-Secret': env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Miner resposta:', text);
@@ -83,7 +114,7 @@ async function runMiner(env, appUrl) {
   }
 }
 
-async function runAwinMiner(env, appUrl) {
+async function runAwinMiner(env, appUrl, signal) {
   console.log(`[Cron] Disparando minerador AWIN: ${appUrl}`);
   try {
     const response = await fetch(`${appUrl}/api/awin-auto-miner?dispatch=0`, {
@@ -92,6 +123,7 @@ async function runAwinMiner(env, appUrl) {
         'Content-Type': 'application/json',
         'X-Cron-Secret': env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Miner Awin resposta:', text);
@@ -100,7 +132,7 @@ async function runAwinMiner(env, appUrl) {
   }
 }
 
-async function runAmazonMiner(env, appUrl) {
+async function runAmazonMiner(env, appUrl, signal) {
   console.log(`[Cron] Disparando minerador Amazon: ${appUrl}`);
   try {
     const response = await fetch(`${appUrl}/api/amazon-auto-miner?dispatch=0`, {
@@ -109,6 +141,7 @@ async function runAmazonMiner(env, appUrl) {
         'Content-Type': 'application/json',
         'X-Cron-Secret': env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Miner Amazon resposta:', text);
@@ -117,7 +150,7 @@ async function runAmazonMiner(env, appUrl) {
   }
 }
 
-async function runMagaluMiner(env, appUrl) {
+async function runMagaluMiner(env, appUrl, signal) {
   console.log(`[Cron] Disparando minerador Magalu: ${appUrl}`);
   try {
     const response = await fetch(`${appUrl}/api/magalu-auto-miner?dispatch=0`, {
@@ -126,6 +159,7 @@ async function runMagaluMiner(env, appUrl) {
         'Content-Type': 'application/json',
         'X-Cron-Secret': env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Miner Magalu resposta:', text);
@@ -134,7 +168,7 @@ async function runMagaluMiner(env, appUrl) {
   }
 }
 
-async function runAwinTransactions(env, appUrl) {
+async function runAwinTransactions(env, appUrl, signal) {
   console.log(`[Cron] Disparando sync de transacoes AWIN: ${appUrl}`);
   try {
     const response = await fetch(`${appUrl}/api/awin-transactions-sync`, {
@@ -143,6 +177,7 @@ async function runAwinTransactions(env, appUrl) {
         'Content-Type': 'application/json',
         'X-Cron-Secret': env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Sync transacoes AWIN resposta:', text);
@@ -151,7 +186,7 @@ async function runAwinTransactions(env, appUrl) {
   }
 }
 
-async function runAnalyticsRollup(env, appUrl) {
+async function runAnalyticsRollup(env, appUrl, signal) {
   console.log('[Cron] Disparando analytics rollup');
   try {
     const response = await fetch(`${appUrl}/api/analytics-rollup?days=30`, {
@@ -159,6 +194,7 @@ async function runAnalyticsRollup(env, appUrl) {
       headers: {
         'x-internal-token': env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Rollup resposta:', text);
@@ -167,7 +203,7 @@ async function runAnalyticsRollup(env, appUrl) {
   }
 }
 
-async function runDispatchQueue(env, appUrl) {
+async function runDispatchQueue(env, appUrl, signal) {
   console.log('[Cron] Disparando processamento da fila de dispatch');
   try {
     const response = await fetch(`${appUrl}/api/process-dispatch-queue?limit=24&light=1`, {
@@ -175,6 +211,7 @@ async function runDispatchQueue(env, appUrl) {
       headers: {
         'x-internal-token': env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Fila resposta:', text);
@@ -183,7 +220,7 @@ async function runDispatchQueue(env, appUrl) {
   }
 }
 
-async function runAnalyticsAlerts(env, appUrl) {
+async function runAnalyticsAlerts(env, appUrl, signal) {
   console.log('[Cron] Disparando analytics alerts');
   try {
     const response = await fetch(`${appUrl}/api/analytics-alerts`, {
@@ -191,6 +228,7 @@ async function runAnalyticsAlerts(env, appUrl) {
       headers: {
         'x-internal-token': env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '',
       },
+      signal,
     });
     const text = await response.text();
     console.log('[Cron] Alerts resposta:', text);

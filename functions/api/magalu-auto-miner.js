@@ -12,6 +12,7 @@ const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.magalu.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxPagesPerCategory;
 const MAGALU_FETCH_RETRIES = 2;
+const MAGALU_FETCH_TIMEOUT_MS = 12000;
 const MAGALU_MAX_SEARCH_PAGE = 60;
 const MAGALU_FRESH_FALLBACK_PAGES = 1;
 const MAGALU_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
@@ -63,7 +64,12 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
 
-    const startingPage = Math.max(1, Number(config.current_page || 1));
+    const startingPage = resolveMagaluStartingPage(config.current_page);
+    const nextPage = resolveNextMagaluPage(startingPage);
+    await persistMagaluProgress(supabase, {
+      currentPage: nextPage,
+      lastRunIso: now.toISOString(),
+    });
     const storeUrl = String(env.MAGALU_STORE_URL || 'https://www.magazinevoce.com.br/magazineredebrasiloferta').replace(/\/$/, '');
     const categoryMap = buildCategoryMap(storeUrl);
     const rotatedCategories = rotateCategories(resolveConfiguredCategories(categoryMap), now);
@@ -138,20 +144,6 @@ export async function onRequestPost(context) {
         error: error.message,
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
-
-    const nextPage = importedCount < MAGALU_MIN_HEALTHY_IMPORTS
-      ? 1
-      : (startingPage >= MAGALU_MAX_SEARCH_PAGE
-        ? 1
-        : Math.min(MAGALU_MAX_SEARCH_PAGE, startingPage + MAX_PAGES_PER_CATEGORY));
-
-    await supabase
-      .from('automation_settings')
-      .update({
-        current_page: nextPage,
-        last_run: new Date().toISOString(),
-      })
-      .eq('id', 'magalu_bot');
 
     return jsonResponse({
       success: true,
@@ -301,6 +293,7 @@ async function fetchPage(url) {
     try {
       const response = await fetch(withCacheBust(url), {
         headers: buildMagaluHeaders(MAGALU_USER_AGENTS[attempt % MAGALU_USER_AGENTS.length]),
+        signal: AbortSignal.timeout(MAGALU_FETCH_TIMEOUT_MS),
       });
 
       if (!response.ok) {
@@ -445,7 +438,7 @@ function extractMagaluProducts($, category, seenLinks = new Set(), remaining = M
 
 function buildMagaluPageCandidates(pageUrl, startingPage = 1, pageBudget = MAX_PAGES_PER_CATEGORY) {
   const candidates = [];
-  const safeStartPage = Math.max(1, Math.min(MAGALU_MAX_SEARCH_PAGE, Number(startingPage) || 1));
+  const safeStartPage = resolveMagaluStartingPage(startingPage);
   const safeBudget = Math.max(1, Math.min(MAX_PAGES_PER_CATEGORY, Number(pageBudget) || 1));
 
   for (let offset = 0; offset < safeBudget; offset += 1) {
@@ -462,6 +455,15 @@ function buildMagaluPageCandidates(pageUrl, startingPage = 1, pageBudget = MAX_P
   }
 
   return [...new Set(candidates)];
+}
+
+function resolveMagaluStartingPage(value) {
+  return Math.max(1, Math.min(MAGALU_MAX_SEARCH_PAGE, Number(value) || 1));
+}
+
+function resolveNextMagaluPage(startingPage) {
+  if (startingPage >= MAGALU_MAX_SEARCH_PAGE) return 1;
+  return Math.min(MAGALU_MAX_SEARCH_PAGE, startingPage + MAX_PAGES_PER_CATEGORY);
 }
 
 function buildMagaluPageUrl(pageUrl, page) {
@@ -521,6 +523,36 @@ function generateSlug(text) {
       .replace(/(^-|-$)/g, '')
       .slice(0, 80) || CATEGORY_DEFAULT.toLowerCase()
   ) + `-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+async function persistMagaluProgress(supabase, { currentPage, lastRunIso }) {
+  const payload = {
+    current_page: resolveMagaluStartingPage(currentPage),
+    last_run: lastRunIso,
+  };
+
+  const updateResult = await supabase
+    .from('automation_settings')
+    .update(payload)
+    .eq('id', 'magalu_bot')
+    .select('id,current_page,last_run')
+    .maybeSingle();
+
+  if (!updateResult.error && updateResult.data) {
+    return updateResult.data;
+  }
+
+  const upsertResult = await supabase
+    .from('automation_settings')
+    .upsert([{ id: 'magalu_bot', ...payload }], { onConflict: 'id' })
+    .select('id,current_page,last_run')
+    .maybeSingle();
+
+  if (!upsertResult.error && upsertResult.data) {
+    return upsertResult.data;
+  }
+
+  throw updateResult.error || upsertResult.error || new Error('Falha ao persistir progresso da Magalu.');
 }
 
 function verifyCronSecret(request, env) {
