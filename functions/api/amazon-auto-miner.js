@@ -19,13 +19,41 @@ const AMAZON_FRESH_FALLBACK_PAGES = 0;
 const AMAZON_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
 
 const CATEGORY_MAP = {
-  Eletronicos: 'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
-  'Casa e Decoracao': 'https://www.amazon.com.br/s?k=casa+e+cozinha+ofertas',
-  'Esportes e Lazer': 'https://www.amazon.com.br/s?k=esportes+ofertas',
-  'Moda e Acessorios': 'https://www.amazon.com.br/s?k=moda+ofertas',
-  Automotivo: 'https://www.amazon.com.br/s?k=automotivo+ofertas',
-  Bebes: 'https://www.amazon.com.br/s?k=bebe+ofertas',
-  'Beleza e Saude': 'https://www.amazon.com.br/s?k=beleza+e+saude+ofertas',
+  Eletronicos: [
+    'https://www.amazon.com.br/s?k=eletronicos+ofertas&s=price-desc-rank',
+    'https://www.amazon.com.br/s?k=acessorios+celular+ofertas',
+    'https://www.amazon.com.br/s?k=headset+gamer+ofertas',
+  ],
+  'Casa e Decoracao': [
+    'https://www.amazon.com.br/s?k=casa+e+cozinha+ofertas',
+    'https://www.amazon.com.br/s?k=organizacao+casa+ofertas',
+    'https://www.amazon.com.br/s?k=utensilios+cozinha+ofertas',
+  ],
+  'Esportes e Lazer': [
+    'https://www.amazon.com.br/s?k=esportes+ofertas',
+    'https://www.amazon.com.br/s?k=academia+ofertas',
+    'https://www.amazon.com.br/s?k=camping+ofertas',
+  ],
+  'Moda e Acessorios': [
+    'https://www.amazon.com.br/s?k=moda+ofertas',
+    'https://www.amazon.com.br/s?k=tenis+casual+ofertas',
+    'https://www.amazon.com.br/s?k=mochila+ofertas',
+  ],
+  Automotivo: [
+    'https://www.amazon.com.br/s?k=automotivo+ofertas',
+    'https://www.amazon.com.br/s?k=som+automotivo+ofertas',
+    'https://www.amazon.com.br/s?k=acessorios+carro+ofertas',
+  ],
+  Bebes: [
+    'https://www.amazon.com.br/s?k=bebe+ofertas',
+    'https://www.amazon.com.br/s?k=enxoval+bebe+ofertas',
+    'https://www.amazon.com.br/s?k=carrinho+bebe+ofertas',
+  ],
+  'Beleza e Saude': [
+    'https://www.amazon.com.br/s?k=beleza+e+saude+ofertas',
+    'https://www.amazon.com.br/s?k=perfume+feminino+ofertas',
+    'https://www.amazon.com.br/s?k=skincare+ofertas',
+  ],
 };
 
 export async function onRequestPost(context) {
@@ -76,7 +104,7 @@ export async function onRequestPost(context) {
       const categoryImports = await processAmazonCategory({
         env,
         category,
-        searchUrl: CATEGORY_MAP[category],
+        searchUrl: resolveAmazonCategorySearchUrl(category, now),
         supabase,
         maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
         pageBudget: MAX_PAGES_PER_CATEGORY,
@@ -101,7 +129,7 @@ export async function onRequestPost(context) {
         const rescueImports = await processAmazonCategory({
           env,
           category: rescueCategory,
-          searchUrl: CATEGORY_MAP[rescueCategory],
+          searchUrl: resolveAmazonCategorySearchUrl(rescueCategory, new Date(now.getTime() + rescueCategories.length * 60000)),
           supabase,
           maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
           pageBudget: 1,
@@ -278,6 +306,14 @@ function rotateCategories(categories, now = new Date()) {
   const cycleSeed = Math.floor(now.getTime() / (1000 * 60 * 5));
   const offset = cycleSeed % list.length;
   return [...list.slice(offset), ...list.slice(0, offset)];
+}
+
+function resolveAmazonCategorySearchUrl(category, now = new Date()) {
+  const variants = Array.isArray(CATEGORY_MAP[category]) ? CATEGORY_MAP[category].filter(Boolean) : [];
+  if (!variants.length) return '';
+
+  const rotationSeed = Math.floor(now.getTime() / (1000 * 60 * 10));
+  return variants[rotationSeed % variants.length] || variants[0];
 }
 
 function buildAmazonPageCandidates(searchUrl, pageBudget = MAX_PAGES_PER_CATEGORY, startingPage = 1) {
