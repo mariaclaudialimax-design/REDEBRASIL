@@ -12,10 +12,10 @@ const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxCategoriesPerRun;
 const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.amazon.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.amazon.maxPagesPerCategory;
-const AMAZON_FETCH_TIMEOUT_MS = 12000;
+const AMAZON_FETCH_TIMEOUT_MS = 20000;
 const AMAZON_STABLE_SEARCH_PAGE = 2;
-const AMAZON_MAX_SEARCH_PAGE = 2;
-const AMAZON_FRESH_FALLBACK_PAGES = 0;
+const AMAZON_MAX_SEARCH_PAGE = 5;
+const AMAZON_FRESH_FALLBACK_PAGES = 1;
 const AMAZON_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
 
 const CATEGORY_MAP = {
@@ -318,7 +318,7 @@ function resolveAmazonCategorySearchUrl(category, now = new Date()) {
 
 function buildAmazonPageCandidates(searchUrl, pageBudget = MAX_PAGES_PER_CATEGORY, startingPage = 1) {
   const candidates = [];
-  const safeBudget = Math.max(1, Math.min(2, Number(pageBudget) || 1));
+  const safeBudget = Math.max(1, Math.min(AMAZON_MAX_SEARCH_PAGE, Number(pageBudget) || 1));
   const safeStartPage = resolveAmazonStartingPage(startingPage);
 
   for (let offset = 0; offset < safeBudget; offset += 1) {
@@ -339,7 +339,7 @@ function buildAmazonPageCandidates(searchUrl, pageBudget = MAX_PAGES_PER_CATEGOR
 
 function resolveAmazonStartingPage(value) {
   const page = Number(value) || AMAZON_STABLE_SEARCH_PAGE;
-  if (page < AMAZON_STABLE_SEARCH_PAGE || page > AMAZON_MAX_SEARCH_PAGE) {
+  if (page < 1 || page > AMAZON_MAX_SEARCH_PAGE) {
     return AMAZON_STABLE_SEARCH_PAGE;
   }
   return page;
@@ -360,17 +360,26 @@ function buildAmazonPageUrl(searchUrl, page) {
   }
 }
 
-async function fetchPage(url) {
+async function fetchPage(url, attempt = 0) {
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+    Cookie: 'i18n-prefs=BRL; lc-acbbr=pt_BR;',
+    'Cache-Control': 'max-age=0',
+    'sec-ch-ua': '"Google Chrome";v="123", "Not:A-Brand";v="8", "Chromium";v="123"',
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-platform': '"Windows"',
+    'sec-fetch-dest': 'document',
+    'sec-fetch-mode': 'navigate',
+    'sec-fetch-site': 'same-origin',
+    'sec-fetch-user': '?1',
+    'Upgrade-Insecure-Requests': '1',
+  };
+
   try {
     const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
-        Cookie: 'i18n-prefs=BRL; lc-acbbr=pt_BR;',
-        'Cache-Control': 'no-cache',
-        Pragma: 'no-cache',
-      },
+      headers,
       signal: AbortSignal.timeout(AMAZON_FETCH_TIMEOUT_MS),
     });
 

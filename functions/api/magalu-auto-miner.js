@@ -11,8 +11,8 @@ const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.magalu.maxCategoriesPerRun;
 const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.magalu.maxPerCategoryPerRun;
 const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
 const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxPagesPerCategory;
-const MAGALU_FETCH_RETRIES = 2;
-const MAGALU_FETCH_TIMEOUT_MS = 12000;
+const MAGALU_FETCH_RETRIES = 3;
+const MAGALU_FETCH_TIMEOUT_MS = 18000;
 const MAGALU_MAX_SEARCH_PAGE = 60;
 const MAGALU_FRESH_FALLBACK_PAGES = 1;
 const MAGALU_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
@@ -289,9 +289,25 @@ function rotateCategories(categories, now = new Date()) {
 
 async function fetchPage(url) {
   for (let attempt = 0; attempt < MAGALU_FETCH_RETRIES; attempt += 1) {
+    if (attempt > 0) {
+      const jitter = 2000 + Math.floor(Math.random() * 3000);
+      await new Promise((resolve) => setTimeout(resolve, jitter));
+    }
+
+    const headers = {
+      ...buildMagaluHeaders(MAGALU_USER_AGENTS[attempt % MAGALU_USER_AGENTS.length]),
+      'sec-ch-ua': '"Google Chrome";v="123", "Not:A-Brand";v="8", "Chromium";v="123"',
+      'sec-ch-ua-mobile': '?0',
+      'sec-ch-ua-platform': '"Windows"',
+      'sec-fetch-dest': 'document',
+      'sec-fetch-mode': 'navigate',
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-user': '?1',
+    };
+
     try {
       const response = await fetch(withCacheBust(url), {
-        headers: buildMagaluHeaders(MAGALU_USER_AGENTS[attempt % MAGALU_USER_AGENTS.length]),
+        headers,
         signal: AbortSignal.timeout(MAGALU_FETCH_TIMEOUT_MS),
       });
 

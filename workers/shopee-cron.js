@@ -46,7 +46,10 @@ async function runScheduledTasks(env, mode = 'auto') {
   if (shouldRunMiner) minerTasks.push({ label: 'shopee', run: (signal) => runMiner(env, appUrl, signal) });
   if (shouldRunMagaluMiner) minerTasks.push({ label: 'magalu', run: (signal) => runMagaluMiner(env, appUrl, signal) });
   if (shouldRunAmazonMiner) minerTasks.push({ label: 'amazon', run: (signal) => runAmazonMiner(env, appUrl, signal) });
-  if (shouldRunAwinMiner) minerTasks.push({ label: 'awin', run: (signal) => runAwinMiner(env, appUrl, signal) });
+  if (shouldRunAwinMiner) {
+    const awinProducts = (minute % 30 === 0 || minute % 30 === 15) ? '1' : '0';
+    minerTasks.push({ label: 'awin', run: (signal) => runAwinMiner(env, appUrl, signal, awinProducts) });
+  }
 
   if (shouldRunDispatchQueue) supportTasks.push({ label: 'dispatch-queue', run: (signal) => runDispatchQueue(env, appUrl, signal) });
   if (shouldRunAwinTransactions) supportTasks.push({ label: 'awin-transactions', run: (signal) => runAwinTransactions(env, appUrl, signal) });
@@ -96,10 +99,10 @@ async function runMiner(env, appUrl, signal) {
   }
 }
 
-async function runAwinMiner(env, appUrl, signal) {
-  console.log(`[Cron] Disparando minerador AWIN: ${appUrl}`);
+async function runAwinMiner(env, appUrl, signal, products = '0') {
+  console.log(`[Cron] Disparando minerador AWIN: ${appUrl} (products=${products})`);
   try {
-    const response = await fetch(`${appUrl}/api/awin-auto-miner?dispatch=0`, {
+    const response = await fetch(`${appUrl}/api/awin-auto-miner?dispatch=0&products=${products}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
