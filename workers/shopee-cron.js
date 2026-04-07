@@ -33,8 +33,7 @@ async function runScheduledTasks(env, mode = 'auto') {
 
   const shouldRunMiner = mode === 'all' || mode === 'miner' || mode === 'auto';
   const shouldRunAmazonMiner = mode === 'all' || mode === 'amazon' || mode === 'miner' || mode === 'auto';
-  const shouldRunMagaluMiner = mode === 'all' || mode === 'magalu' || mode === 'miner' || mode === 'auto';
-  const shouldRunAwinMiner = mode === 'all' || mode === 'awin' || (mode === 'auto' && minute % 10 === 0);
+  const shouldRunAwinMiner = mode === 'all' || mode === 'awin' || mode === 'miner' || mode === 'auto';
   const shouldRunAwinTransactions = mode === 'all' || mode === 'awin-transactions' || (mode === 'auto' && minute % 15 === 5);
   const shouldRunDispatchQueue = mode === 'all' || mode === 'queue' || mode === 'auto';
   const shouldRunRollup = mode === 'all' || mode === 'analytics' || (mode === 'auto' && minute % 5 === 0);
@@ -44,11 +43,10 @@ async function runScheduledTasks(env, mode = 'auto') {
   const supportTasks = [];
 
   if (shouldRunMiner) minerTasks.push({ label: 'shopee', run: (signal) => runMiner(env, appUrl, signal) });
-  if (shouldRunMagaluMiner) minerTasks.push({ label: 'magalu', run: (signal) => runMagaluMiner(env, appUrl, signal) });
   if (shouldRunAmazonMiner) minerTasks.push({ label: 'amazon', run: (signal) => runAmazonMiner(env, appUrl, signal) });
+  if (shouldRunMiner) minerTasks.push({ label: 'magalu', run: (signal) => runMagaluMiner(env, appUrl, signal) });
   if (shouldRunAwinMiner) {
-    const awinProducts = (minute % 30 === 0 || minute % 30 === 15) ? '1' : '0';
-    minerTasks.push({ label: 'awin', run: (signal) => runAwinMiner(env, appUrl, signal, awinProducts) });
+    minerTasks.push({ label: 'awin', run: (signal) => runAwinMiner(env, appUrl, signal, '1') });
   }
 
   if (shouldRunDispatchQueue) supportTasks.push({ label: 'dispatch-queue', run: (signal) => runDispatchQueue(env, appUrl, signal) });
