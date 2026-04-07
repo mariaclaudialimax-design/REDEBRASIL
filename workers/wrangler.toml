@@ -3,7 +3,7 @@ main = "shopee-cron.js"
 compatibility_date = "2024-01-01"
 
 [[kv_namespaces]]
-binding = "PRODUCT_CACHE"
+binding = "CACHE_KV"
 id = "464da20c48e54337ba7cf2459550d4a5"
 
 [triggers]
