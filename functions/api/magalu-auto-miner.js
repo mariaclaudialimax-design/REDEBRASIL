@@ -6,7 +6,7 @@ import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
 import { insertAutomationProducts } from './_automation-save.js';
 import { captureImageToR2 } from './capture-image-to-r2.js';
 
-const MAGALU_AWIN_ADVERTISER_ID = Number(process.env?.AWIN_MAGALU_ADVERTISER_ID || 6473);
+const MAGALU_AWIN_ADVERTISER_ID = 6473;
 const MAGALU_AWIN_NAME = 'Magazine Luiza';
 const MAGALU_PLATFORM = 'magalu';
 const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.magalu.importPerRun;
