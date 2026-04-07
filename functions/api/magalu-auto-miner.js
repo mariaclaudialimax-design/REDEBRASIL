@@ -1,38 +1,29 @@
 import { createClient } from '@supabase/supabase-js';
-import { load as loadHtml } from 'cheerio';
 import { runDispatchQueue } from './_dispatch-queue.js';
-import { CATEGORY_DEFAULT } from './category-utils.js';
+import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
 import { BOT_IMPORT_LIMITS } from './automation-profiles.js';
 import { insertAutomationProducts } from './_automation-save.js';
+import { captureImageToR2 } from './capture-image-to-r2.js';
 
+const MAGALU_AWIN_ADVERTISER_ID = Number(process.env?.AWIN_MAGALU_ADVERTISER_ID || 6473);
+const MAGALU_AWIN_NAME = 'Magazine Luiza';
+const MAGALU_PLATFORM = 'magalu';
 const MAX_PRODUCTS_PER_RUN = BOT_IMPORT_LIMITS.magalu.importPerRun;
-const MAX_CATEGORIES_PER_RUN = BOT_IMPORT_LIMITS.magalu.maxCategoriesPerRun;
-const MAX_PER_CATEGORY_PER_RUN = BOT_IMPORT_LIMITS.magalu.maxPerCategoryPerRun;
-const MAX_CANDIDATES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
-const MAX_PAGES_PER_CATEGORY = BOT_IMPORT_LIMITS.magalu.maxPagesPerCategory;
-const MAGALU_FETCH_RETRIES = 3;
-const MAGALU_FETCH_TIMEOUT_MS = 18000;
-const MAGALU_MAX_SEARCH_PAGE = 60;
-const MAGALU_FRESH_FALLBACK_PAGES = 1;
-const MAGALU_MIN_HEALTHY_IMPORTS = Math.max(4, Math.ceil(MAX_PRODUCTS_PER_RUN / 3));
-const MAGALU_RESCUE_PAGE_BUDGET = 1;
-const MAGALU_USER_AGENTS = [
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
-  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-];
+const MAX_CANDIDATES = BOT_IMPORT_LIMITS.magalu.maxCandidatesPerCategory;
+const MAGALU_FETCH_TIMEOUT_MS = 15000;
+const MAGALU_MAX_FEED_ROWS = 800;
+const CATEGORY_MAP = {
+  'Eletronicos': ['eletr\u00f4nicos', 'eletronicos', 'inform\u00e1tica', 'telefonia', 'games', 'tv', 'som', '\u00e1udio'],
+  'Casa e Decoracao': ['casa', 'decora\u00e7\u00e3o', 'm\u00f3veis', 'cozinha', 'utilidades dom\u00e9sticas', 'cama', 'mesa', 'banho'],
+  'Esportes e Lazer': ['esportes', 'lazer', 'academia', 'ciclismo', 'corrida', 'fitness'],
+  'Moda e Acessorios': ['moda', 'cal\u00e7ados', 'roupas', 'acess\u00f3rios', 'bolsas', 'rel\u00f3gios', 'oculos'],
+  'Automotivo': ['automotivo', 'carro', 'acess\u00f3rios automotivos'],
+  'Bebes': ['beb\u00eas', 'bebes', 'brinquedos', 'infantil'],
+  'Beleza e Saude': ['beleza', 'perfumaria', 'sa\u00fade', 'cuidados pessoais', 'cosm\u00e9ticos', 'skincare'],
+};
 
-function buildCategoryMap(storeUrl) {
-  return {
-    Eletronicos: `${storeUrl}/selecao/ofertasdodia/?filters=category---IN--TE--GA--EA--TB--CI`,
-    'Casa e Decoracao': `${storeUrl}/selecao/ofertasdodia/?filters=category---UD--CM--CJ--FS--MO`,
-    'Esportes e Lazer': `${storeUrl}/esporte-e-lazer/l/es/`,
-    'Moda e Acessorios': `${storeUrl}/moda/l/md/`,
-    Automotivo: `${storeUrl}/automotivo/l/au/`,
-    Bebes: `${storeUrl}/bebe/l/bb/`,
-    'Beleza e Saude': `${storeUrl}/selecao/ofertasdodia/?filters=category---PF--CP`,
-  };
-}
+const BLOCKED_KEYWORDS = ['cart\u00e3o presente', 'cartao presente', 'gift card', 'vale presente'];
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -47,13 +38,15 @@ export async function onRequestPost(context) {
   try {
     const urlObj = new URL(request.url);
     const shouldDispatch = urlObj.searchParams.get('dispatch') !== '0';
+
     const { data: config, error: configError } = await supabase
       .from('automation_settings')
       .select('*')
       .eq('id', 'magalu_bot')
-      .single();
+      .maybeSingle();
 
-    if (configError || !config || !config.is_active) {
+    if (configError) throw configError;
+    if (!config || !config.is_active) {
       return jsonResponse({ message: 'Automacao Magalu desativada ou nao configurada.' }, 200);
     }
 
@@ -64,94 +57,40 @@ export async function onRequestPost(context) {
       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
     }
 
-    const startingPage = resolveMagaluStartingPage(config.current_page);
-    const nextPage = resolveNextMagaluPage(startingPage);
-    await persistMagaluProgress(supabase, {
-      currentPage: nextPage,
-      lastRunIso: now.toISOString(),
+    // Step 1: Get Magalu feed list from AWIN
+    const feeds = await fetchMagaluFeedList(env);
+    if (!feeds || !feeds.length) {
+      await updateMagaluConfig(supabase, { last_run: now.toISOString() });
+      return jsonResponse({ message: 'Nenhum feed Awin encontrado para o Magazine Luiza.', feed_count: 0 }, 200);
+    }
+
+    // Step 2: Pick the best feed
+    const bestFeed = selectBestFeed(feeds);
+
+    // Step 3: Download and parse the feed
+    const feedRows = await parseFeedFromAwin(env, bestFeed);
+    if (!feedRows || !feedRows.length) {
+      await updateMagaluConfig(supabase, { last_run: now.toISOString() });
+      return jsonResponse({ message: 'Feed Magalu vazio ou invalido.', feed_url: bestFeed?.downloadUrl }, 200);
+    }
+
+    // Step 4: Categorize, dedupe, and save
+    const imported = await processMagaluFeedRows(env, supabase, feedRows);
+
+    await updateMagaluConfig(supabase, {
+      last_run: now.toISOString(),
+      current_page: Number(config?.current_page || 0) + 1,
     });
-    const storeUrl = String(env.MAGALU_STORE_URL || 'https://www.magazinevoce.com.br/magazineredebrasiloferta').replace(/\/$/, '');
-    const categoryMap = buildCategoryMap(storeUrl);
-    const rotatedCategories = rotateCategories(resolveConfiguredCategories(categoryMap), now);
-    const selectedCategories = rotatedCategories.slice(0, MAX_CATEGORIES_PER_RUN);
 
-    let importedCount = 0;
-    const imports = [];
-    const diagnostics = [];
-
-    for (const category of selectedCategories) {
-      if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
-
-      const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
-      const categoryResult = await processMagaluCategory({
-        env,
-        category,
-        pageUrl: categoryMap[category],
-        supabase,
-        maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
-        startingPage,
-        pageBudget: MAX_PAGES_PER_CATEGORY,
-      });
-
-      importedCount += categoryResult.imports.length;
-      imports.push(...categoryResult.imports);
-      diagnostics.push({
-        category,
-        parsed_count: categoryResult.parsedCount,
-        existing_count: categoryResult.existingCount,
-        imported_count: categoryResult.imports.length,
-      });
-    }
-
-    const rescueCategories = [];
-    if (importedCount < MAX_PRODUCTS_PER_RUN) {
-      for (const category of rotatedCategories.slice(MAX_CATEGORIES_PER_RUN)) {
-        if (importedCount >= MAX_PRODUCTS_PER_RUN) break;
-
-        rescueCategories.push(category);
-        const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
-        const categoryResult = await processMagaluCategory({
-          env,
-          category,
-          pageUrl: categoryMap[category],
-          supabase,
-          maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
-          startingPage: 1,
-          pageBudget: MAGALU_RESCUE_PAGE_BUDGET,
-        });
-
-        importedCount += categoryResult.imports.length;
-        imports.push(...categoryResult.imports);
-        diagnostics.push({
-          category,
-          parsed_count: categoryResult.parsedCount,
-          existing_count: categoryResult.existingCount,
-          imported_count: categoryResult.imports.length,
-          rescue: true,
-        });
-
-      }
-    }
-
-    if (importedCount > 0) {
-      await bumpProductsCacheVersion(env);
-    }
-
-    const dispatchResult = shouldDispatch && importedCount > 0
-      ? await runDispatchQueue(env, { limit: 20 }).catch((error) => ({
-        success: false,
-        error: error.message,
-      }))
-      : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
+    const dispatchResult = shouldDispatch && imported.length > 0
+      ? await runDispatchQueue(env, { limit: 20 }).catch((e) => ({ success: false, error: e.message }))
+      : { success: true, skipped: imported.length === 0 ? 'no-new-products' : 'dispatch-disabled' };
 
     return jsonResponse({
       success: true,
-      imported_count: importedCount,
-      imports,
-      diagnostics,
-      rescue_categories: rescueCategories,
-      scanned_from_page: startingPage,
-      next_page: nextPage,
+      imported_count: imported.length,
+      imported: imported.slice(0, 10),
+      total_feed_rows: feedRows.length,
       dispatch: dispatchResult,
     });
   } catch (error) {
@@ -160,414 +99,446 @@ export async function onRequestPost(context) {
   }
 }
 
-async function processMagaluCategory({
-  env,
-  category,
-  pageUrl,
-  supabase,
-  maxItems = MAX_PER_CATEGORY_PER_RUN,
-  startingPage = 1,
-  pageBudget = MAX_PAGES_PER_CATEGORY,
-}) {
-  if (!pageUrl || maxItems <= 0) {
-    return { imports: [], parsedCount: 0, existingCount: 0 };
+// --- Feed discovery ---
+
+async function fetchMagaluFeedList(env) {
+  const awinToken = String(env.AWIN_API_TOKEN || '').trim();
+  const publisherId = String(env.AWIN_PUBLISHER_ID || '').trim();
+  const masterFeedListUrl = String(env.AWIN_MASTER_FEED_LIST_URL || '').trim();
+
+  if (!awinToken || !publisherId || !masterFeedListUrl) {
+    throw new Error('Variaveis AWIN ausentes. Configure AWIN_API_TOKEN, AWIN_PUBLISHER_ID e AWIN_MASTER_FEED_LIST_URL.');
   }
 
-  const desiredCandidateCount = Math.min(MAX_CANDIDATES_PER_CATEGORY, Math.max(maxItems * 3, maxItems));
-  const parsedProducts = [];
-  const seenLinks = new Set();
-  const candidatePages = buildMagaluPageCandidates(pageUrl, startingPage, pageBudget);
+  const response = await fetchWithTimeout(masterFeedListUrl, MAGALU_FETCH_TIMEOUT_MS);
+  if (!response.ok) throw new Error(`Falha ao buscar lista de feeds (${response.status})`);
 
-  for (const candidatePage of candidatePages) {
-    if (parsedProducts.length >= desiredCandidateCount) break;
+  const csvText = await response.text();
+  const rows = parseCsvRows(csvText);
+  if (rows.length <= 1) return [];
 
-    const html = await fetchPage(candidatePage);
-    if (!html) continue;
+  const [header, ...dataRows] = rows;
+  const normalizedHeaders = (header || []).map(normalizeHeader);
+  const advertiserIdIndex = findHeaderIndex(normalizedHeaders, ['advertiser_id', 'merchant_id']);
+  const formatIndex = findHeaderIndex(normalizedHeaders, ['datafeed_format', 'format']);
+  const languageIndex = findHeaderIndex(normalizedHeaders, ['language']);
+  const membershipIndex = findHeaderIndex(normalizedHeaders, ['membership_status', 'membership', 'relationship']);
+  const lastImportedIndex = findHeaderIndex(normalizedHeaders, ['last_imported', 'last_import']);
+  const regionIndex = findHeaderIndex(normalizedHeaders, ['primary_region', 'region', 'country']);
 
-    const $ = loadHtml(html);
-    const pageProducts = extractMagaluProducts($, category, seenLinks, desiredCandidateCount - parsedProducts.length);
-    parsedProducts.push(...pageProducts);
+  const feeds = [];
+  for (const row of dataRows) {
+    if (!Array.isArray(row) || row.length < 2) continue;
+    const advId = Number(safeCell(row, advertiserIdIndex >= 0 ? advertiserIdIndex : 0));
+    if (advId !== MAGALU_AWIN_ADVERTISER_ID) continue;
+
+    const url = row.find((cell) => /^https?:\/\//i.test(String(cell || '').trim()));
+    if (!url) continue;
+
+    feeds.push({
+      advertiserId: advId,
+      downloadUrl: String(url).trim(),
+      datafeedFormat: safeCell(row, formatIndex),
+      language: safeCell(row, languageIndex),
+      membershipStatus: safeCell(row, membershipIndex),
+      lastImported: safeCell(row, lastImportedIndex),
+      primaryRegion: safeCell(row, regionIndex),
+    });
   }
 
-  if (!parsedProducts.length) {
-    return { imports: [], parsedCount: 0, existingCount: 0 };
-  }
+  return feeds;
+}
 
-  const existingLinks = await loadExistingProductLinks(
-    supabase,
-    parsedProducts.map((product) => product.product_link),
-  );
-  const existingFamilyKeys = await loadRecentMagaluFamilyKeys(supabase);
-  const queuedFamilyKeys = new Set();
-  const selectedProducts = [];
-  let existingCount = 0;
+function selectBestFeed(feeds) {
+  if (!feeds.length) return null;
+  if (feeds.length === 1) return feeds[0];
 
-  for (const productData of parsedProducts) {
-    if (selectedProducts.length >= maxItems) break;
+  const scored = feeds.map((feed) => {
+    const format = String(feed.datafeedFormat || '').toLowerCase();
+    const membership = String(feed.membershipStatus || '').toLowerCase();
+    const language = String(feed.language || '').toLowerCase();
+    const importedAt = Date.parse(feed.lastImported || '') || 0;
 
-    if (existingLinks.has(productData.product_link)) {
-      existingCount += 1;
-      continue;
-    }
+    let score = 0;
+    if (membership.includes('active') || membership.includes('joined')) score += 1000;
+    if (format.includes('google')) score += 150;
+    if (language.includes('portugu')) score += 100;
+    if (format.includes('tab')) score += 20;
+    score += Math.floor(importedAt / 1000);
 
-    const familyKey = buildMagaluFamilyKey(productData.name);
-    if (familyKey && (existingFamilyKeys.has(familyKey) || queuedFamilyKeys.has(familyKey))) {
-      existingCount += 1;
-      continue;
-    }
-
-    if (familyKey) queuedFamilyKeys.add(familyKey);
-    selectedProducts.push(productData);
-  }
-
-  const insertedProducts = await insertAutomationProducts(supabase, selectedProducts, {
-    batchSize: 9,
-    env,
+    return { ...feed, score };
   });
-  const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
 
-  return {
-    imports: selectedProducts
-      .filter((productData) => insertedBySlug.has(productData.slug))
-      .map((productData) => ({
-        name: productData.name,
-        category,
-        queued_whatsapp: 0,
-        queued_telegram: 0,
-      })),
-    parsedCount: parsedProducts.length,
-    existingCount,
-  };
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0];
 }
 
-async function loadExistingProductLinks(supabase, productLinks) {
-  const uniqueLinks = [...new Set((productLinks || []).filter(Boolean))];
-  if (!uniqueLinks.length) return new Set();
+// --- Feed parsing ---
 
-  const { data, error } = await supabase
-    .from('products')
-    .select('product_link')
-    .in('product_link', uniqueLinks);
+async function parseFeedFromAwin(env, feed) {
+  if (!feed) return [];
 
-  if (error) {
-    console.warn('[Magalu AutoBot] Falha ao consultar links existentes:', error.message);
-    return new Set();
+  const isGoogleJsonl = String(feed.datafeedFormat || '').toLowerCase().includes('google');
+
+  if (isGoogleJsonl) {
+    return await parseGoogleFeeds(env, feed);
   }
 
-  return new Set((data || []).map((item) => item.product_link).filter(Boolean));
+  // Fallback to standard AWIN CSV/TSV feed
+  return await parseStandardFeed(env, feed);
 }
 
-async function loadRecentMagaluFamilyKeys(supabase) {
-  const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await supabase
-    .from('products')
-    .select('name')
-    .eq('platform', 'magalu')
-    .gte('created_at', sinceIso)
-    .order('created_at', { ascending: false })
-    .limit(240);
+async function parseGoogleFeeds(env, feed) {
+  const awinToken = String(env.AWIN_API_TOKEN || '').trim();
+  const publisherId = String(env.AWIN_PUBLISHER_ID || '').trim();
 
-  if (error) {
-    console.warn('[Magalu AutoBot] Falha ao consultar familias recentes:', error.message);
-    return new Set();
+  // Download the enhanced JSONL feed
+  const feedUrl = `https://api.awin.com/publishers/${publisherId}/awinfeeds/download/${feed.advertiserId}-retail-${resolveLocale(feed.language)}.jsonl`;
+
+  const response = await fetchWithAuth(feedUrl, awinToken, MAGALU_FETCH_TIMEOUT_MS);
+  if (!response.ok) {
+    // Fallback to direct download URL
+    return await fetchAndParseCsv(env, feed.downloadUrl, MAGALU_FETCH_TIMEOUT_MS);
   }
 
-  return new Set((data || []).map((item) => buildMagaluFamilyKey(item.name)).filter(Boolean));
+  const jsonlText = await response.text();
+  if (!jsonlText.trim()) return await fetchAndParseCsv(env, feed.downloadUrl);
+
+  return parseJsonlProducts(jsonlText);
 }
 
-function resolveConfiguredCategories(categoryMap) {
-  return Object.keys(categoryMap);
-}
-
-function rotateCategories(categories, now = new Date()) {
-  const list = Array.isArray(categories) ? categories.filter(Boolean) : [];
-  if (list.length <= 1) return list;
-
-  const offset = Math.floor(now.getTime() / (1000 * 60 * 5)) % list.length;
-  return [...list.slice(offset), ...list.slice(0, offset)];
-}
-
-async function fetchPage(url) {
-  for (let attempt = 0; attempt < MAGALU_FETCH_RETRIES; attempt += 1) {
-    if (attempt > 0) {
-      const jitter = 2000 + Math.floor(Math.random() * 3000);
-      await new Promise((resolve) => setTimeout(resolve, jitter));
+async function parseStandardFeed(env, feed) {
+  try {
+    // Try gzip decompression if available
+    const response = await fetchWithTimeout(feed.downloadUrl, MAGALU_FETCH_TIMEOUT_MS, {
+      'Accept-Encoding': 'gzip',
+    });
+    if (!response.ok) {
+      console.warn('[Magalu] Feed direct download failed:', response.status);
+      return [];
     }
 
-    const headers = {
-      ...buildMagaluHeaders(MAGALU_USER_AGENTS[attempt % MAGALU_USER_AGENTS.length]),
-      'sec-ch-ua': '"Google Chrome";v="123", "Not:A-Brand";v="8", "Chromium";v="123"',
-      'sec-ch-ua-mobile': '?0',
-      'sec-ch-ua-platform': '"Windows"',
-      'sec-fetch-dest': 'document',
-      'sec-fetch-mode': 'navigate',
-      'sec-fetch-site': 'same-origin',
-      'sec-fetch-user': '?1',
+    const encoding = String(response.headers.get('content-encoding') || '').toLowerCase();
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    const isGzip = encoding.includes('gzip') || contentType.includes('gzip');
+
+    let text;
+    if (isGzip && typeof DecompressionStream !== 'undefined' && response.body) {
+      try {
+        const decompressed = response.body.pipeThrough(new DecompressionStream('gzip'));
+        text = await new Response(decompressed).text();
+      } catch {
+        text = await response.text();
+      }
+    } else {
+      text = await response.text();
+    }
+
+    return parseCsvProducts(text);
+  } catch (error) {
+    console.warn('[Magalu] Standard feed parse failed:', error.message);
+    return [];
+  }
+}
+
+async function fetchAndParseCsv(env, url, timeoutMs) {
+  try {
+    const response = await fetchWithTimeout(url, timeoutMs || 15000, {
+      'Accept-Encoding': 'gzip',
+    });
+    if (!response.ok) return [];
+
+    const text = await response.text();
+    return parseCsvProducts(text);
+  } catch (error) {
+    console.warn('[Magalu] CSV fallback fetch failed:', error.message);
+    return [];
+  }
+}
+
+function parseJsonlProducts(jsonlText) {
+  const lines = String(jsonlText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const products = [];
+
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed?.error) break;
+
+      const name = parsed?.product_basic?.title || '';
+      const price = parsePrice(parsed?.price?.sale_price || parsed?.price?.price || '');
+      const deepLink = parsed?.links?.tracking || parsed?.product_basic?.link || '';
+      const merchantUrl = parsed?.product_basic?.link || '';
+      const imageUrl = parsed?.media?.image_link || '';
+      const oldPrice = parsePrice(parsed?.price?.price || '');
+      const awProductId = parsed?.product_basic?.id || '';
+
+      if (!name || !deepLink || price <= 0) continue;
+
+      products.push({ name, price, oldPrice, deepLink, merchantUrl, imageUrl, awProductId });
+    } catch {
+      break;
+    }
+    if (products.length >= MAGALU_MAX_FEED_ROWS) break;
+  }
+
+  return products;
+}
+
+function parseCsvProducts(csvText) {
+  const rows = parseCsvRows(csvText);
+  if (rows.length <= 1) return [];
+
+  const [header, ...dataRows] = rows;
+  const map = buildProductColumnMap(header);
+  if (map.name < 0 || map.price < 0 || map.deepLink < 0) return [];
+
+  const products = [];
+  for (const row of dataRows.slice(0, MAGALU_MAX_FEED_ROWS)) {
+    const name = safeCell(row, map.name);
+    const price = parsePrice(safeCell(row, map.price));
+    const oldPrice = map.oldPrice >= 0 ? parsePrice(safeCell(row, map.oldPrice)) : 0;
+    const deepLink = safeCell(row, map.deepLink);
+    const merchantUrl = map.merchantUrl >= 0 ? safeCell(row, map.merchantUrl) : '';
+    const imageUrl = map.image >= 0 ? safeCell(row, map.image) : '';
+    const awProductId = map.awProductId >= 0 ? safeCell(row, map.awProductId) : '';
+
+    if (!name || !deepLink || price <= 0) continue;
+    if (containsBlockedKeyword(name)) continue;
+
+    products.push({ name, price, oldPrice, deepLink, merchantUrl, imageUrl, awProductId });
+  }
+
+  return products;
+}
+
+// --- Product processing ---
+
+async function processMagaluFeedRows(env, supabase, feedRows) {
+  const existingLinksSet = await loadExistingLinksBatch(supabase, feedRows.map((r) => r.deepLink));
+  const seenKeys = new Set();
+  const productsToInsert = [];
+
+  for (const row of feedRows) {
+    if (productsToInsert.length >= MAX_PRODUCTS_PER_RUN) break;
+
+    // Dedupe by name+price
+    const dedupeKey = `${normalizeForKey(row.name)}_${row.price.toFixed(2)}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
+
+    // Skip if already in DB
+    if (existingLinksSet.has(row.deepLink)) continue;
+
+    const image_url = await captureImageToR2(env, row.imageUrl || '').catch(() => row.imageUrl || '');
+
+    const category = inferMagaluCategory(row.name);
+
+    const product = {
+      name: row.name.trim().slice(0, 180),
+      slug: generateSlug(row.name),
+      image_url,
+      price: row.price,
+      old_price: row.oldPrice && row.oldPrice > row.price ? row.oldPrice : row.price * 1.15,
+      affiliate_url: row.deepLink,
+      product_link: row.merchantUrl || row.deepLink,
+      platform: MAGALU_PLATFORM,
+      category,
+      description: `Produto importado via catalogo Awin Magazine Luiza.`,
     };
 
-    try {
-      const response = await fetch(withCacheBust(url), {
-        headers,
-        signal: AbortSignal.timeout(MAGALU_FETCH_TIMEOUT_MS),
-      });
+    productsToInsert.push(product);
+  }
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+  if (!productsToInsert.length) {
+    return [];
+  }
 
-      const html = await response.text();
-      if (looksLikeBlockedMagaluHtml(html)) {
-        console.warn('[Magalu AutoBot] HTML bloqueado/sem cards detectado:', url);
-        continue;
-      }
+  const inserted = await insertAutomationProducts(supabase, productsToInsert, {
+    batchSize: 12,
+    env,
+  });
 
-      return html;
-    } catch (error) {
-      console.warn('[Magalu AutoBot] Erro ao buscar pagina:', url, error.message);
+  return inserted.map((item) => ({
+    name: item.name,
+    category: item.category,
+    price: item.price,
+  }));
+}
+
+async function loadExistingLinksBatch(supabase, links) {
+  const uniqueLinks = [...new Set(links.filter(Boolean))];
+  if (!uniqueLinks.length) return new Set();
+
+  // Break into chunks because Supabase IN clause has limits
+  const chunkSize = 100;
+  const result = new Set();
+
+  for (let i = 0; i < uniqueLinks.length; i += chunkSize) {
+    const chunk = uniqueLinks.slice(i, i + chunkSize);
+    const { data, error } = await supabase
+      .from('products')
+      .select('product_link')
+      .in('product_link', chunk);
+
+    if (!error && data) {
+      for (const row of data) result.add(row.product_link);
     }
   }
 
-  return null;
+  return result;
 }
 
-function extractMagaluPrices(text) {
-  const source = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!source) return { currentPrice: 0, oldPrice: 0 };
+function inferMagaluCategory(productName) {
+  const normalized = productName.toLowerCase();
 
-  const pixMatch = source.match(/ou\s*R\$\s*([\d.]+,\d{2})/i);
-  const fullMatches = Array.from(source.matchAll(/R\$\s*([\d.]+,\d{2})/gi))
-    .map((match) => parseBrazilianPrice(match[1]))
-    .filter((value, index, list) => Number.isFinite(value) && list.indexOf(value) === index);
-
-  const currentPrice = Number.isFinite(parseBrazilianPrice(pixMatch?.[1]))
-    ? parseBrazilianPrice(pixMatch?.[1])
-    : (fullMatches.length >= 2 ? fullMatches[1] : (fullMatches[0] || 0));
-
-  let oldPrice = fullMatches[0] || 0;
-  if (oldPrice > 0 && currentPrice > 0 && oldPrice < currentPrice) {
-    oldPrice = currentPrice;
+  for (const [category, keywords] of Object.entries(CATEGORY_MAP)) {
+    for (const kw of keywords) {
+      if (normalized.includes(kw.toLowerCase())) return category;
+    }
   }
 
-  return { currentPrice, oldPrice };
+  return normalizeCategory(inferCategoryFromText(productName) || null) || 'Eletronicos';
 }
 
-function parseBrazilianPrice(value) {
-  const normalized = String(value || '')
-    .replace(/[^\d,.-]/g, '')
-    .replace(/\.(?=\d{3}(?:\D|$))/g, '')
-    .replace(',', '.')
-    .trim();
+// --- Helpers ---
 
-  if (!normalized) return Number.NaN;
-  return Number.parseFloat(normalized);
-}
-
-function resolveMagaluImageUrl(value) {
-  const input = String(value || '').trim();
-  if (!input) return '';
-  return input.replace(/\/\d+x\d+\//i, '/800x800/');
-}
-
-function buildMagaluFamilyKey(value) {
-  const normalized = String(value || '')
+function normalizeHeader(value) {
+  return String(value || '')
+    .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+function normalizeForKey(value) {
+  return String(value || '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!normalized) return '';
-
-  const noiseTokens = new Set([
-    'de', 'da', 'do', 'dos', 'das', 'para', 'com', 'sem', 'e', 'em', 'no', 'na',
-    'plus', 'kit', 'bomba', 'ar', 'azul', 'rosa', 'preto', 'preta', 'branco', 'branca',
-    'oficial', 'pro', 'ii', 'iii', 'iv', 'mini', 'max', 'masculino', 'feminino',
-    'infantil', 'slick', 'society', 'campo', 'futsal', 'volei', 'treino',
-    'resistencia', 'resistencias', 'elastico', 'elasticos', 'faixa', 'faixas',
-  ]);
-
-  return normalized
-    .split(' ')
-    .filter((token) => token.length >= 3)
-    .filter((token) => !noiseTokens.has(token))
-    .filter((token) => !/^\d+$/.test(token))
-    .slice(0, 3)
-    .join('-');
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 50);
 }
 
-function extractMagaluProducts($, category, seenLinks = new Set(), remaining = MAX_CANDIDATES_PER_CATEGORY) {
-  const parsedProducts = [];
-  const selectors = [
-    'a[data-testid="product-card-container"]',
-    'a.sc-cYxjnA',
-    'a[href*="/p/"]',
-  ];
-
-  for (const selector of selectors) {
-    $(selector).each((_, el) => {
-      if (parsedProducts.length >= remaining) return false;
-
-      const href = $(el).attr('href');
-      const title =
-        $(el).find('h2').first().text().trim() ||
-        $(el).attr('title')?.trim() ||
-        $(el).find('img').attr('alt')?.trim() ||
-        '';
-      const imageUrl = resolveMagaluImageUrl(
-        $(el).find('img').attr('src') ||
-        $(el).find('img').attr('data-src') ||
-        extractFirstSrcFromSrcset($(el).find('img').attr('srcset')) ||
-        extractFirstSrcFromSrcset($(el).find('source').attr('srcset')) ||
-        '',
-      );
-      const priceText = $(el).text().replace(/\s+/g, ' ').trim();
-      const { currentPrice, oldPrice } = extractMagaluPrices(priceText);
-
-      if (!title || !href || !imageUrl || currentPrice <= 0) return;
-
-      const fullLink = href.startsWith('http') ? href : `https://www.magazinevoce.com.br${href}`;
-      if (!/\/p\//i.test(fullLink)) return;
-      if (seenLinks.has(fullLink)) return;
-
-      seenLinks.add(fullLink);
-      parsedProducts.push({
-        name: title.slice(0, 180),
-        slug: generateSlug(title),
-        image_url: imageUrl,
-        price: currentPrice,
-        old_price: oldPrice > 0 ? oldPrice : Number.parseFloat((currentPrice * 1.18).toFixed(2)),
-        affiliate_url: fullLink,
-        product_link: fullLink,
-        platform: 'magalu',
-        category,
-        description: `Oferta importada automaticamente da vitrine Magalu em ${category}.`,
-      });
-    });
-
-    if (parsedProducts.length > 0) break;
+function findHeaderIndex(headers, candidates) {
+  for (const c of candidates) {
+    const idx = headers.indexOf(c);
+    if (idx >= 0) return idx;
   }
-
-  return parsedProducts;
+  return -1;
 }
 
-function buildMagaluPageCandidates(pageUrl, startingPage = 1, pageBudget = MAX_PAGES_PER_CATEGORY) {
-  const candidates = [];
-  const safeStartPage = resolveMagaluStartingPage(startingPage);
-  const safeBudget = Math.max(1, Math.min(MAX_PAGES_PER_CATEGORY, Number(pageBudget) || 1));
-
-  for (let offset = 0; offset < safeBudget; offset += 1) {
-    const page = safeStartPage + offset > MAGALU_MAX_SEARCH_PAGE
-      ? ((safeStartPage + offset - 1) % MAGALU_MAX_SEARCH_PAGE) + 1
-      : safeStartPage + offset;
-    candidates.push(buildMagaluPageUrl(pageUrl, page));
-  }
-
-  if (safeStartPage > 1) {
-    for (let offset = 0; offset < MAGALU_FRESH_FALLBACK_PAGES; offset += 1) {
-      candidates.push(buildMagaluPageUrl(pageUrl, 1 + offset));
-    }
-  }
-
-  return [...new Set(candidates)];
-}
-
-function resolveMagaluStartingPage(value) {
-  return Math.max(1, Math.min(MAGALU_MAX_SEARCH_PAGE, Number(value) || 1));
-}
-
-function resolveNextMagaluPage(startingPage) {
-  if (startingPage >= MAGALU_MAX_SEARCH_PAGE) return 1;
-  return Math.min(MAGALU_MAX_SEARCH_PAGE, startingPage + MAX_PAGES_PER_CATEGORY);
-}
-
-function buildMagaluPageUrl(pageUrl, page) {
-  try {
-    const target = new URL(pageUrl);
-    if (page > 1) target.searchParams.set('page', String(page));
-    else target.searchParams.delete('page');
-    return target.toString();
-  } catch (_error) {
-    return page === 1 ? pageUrl : `${pageUrl}${pageUrl.includes('?') ? '&' : '?'}page=${page}`;
-  }
-}
-
-function extractFirstSrcFromSrcset(value) {
-  const source = String(value || '').trim();
-  if (!source) return '';
-  return source.split(',')[0]?.trim().split(/\s+/)[0] || '';
-}
-
-function buildMagaluHeaders(userAgent) {
+function buildProductColumnMap(headerRow) {
+  const h = (headerRow || []).map(normalizeHeader);
   return {
-    'User-Agent': userAgent,
-    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-    'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
-    'Cache-Control': 'no-cache',
-    Pragma: 'no-cache',
-    Referer: 'https://www.google.com/',
-    'Upgrade-Insecure-Requests': '1',
+    name: findHeaderIndex(h, ['product_name', 'productname', 'name', 'title']),
+    price: findHeaderIndex(h, ['search_price', 'price', 'merchant_price', 'current_price']),
+    oldPrice: findHeaderIndex(h, ['rrp_price', 'recommended_price', 'retail_price', 'original_price', 'was_price']),
+    deepLink: findHeaderIndex(h, ['aw_deep_link', 'deep_link', 'merchant_deep_link', 'product_url', 'url']),
+    merchantUrl: findHeaderIndex(h, ['merchant_deep_link', 'product_url', 'merchant_url', 'url']),
+    image: findHeaderIndex(h, ['aw_image_url', 'image_url', 'merchant_image_url', 'image', 'imageurl']),
+    awProductId: findHeaderIndex(h, ['aw_product_id', 'product_id', 'awproductid', 'sku']),
+    currency: findHeaderIndex(h, ['currency', 'currency_code']),
   };
 }
 
-function withCacheBust(url) {
-  const target = new URL(url);
-  target.searchParams.set('_rb', `${Date.now()}${Math.random().toString(36).slice(2, 6)}`);
-  return target.toString();
+function safeCell(row, index) {
+  if (index < 0 || index >= row.length) return '';
+  return String(row[index] || '').trim();
 }
 
-function looksLikeBlockedMagaluHtml(html) {
-  const lower = String(html || '').toLowerCase();
-  if (!lower) return true;
-  if (lower.includes('access denied') || lower.includes('forbidden') || lower.includes('captcha')) return true;
+function parsePrice(value) {
+  const digits = String(value || '').replace(/[^\d,.-]/g, '');
+  if (!digits) return 0;
+  if (digits.includes(',') && digits.includes('.')) return Number.parseFloat(digits.replace(/\./g, '').replace(',', '.'));
+  if (digits.includes(',')) return Number.parseFloat(digits.replace(',', '.'));
+  return Number.parseFloat(digits) || 0;
+}
 
-  return !(
-    lower.includes('product-card-container') ||
-    lower.includes('/magazineredebrasiloferta/') ||
-    lower.includes('sc-cyxjna')
-  );
+function parseCsvRows(raw) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    const next = raw[i + 1];
+
+    if (ch === '"') {
+      if (inQuotes && next === '"') { cell += '"'; i++; } else { inQuotes = !inQuotes; }
+      continue;
+    }
+    if (ch === ',' && !inQuotes) { row.push(cell.trim()); cell = ''; continue; }
+    if ((ch === '\n' || ch === '\r') && !inQuotes) {
+      if (ch === '\r' && next === '\n') i++;
+      row.push(cell.trim());
+      rows.push(row.map((v) => v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1).replace(/""/g, '"').trim() : v.trim()));
+      row = []; cell = '';
+      continue;
+    }
+    cell += ch;
+  }
+
+  if (cell.length || row.length) {
+    row.push(cell.trim());
+    rows.push(row.map((v) => v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1).replace(/""/g, '"').trim() : v.trim()));
+  }
+
+  return rows.filter((r) => r.some((v) => String(v || '').trim().length));
 }
 
 function generateSlug(text) {
-  return (
-    String(text || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-      .slice(0, 80) || CATEGORY_DEFAULT.toLowerCase()
-  ) + `-${Math.random().toString(36).slice(2, 7)}`;
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 80) + '-' + Math.random().toString(36).slice(2, 7);
 }
 
-async function persistMagaluProgress(supabase, { currentPage, lastRunIso }) {
-  const payload = {
-    current_page: resolveMagaluStartingPage(currentPage),
-    last_run: lastRunIso,
-  };
+function containsBlockedKeyword(text) {
+  const normalized = normalizeForKey(text);
+  return BLOCKED_KEYWORDS.some((kw) => normalized.includes(normalizeForKey(kw)));
+}
 
-  const updateResult = await supabase
+function normalizeForMatch(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function resolveLocale(language) {
+  const l = String(language || '').toLowerCase();
+  if (l.includes('portugu')) return 'pt_BR';
+  if (l.includes('english')) return 'en_BR';
+  return 'pt_BR';
+}
+
+function fetchWithTimeout(url, timeoutMs, headers = {}) {
+  return fetch(url, {
+    headers,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
+function fetchWithAuth(url, token, timeoutMs) {
+  return fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/x-ndjson,application/json,text/plain',
+    },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
+async function updateMagaluConfig(supabase, updates) {
+  await supabase
     .from('automation_settings')
-    .update(payload)
-    .eq('id', 'magalu_bot')
-    .select('id,current_page,last_run')
-    .maybeSingle();
-
-  if (!updateResult.error && updateResult.data) {
-    return updateResult.data;
-  }
-
-  const upsertResult = await supabase
-    .from('automation_settings')
-    .upsert([{ id: 'magalu_bot', ...payload }], { onConflict: 'id' })
-    .select('id,current_page,last_run')
-    .maybeSingle();
-
-  if (!upsertResult.error && upsertResult.data) {
-    return upsertResult.data;
-  }
-
-  throw updateResult.error || upsertResult.error || new Error('Falha ao persistir progresso da Magalu.');
+    .upsert([{ id: 'magalu_bot', ...updates }], { onConflict: 'id' });
 }
 
 function verifyCronSecret(request, env) {
@@ -579,8 +550,5 @@ function verifyCronSecret(request, env) {
 }
 
 function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 }
