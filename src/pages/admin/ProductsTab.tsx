@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { Product } from '@/src/types';
 import {
@@ -20,7 +20,41 @@ interface ProductsTabProps {
   onImportHandled?: () => void;
 }
 
+type ImportBucket = 'shopee' | 'magalu' | 'amazon' | 'awin';
+
 const REQUEST_TIMEOUT_MS = 15000;
+const IMPORT_BOARD_LIMIT = 120;
+const IMPORT_BOARD_COLUMNS: Array<{
+  key: ImportBucket;
+  title: string;
+  subtitle: string;
+  accent: string;
+}> = [
+  {
+    key: 'shopee',
+    title: 'Shopee',
+    subtitle: 'API oficial',
+    accent: 'border-sky-200 bg-sky-50 text-sky-700',
+  },
+  {
+    key: 'magalu',
+    title: 'Magalu',
+    subtitle: 'Magazine Você',
+    accent: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  },
+  {
+    key: 'amazon',
+    title: 'Amazon',
+    subtitle: 'Scraping controlado',
+    accent: 'border-amber-200 bg-amber-50 text-amber-700',
+  },
+  {
+    key: 'awin',
+    title: 'Lojas do AWIN',
+    subtitle: 'C&A, Sam\'s Club e outras',
+    accent: 'border-violet-200 bg-violet-50 text-violet-700',
+  },
+];
 
 async function queryWithTimeout<T>(promise: Promise<T>, ms: number, message: string) {
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -79,9 +113,75 @@ const compressImage = (file: File): Promise<Blob> =>
     reader.onerror = (error) => reject(error);
   });
 
+function normalizePlatformKey(value?: string | null) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function getImportBucket(product?: Partial<Product> | null): ImportBucket | null {
+  const sourceNetwork = normalizePlatformKey(product?.source_network);
+  const platform = normalizePlatformKey(product?.platform);
+
+  if (sourceNetwork === 'awin') return 'awin';
+  if (platform.includes('shopee')) return 'shopee';
+  if (platform.includes('magalu') || platform.includes('magazine luiza') || platform.includes('magazinevoce')) return 'magalu';
+  if (platform.includes('amazon')) return 'amazon';
+  if (platform) return 'awin';
+  return null;
+}
+
+function formatAwinName(product?: Partial<Product> | null) {
+  const name = String(product?.name || '').trim();
+  const store = String(product?.platform || '').trim();
+  if (!name || !store) return name;
+
+  const normalizedName = normalizePlatformKey(name);
+  const normalizedStore = normalizePlatformKey(store);
+  if (
+    normalizedName === normalizedStore ||
+    normalizedName.startsWith(`${normalizedStore} -`) ||
+    normalizedName.startsWith(`${normalizedStore} `)
+  ) {
+    return name;
+  }
+
+  return `${store} - ${name}`;
+}
+
+function getProductDisplayName(product?: Partial<Product> | null) {
+  return getImportBucket(product) === 'awin' ? formatAwinName(product) : String(product?.name || '');
+}
+
+function getProductSourceLabel(product?: Partial<Product> | null) {
+  const bucket = getImportBucket(product);
+  if (bucket === 'shopee') return 'Shopee';
+  if (bucket === 'magalu') return 'Magalu';
+  if (bucket === 'amazon') return 'Amazon';
+  if (bucket === 'awin') {
+    return `AWIN • ${String(product?.platform || 'Loja parceira')}`;
+  }
+  return String(product?.platform || '').trim() || 'Sem plataforma';
+}
+
+function formatProductMoment(value?: string | null) {
+  if (!value) return 'Sem data';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sem data';
+  return date.toLocaleString('pt-BR', {
+    timeZone: 'America/Fortaleza',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+}
+
 export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [boardProducts, setBoardProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [boardLoading, setBoardLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -97,6 +197,15 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
   useEffect(() => {
     fetchProducts();
   }, [currentPage, debouncedSearchTerm]);
+
+  useEffect(() => {
+    if (debouncedSearchTerm) {
+      setBoardProducts([]);
+      setBoardLoading(false);
+      return;
+    }
+    fetchImportBoard();
+  }, [debouncedSearchTerm]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -162,6 +271,30 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       if (requestRef.current.id === id) {
         setLoading(false);
       }
+    }
+  }
+
+  async function fetchImportBoard() {
+    setBoardLoading(true);
+    try {
+      const headers = await getAdminAuthHeaders();
+      const response = await queryWithTimeout(
+        fetch(`/api/admin-products?page=1&limit=${IMPORT_BOARD_LIMIT}&search=`, {
+          headers,
+        }),
+        REQUEST_TIMEOUT_MS,
+        'A consulta do mural de importações demorou demais.',
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'Erro ao carregar mural de importações.');
+
+      const data = Array.isArray(payload?.data) ? payload.data : [];
+      setBoardProducts(data);
+    } catch (error) {
+      console.error(error);
+      setBoardProducts([]);
+    } finally {
+      setBoardLoading(false);
     }
   }
 
@@ -298,6 +431,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       setEditingProduct(null);
       setCurrentPage(1);
       await fetchProducts();
+      await fetchImportBoard();
     } catch (err: any) {
       alert('Erro ao salvar produto: ' + (err.message || 'Erro desconhecido'));
     } finally {
@@ -312,6 +446,7 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
       if (error) throw error;
       await fetch('/api/invalidate-products-cache', { method: 'POST' }).catch(() => {});
       await fetchProducts();
+      await fetchImportBoard();
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message);
     }
@@ -319,6 +454,22 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const filteredProducts = products;
+  const boardColumns = useMemo(() => {
+    const grouped: Record<ImportBucket, Product[]> = {
+      shopee: [],
+      magalu: [],
+      amazon: [],
+      awin: [],
+    };
+
+    for (const product of boardProducts) {
+      const bucket = getImportBucket(product);
+      if (!bucket) continue;
+      grouped[bucket].push(product);
+    }
+
+    return grouped;
+  }, [boardProducts]);
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -354,6 +505,94 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
         </button>
       </div>
 
+      {!debouncedSearchTerm && (
+        <div className="ui-card p-4 md:p-5">
+          <div className="flex flex-col gap-2 border-b border-[#efefef] pb-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Mural de importações</div>
+              <h2 className="mt-1 text-lg font-semibold text-slate-900">Produtos recentes separados por bot minerador</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                AWIN aparece consolidada em uma coluna única, mas com o nome do produto prefixado pela loja.
+              </p>
+            </div>
+            <div className="text-xs text-slate-500">
+              {boardLoading ? 'Atualizando mural...' : `Base recente com até ${boardProducts.length} produtos`}
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+            {IMPORT_BOARD_COLUMNS.map((column) => {
+              const columnProducts = boardColumns[column.key] || [];
+              return (
+                <div key={column.key} className="rounded-2xl border border-[#ececec] bg-[#fafafa]">
+                  <div className="flex items-center justify-between gap-3 border-b border-[#ececec] px-4 py-3">
+                    <div>
+                      <div className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.15em] ${column.accent}`}>
+                        {column.title}
+                      </div>
+                      <div className="mt-2 text-xs text-slate-500">{column.subtitle}</div>
+                    </div>
+                    <div className="rounded-xl border border-[#e6e6e6] bg-white px-3 py-2 text-right">
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">No mural</div>
+                      <div className="text-sm font-semibold text-slate-900">{columnProducts.length}</div>
+                    </div>
+                  </div>
+
+                  <div className="max-h-[780px] overflow-y-auto p-3">
+                    {boardLoading && columnProducts.length === 0 ? (
+                      <div className="flex items-center justify-center py-10 text-slate-500">
+                        <Loader2 className="animate-spin" size={18} />
+                      </div>
+                    ) : columnProducts.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#dddddd] bg-white px-4 py-6 text-center text-xs text-slate-500">
+                        Nada recente por aqui ainda.
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {columnProducts.slice(0, 16).map((product) => (
+                          <button
+                            key={`${column.key}-${product.id}`}
+                            type="button"
+                            onClick={() => openProductEditor(product)}
+                            className="w-full rounded-xl border border-[#ececec] bg-white p-3 text-left transition hover:border-slate-300 hover:bg-[#fcfcfc]"
+                          >
+                            <div className="flex items-start gap-3">
+                              <img
+                                src={product.image_url}
+                                className="h-14 w-14 rounded-lg border border-[#ececec] object-cover"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="line-clamp-2 text-sm font-semibold text-slate-900">
+                                  {getProductDisplayName(product)}
+                                </div>
+                                <div className="mt-1 text-[11px] font-medium text-slate-500">
+                                  {getProductSourceLabel(product)}
+                                </div>
+                                <div className="mt-2 flex items-center justify-between gap-2">
+                                  <span className="inline-flex rounded-md border border-[#dce8ff] bg-[#eff5ff] px-2 py-1 text-[10px] font-semibold text-blue-700">
+                                    {product.category || 'Geral'}
+                                  </span>
+                                  <span className="text-sm font-semibold text-slate-900">
+                                    R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                  </span>
+                                </div>
+                                <div className="mt-2 text-[11px] text-slate-400">
+                                  Importado em {formatProductMoment(product.created_at)}
+                                </div>
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="ui-card overflow-hidden">
         {errorMessage && (
           <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700 flex items-center justify-between gap-2">
@@ -384,8 +623,8 @@ export function ProductsTab({ importData, onImportHandled }: ProductsTabProps) {
                     <div className="flex items-center gap-3">
                       <img src={product.image_url} className="h-11 w-11 rounded-md border border-[#ececec] object-cover" />
                       <div>
-                        <div className="text-sm font-semibold text-slate-900 line-clamp-1">{product.name}</div>
-                        <div className="text-[11px] text-slate-500 capitalize">{product.platform}</div>
+                        <div className="text-sm font-semibold text-slate-900 line-clamp-1">{getProductDisplayName(product)}</div>
+                        <div className="text-[11px] text-slate-500">{getProductSourceLabel(product)}</div>
                       </div>
                     </div>
                   </td>

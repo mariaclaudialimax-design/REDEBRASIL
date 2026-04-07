@@ -185,7 +185,7 @@ export async function onRequestPost(context) {
           const currency = map.currency >= 0 ? safeCell(row, map.currency) : 'BRL';
           const awProductId = map.awProductId >= 0 ? safeCell(row, map.awProductId) : '';
           const merchantProductId = map.merchantProductId >= 0 ? safeCell(row, map.merchantProductId) : '';
-          const sanitizedName = sanitizeAwinText(name);
+          const sanitizedName = buildAwinDisplayName(advertiser.platform || advertiser.name, name);
           if (!sanitizedName || !deepLink || !price) continue;
           if (containsBlockedKeyword(`${sanitizedName} ${safeCell(row, map.deepLink)}`, blockedKeywords)) continue;
 
@@ -959,6 +959,25 @@ function sanitizeAwinText(value) {
   return fixMojibake(decodeHtmlEntities(value))
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function buildAwinDisplayName(storeName, productName) {
+  const cleanStore = sanitizeAwinText(storeName || '');
+  const cleanProduct = sanitizeAwinText(productName || '');
+  if (!cleanProduct) return '';
+  if (!cleanStore) return cleanProduct;
+
+  const normalizedStore = normalizeForMatch(cleanStore);
+  const normalizedProduct = normalizeForMatch(cleanProduct);
+  if (
+    normalizedProduct === normalizedStore ||
+    normalizedProduct.startsWith(`${normalizedStore} -`) ||
+    normalizedProduct.startsWith(`${normalizedStore} `)
+  ) {
+    return cleanProduct;
+  }
+
+  return `${cleanStore} - ${cleanProduct}`;
 }
 
 function normalizeForMatch(value) {

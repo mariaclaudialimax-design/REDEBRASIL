@@ -16,6 +16,7 @@ function matchesSearch(item, search) {
     item?.name,
     item?.category,
     item?.platform,
+    item?.source_network,
     item?.coupon_code,
   ].filter(Boolean).join(' '));
   return haystack.includes(normalizeText(search));
