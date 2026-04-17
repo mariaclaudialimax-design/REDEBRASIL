@@ -6,6 +6,7 @@ create table if not exists public.whatsapp_dispatch_queue (
   product_id text not null,
   product_slug text null,
   category_slug text null,
+  product_signature text null,
   status text not null default 'pending',
   available_after timestamptz not null default timezone('utc', now()),
   last_attempt_at timestamptz null,
@@ -21,6 +22,10 @@ create table if not exists public.whatsapp_dispatch_queue (
 
 create unique index if not exists whatsapp_dispatch_queue_target_product_key
   on public.whatsapp_dispatch_queue (channel, target_ref, product_id);
+
+create unique index if not exists whatsapp_dispatch_queue_target_signature_key
+  on public.whatsapp_dispatch_queue (channel, target_ref, product_signature)
+  where product_signature is not null and product_signature <> '';
 
 create index if not exists whatsapp_dispatch_queue_status_available_idx
   on public.whatsapp_dispatch_queue (status, available_after, created_at);

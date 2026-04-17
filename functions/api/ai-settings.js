@@ -1,88 +1,57 @@
-const REQUEST_TIMEOUT_MS = 15000;
 
-function json(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
+import { json } from './_email-audience.js';
 
-async function fetchWithTimeout(url, init, timeoutMs = REQUEST_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+export async function onRequestGet(context) {
+  const { env } = context;
+  const db = env.DB;
+  if (!db) return json({ error: 'DB connection missing' }, 500);
+
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
+    const settings = await db.prepare('SELECT ai_correct_titles, ai_auto_category, ai_caption_jokes, ai_eco_mode FROM settings WHERE id = ?').bind('global').first();
+    return json({ success: true, settings: settings || {} });
+  } catch (err) {
+    return json({ error: err.message }, 500);
   }
-}
-
-function extractMissingColumns(raw = '') {
-  const message = String(raw || '');
-  const matches = Array.from(message.matchAll(/Could not find the '([^']+)' column/g));
-  return Array.from(new Set(matches.map((m) => m[1]).filter(Boolean)));
 }
 
 export async function onRequestPost(context) {
   try {
     const { env, request } = context;
+    const db = env.DB;
+    if (!db) return json({ error: 'DB connection missing' }, 500);
+
     const body = await request.json();
 
     const fields = {
-      ai_correct_titles: !!body?.ai_correct_titles,
-      ai_auto_category: !!body?.ai_auto_category,
-      ai_caption_jokes: !!body?.ai_caption_jokes,
-      ai_eco_mode: !!body?.ai_eco_mode,
+      ai_correct_titles: body?.ai_correct_titles ? 1 : 0,
+      ai_auto_category: body?.ai_auto_category ? 1 : 0,
+      ai_caption_jokes: body?.ai_caption_jokes ? 1 : 0,
+      ai_eco_mode: body?.ai_eco_mode ? 1 : 0,
     };
 
-    const serviceKey =
-      env.SUPABASE_SERVICE_KEY ||
-      env.SUPABASE_SERVICE_ROLE_KEY ||
-      env.SUPABASE_ANON_KEY;
+    const sql = `
+        INSERT INTO settings (id, ai_correct_titles, ai_auto_category, ai_caption_jokes, ai_eco_mode)
+        VALUES ('global', ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET 
+            ai_correct_titles = excluded.ai_correct_titles,
+            ai_auto_category = excluded.ai_auto_category,
+            ai_caption_jokes = excluded.ai_caption_jokes,
+            ai_eco_mode = excluded.ai_eco_mode,
+            updated_at = CURRENT_TIMESTAMP
+    `;
 
-    if (!env.SUPABASE_URL || !serviceKey) {
-      return json({ error: 'SUPABASE_URL/SUPABASE_SERVICE_KEY não configurados.' }, 500);
-    }
-
-    const baseUrl = `${env.SUPABASE_URL}/rest/v1/settings?on_conflict=id`;
-    const headers = {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=representation',
-    };
-
-    // Salva tudo em uma única operação para evitar falhas intermitentes por campo.
-    const response = await fetchWithTimeout(baseUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ id: 'global', ...fields }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      const missingColumns = extractMissingColumns(errText);
-      if (missingColumns.length > 0) {
-        return json({
-          success: true,
-          saved: {},
-          missing_columns: missingColumns,
-        });
-      }
-      return json({ error: errText || 'Falha ao salvar automação IA.' }, 500);
-    }
+    await db.prepare(sql).bind(
+        fields.ai_correct_titles,
+        fields.ai_auto_category,
+        fields.ai_caption_jokes,
+        fields.ai_eco_mode
+    ).run();
 
     return json({
       success: true,
-      saved: fields,
-      missing_columns: [],
+      saved: fields
     });
-  } catch (error) {
-    const message = String(error?.message || '');
-    if (message.toLowerCase().includes('abort')) {
-      return json({ error: 'Timeout ao salvar configuração IA.' }, 504);
-    }
-    return json({ error: message || 'Erro interno ao salvar configuração IA.' }, 500);
+  } catch (err) {
+    return json({ error: err?.message || 'Erro interno ao salvar configuração IA no D1.' }, 500);
   }
 }
-

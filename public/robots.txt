@@ -1,9 +1,10 @@
-Sitemap: https://redebrasilofertas.com.br/sitemap.xml
-
 User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /perfil
 Disallow: /admin
+Disallow: /*?search=
+Disallow: /*?filter=
+Disallow: /*?sort=
 
-Crawl-delay: 1
+Sitemap: https://redebrasilofertas.com.br/sitemap.xml

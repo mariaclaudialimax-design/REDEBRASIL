@@ -18,14 +18,31 @@ export default defineConfig(({mode}) => {
       sourcemap: false,
       rollupOptions: {
         output: {
-          manualChunks: {
-            'vendor-router': ['react-router-dom'],
-            'vendor-supabase': ['@supabase/supabase-js'],
-            'vendor-motion': ['motion'],
-            'vendor-icons': ['lucide-react'],
+          manualChunks(id) {
+            if (!id.includes('node_modules')) {
+              if (id.includes('/src/pages/admin/') || id.includes('/src/pages/AdminDashboard')) {
+                const marker = '/src/pages/';
+                const rel = id.includes(marker) ? id.split(marker)[1] : id;
+                const safe = rel
+                  .replace(/\.(t|j)sx?$/i, '')
+                  .replace(/[\\/]+/g, '-')
+                  .replace(/[^a-zA-Z0-9-_]+/g, '-')
+                  .replace(/-+/g, '-')
+                  .replace(/^-|-$/g, '')
+                  .toLowerCase();
+                return `admin-${safe || 'pages'}`;
+              }
+              return undefined;
+            }
+            if (id.includes('motion')) return 'vendor-motion';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('swr')) return 'vendor-data';
+            if (id.includes('date-fns') || id.includes('clsx') || id.includes('zod')) return 'vendor-utils';
+            return undefined;
           },
         },
       },
+      chunkSizeWarningLimit: 700,
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

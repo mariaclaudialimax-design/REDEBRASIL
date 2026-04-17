@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { supabase } from '@/src/lib/supabase';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+
 import { Product } from '@/src/types';
 import { trackEvent } from '@/src/lib/tracking';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle, ChevronRight, Share2 } from 'lucide-react';
+import { CheckCircle, ChevronRight, Share2, Copy } from 'lucide-react';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { resolveImageUrl } from '@/src/lib/imageUrl';
+import { getCanonicalCategory, getCategorySlug, getDisplayCategory } from '@/src/lib/categories';
+import { getRelatedCategoryLinks } from '@/src/lib/organicSeo';
 
 function titleCaseStore(value: string | null | undefined) {
   const normalized = String(value || '').trim().toLowerCase();
@@ -26,11 +28,7 @@ function titleCaseStore(value: string | null | undefined) {
 function cleanProductDescription(value: string | null | undefined) {
   const text = String(value || '').replace(/\s+/g, ' ').trim();
   if (!text) return '';
-  const blocked = new Set([
-    'Oferta importada automaticamente pelo Robô Rede Brasil.',
-    'Oferta publicada na Rede Brasil Ofertas.',
-  ]);
-  return blocked.has(text) ? '' : text;
+  return text;
 }
 
 function trimDescription(value: string, maxLength = 158) {
@@ -38,11 +36,12 @@ function trimDescription(value: string, maxLength = 158) {
   if (text.length <= maxLength) return text;
   const trimmed = text.slice(0, maxLength - 1);
   const safe = trimmed.slice(0, Math.max(0, trimmed.lastIndexOf(' '))).trim();
-  return `${safe || trimmed}…`;
+  return `${safe || trimmed}...`;
 }
 
 export function ProductDetail() {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const [product, setProduct] = useState<Product | null>(null);
@@ -53,128 +52,145 @@ export function ProductDetail() {
 
   const highlightItems = useMemo(() => {
     if (!product) return [];
-
-    const normalize = (value: string) =>
-      value
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim();
-
-    const genericLegacy = new Set([
-      'melhor preco do ano',
-      'oferta por tempo limitado',
-      'entrega rapida',
-    ]);
-
-    const cleanedFromDb = (product.bullet_points || [])
-      .map((item) => String(item || '').trim())
-      .filter(Boolean)
-      .filter((item) => !genericLegacy.has(normalize(item)));
-
     const generated: string[] = [];
-
     if (product.old_price > product.price) {
       const off = Math.round((1 - product.price / product.old_price) * 100);
       if (off > 0) generated.push(`Economia de ${off}% em relação ao preço anterior`);
     }
-
-    if (product.coupon_code) {
-      generated.push(`Cupom disponível: ${product.coupon_code}`);
-    }
-
-    if (product.platform) {
-      generated.push(`Loja parceira: ${String(product.platform).toUpperCase()}`);
-    }
-
-    if (product.category) {
-      generated.push(`Categoria: ${product.category}`);
-    }
-
-    const seen = new Set<string>();
-    const merged = [...cleanedFromDb, ...generated].filter((item) => {
-      const key = normalize(item);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-
-    return merged.slice(0, 4);
+    if (product.coupon_code) generated.push(`Cupom disponível: ${product.coupon_code}`);
+    if (product.platform) generated.push(`Loja parceira: ${String(product.platform).toUpperCase()}`);
+    return generated.slice(0, 4);
   }, [product]);
 
   useEffect(() => {
     async function fetchProduct() {
       if (!slug) return;
+      const pid = new URLSearchParams(location.search).get('pid')?.trim() || '';
+      try {
+        let res = await fetch(`/api/products?slug=${slug}&single=true`);
+        let json = await res.json();
+        let data = json?.data || json;
+        
+        if (!res.ok || !data || !data.id) {
+           res = await fetch(`/api/products?id=${slug}&single=true`);
+           json = await res.json();
+           data = json?.data || json;
+        }
 
-      const { data, error } = await supabase.from('products').select('*').eq('slug', slug).single();
+        if ((!res.ok || !data || !data.id) && pid) {
+           res = await fetch(`/api/products?id=${encodeURIComponent(pid)}&single=true`);
+           json = await res.json();
+           data = json?.data || json;
+        }
+        
+        if (!res.ok || !data || !data.id) {
+          navigate('/', { replace: true });
+          return;
+        }
 
-      if (error || !data) {
-        navigate('/');
-        return;
+        setProduct(data);
+        setLoading(false);
+
+        const relRes = await fetch(`/api/products?category=${encodeURIComponent(data.category)}&neq_id=${data.id}&limit=6`);
+        const relJson = await relRes.json();
+        if (relRes.ok && relJson.data) setRelatedProducts(relJson.data);
+
+        trackEvent('view_product', { product_id: data.id, value: data.price });
+      } catch (e) {
+        navigate('/', { replace: true });
       }
-
-      setProduct(data as Product);
-      setLoading(false);
-
-      const { data: related } = await supabase
-        .from('products')
-        .select('*')
-        .neq('id', data.id)
-        .order('created_at', { ascending: false })
-        .limit(6);
-      if (related) setRelatedProducts(related);
-
-      trackEvent({ product: data, event_type: 'view' });
     }
-
     fetchProduct();
-  }, [slug, navigate]);
+  }, [slug, location.search, navigate]);
 
   const seoData = useMemo(() => {
     if (!product) return null;
-
-    const discount = product.old_price > product.price ? Math.round((1 - product.price / product.old_price) * 100) : 0;
-    const discountSuffix = discount > 0 ? ` | ${discount}% OFF` : '';
     const priceStr = product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
-    const canonicalUrl = `${window.location.origin}/${product.slug || product.id}`;
-    const imageUrl = resolveImageUrl(product.image_url);
     const storeName = titleCaseStore(product.platform);
-    const cleanDbDescription = cleanProductDescription(product.description);
-    const generatedDescription = trimDescription(
-      [
-        `${product.name} por R$ ${priceStr}.`,
-        discount > 0 ? `Aproveite ${discount}% OFF.` : '',
-        storeName ? `Oferta na ${storeName}.` : '',
-        product.category ? `${product.category} em destaque.` : '',
-        product.coupon_code ? `Cupom: ${product.coupon_code}.` : '',
-        'Compare e aproveite enquanto estiver disponível.',
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .trim(),
-    );
-
     return {
-      title: `${product.name} por R$ ${priceStr}${discountSuffix} | ${storeName || 'Rede Brasil Ofertas'}`,
-      description: cleanDbDescription ? trimDescription(cleanDbDescription) : generatedDescription,
-      image: imageUrl,
-      url: canonicalUrl,
-      storeName,
+      title: String(product.seo_title || '').trim() || `${product.name} por R$ ${priceStr} | ${storeName || 'Rede Brasil'}`,
+      description:
+        String(product.seo_description || '').trim() ||
+        trimDescription(cleanProductDescription(product.description)) ||
+        product.name,
+      image: resolveImageUrl(product.image_url),
+      url: `${window.location.origin}/${product.slug || product.id}`,
     };
   }, [product]);
 
-  function handleBuyClick() {
-    if (!product) return;
-    trackEvent({ product, event_type: 'click' });
-    window.location.href = `/api/redirect?id=${product.id}`;
-  }
+  const relatedCategoryLinks = useMemo(() => {
+    if (!product?.category) return [];
+    const canonical = getCanonicalCategory(product.category) || product.category;
+    return getRelatedCategoryLinks(canonical, 3);
+  }, [product?.category]);
 
-  function handleCopyCoupon() {
-    if (!product?.coupon_code) return;
-    navigator.clipboard.writeText(product.coupon_code);
-    setCopiedCoupon(true);
-    setTimeout(() => setCopiedCoupon(false), 1800);
-  }
+  const displayCategory = useMemo(() => {
+    if (!product?.category) return null;
+    return getDisplayCategory(product.category);
+  }, [product?.category]);
+
+  const breadcrumbSchema = useMemo(() => {
+    if (!product) return null;
+    const items: Array<{ '@type': 'ListItem'; position: number; name: string; item: string }> = [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: `${window.location.origin}/`,
+      },
+    ];
+
+    if (displayCategory) {
+      items.push({
+        '@type': 'ListItem',
+        position: 2,
+        name: displayCategory,
+        item: `${window.location.origin}/categoria/${getCategorySlug(displayCategory)}`,
+      });
+    }
+
+    items.push({
+      '@type': 'ListItem',
+      position: displayCategory ? 3 : 2,
+      name: product.name,
+      item: `${window.location.origin}/${product.slug || product.id}`,
+    });
+
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: items,
+    };
+  }, [displayCategory, product]);
+
+  const productSchema = useMemo(() => {
+    if (!product) return null;
+    const storeName = titleCaseStore(product.platform);
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      image: resolveImageUrl(product.image_url),
+      description: trimDescription(cleanProductDescription(product.description), 200),
+      sku: product.id,
+      brand: {
+        '@type': 'Brand',
+        name: storeName || 'Rede Brasil',
+      },
+      offers: {
+        '@type': 'Offer',
+        url: `${window.location.origin}/${product.slug || product.id}`,
+        priceCurrency: 'BRL',
+        price: product.price,
+        itemCondition: 'https://schema.org/NewCondition',
+        availability: 'https://schema.org/InStock',
+        seller: {
+          '@type': 'Organization',
+          name: storeName || 'Rede Brasil',
+        },
+      },
+    };
+  }, [product]);
 
   if (loading || !product) {
     return (
@@ -190,139 +206,191 @@ export function ProductDetail() {
         <Helmet>
           <title>{seoData.title}</title>
           <meta name="description" content={seoData.description} />
-          <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
           <link rel="canonical" href={seoData.url} />
-          <meta property="og:type" content="product" />
           <meta property="og:title" content={seoData.title} />
           <meta property="og:description" content={seoData.description} />
-          <meta property="og:image" content={seoData.image} />
           <meta property="og:url" content={seoData.url} />
-          <meta property="og:site_name" content="Rede Brasil Ofertas" />
-          <meta name="twitter:card" content="summary_large_image" />
+          <meta property="og:type" content="product" />
+          <meta property="og:image" content={seoData.image} />
           <meta name="twitter:title" content={seoData.title} />
           <meta name="twitter:description" content={seoData.description} />
           <meta name="twitter:image" content={seoData.image} />
+          {breadcrumbSchema ? <script type="application/ld+json">{JSON.stringify(breadcrumbSchema)}</script> : null}
+          {productSchema ? <script type="application/ld+json">{JSON.stringify(productSchema)}</script> : null}
         </Helmet>
       )}
 
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-3 md:py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-[1.02fr_0.98fr] gap-4 lg:gap-6">
-          <div className="ui-card p-2 md:p-3 lg:sticky lg:top-24 h-fit">
-            <div className="min-h-[260px] md:min-h-[520px] flex items-center justify-center overflow-hidden rounded-[10px] bg-white">
-              <img src={resolveImageUrl(product.image_url)} alt={product.name} className="max-h-[520px] object-contain" />
-            </div>
+      <div className="mx-auto max-w-[1440px] px-0 md:px-8 pt-2 pb-0 md:py-6 transition-all duration-500">
+        <nav className="mb-3 px-4 md:px-0 text-xs font-semibold text-slate-500 flex items-center gap-2 overflow-hidden whitespace-nowrap">
+          <Link to="/" className="hover:text-slate-900 shrink-0">Home</Link>
+          {displayCategory ? (
+            <>
+              <ChevronRight size={12} className="shrink-0" />
+              <Link
+                to={`/categoria/${getCategorySlug(displayCategory)}`}
+                className="hover:text-slate-900 shrink-0 max-w-[38vw] truncate"
+              >
+                {displayCategory}
+              </Link>
+            </>
+          ) : null}
+          <ChevronRight size={12} className="shrink-0" />
+          <span className="text-slate-800 truncate min-w-0">{product.name}</span>
+        </nav>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-0 md:gap-8">
+          <div className="ui-card p-1 sm:p-4 flex items-center justify-center bg-white rounded-none md:rounded-[32px] overflow-hidden shadow-xl">
+             <img 
+               src={resolveImageUrl(product.image_url)} 
+               alt={product.name} 
+               className="h-[220px] sm:h-[500px] w-full object-contain hover:scale-110 transition-transform duration-500" 
+             />
           </div>
 
           <div className="space-y-4">
-            <div className="ui-card p-4 md:p-5">
-              <h1 className="display-card text-[1.05rem] md:text-[1.6rem] text-slate-900">
+            <div className="ui-card p-6 md:p-8 bg-white rounded-none md:rounded-[32px] shadow-xl">
+              <div className="flex items-center gap-2 mb-4">
+                 <div className="px-3 py-1 bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase rounded-full italic">Preço Verificado</div>
+                 <div className="text-[10px] font-black text-slate-300 uppercase tracking-widest">{product.platform}</div>
+              </div>
+              
+              <h1 className="text-xl md:text-[2.15rem] font-black text-slate-900 leading-[1.16] mb-5">
                 {product.name}
               </h1>
 
-              <div className="mt-3 flex items-end gap-0.5 text-slate-900">
-                <span className="text-sm md:text-base font-semibold">R$</span>
-                <span className="text-[28px] md:text-[40px] leading-none font-semibold tracking-tight">
-                  {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </span>
+              <div className="flex flex-col mb-8">
+                 {product.old_price > product.price && (
+                    <span className="text-sm text-slate-400 line-through font-medium mb-1">R$ {product.old_price.toLocaleString('pt-BR')}</span>
+                 )}
+                 <div className="flex items-baseline gap-1 text-blue-600">
+                    <span className="text-base md:text-lg font-black italic">R$</span>
+                    <span className="text-4xl md:text-[3.85rem] font-black tracking-tighter leading-none">
+                      {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </span>
+                 </div>
               </div>
 
-              <div className="mt-2 text-sm text-slate-500">
-                Vendido por <span className="font-semibold text-slate-800 capitalize">{product.platform}</span>
-              </div>
-
-              <div className="mt-3">
-                <button
-                  onClick={handleBuyClick}
-                  className="ui-btn-primary w-full flex-nowrap px-5 py-3.5 text-[17px] font-bold"
-                >
-                  <span className="leading-none">Comprar agora</span>
-                  <ChevronRight size={20} className="block shrink-0" />
-                </button>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <button
-                    onClick={() => setShowShareMenu((prev) => !prev)}
-                    className="ui-btn-secondary px-3 py-2 text-xs hover:bg-[#f8f6f1]"
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
+                  <Link 
+                    to={`/r/${product.id}`}
+                    className="flex-grow h-14 bg-[#00bf63] text-white rounded-2xl flex items-center justify-center gap-2 font-black text-base md:text-[1.05rem] shadow-lg shadow-emerald-100 hover:scale-[1.02] active:scale-[0.98] transition-all"
                   >
-                    <Share2 size={14} />
-                    Compartilhar
-                  </button>
-                  <AnimatePresence>
-                    {showShareMenu && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                        className="absolute z-[70] mt-2 w-44 rounded-md border border-[#ece8df] bg-white p-1 shadow-sm"
+                    Ir para loja <ChevronRight size={20} />
+                  </Link>
+                  
+                  <div className="relative">
+                      <button 
+                        onClick={() => setShowShareMenu(!showShareMenu)}
+                        className="w-full h-14 bg-white text-slate-600 rounded-2xl flex items-center justify-center gap-2 font-bold hover:bg-slate-50 transition-all shadow-sm"
                       >
-                        <div className="fixed inset-0 z-[-1]" onClick={() => setShowShareMenu(false)} />
-                        <button
-                          onClick={() => {
-                            const text = `${product.name} - R$ ${product.price.toLocaleString('pt-BR')}\n${window.location.origin}/r/s${product.id.slice(0, 10)}`;
-                            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
-                            setShowShareMenu(false);
-                          }}
-                          className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f8f6f1]"
-                        >
-                          WhatsApp
-                        </button>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(`${window.location.origin}/r/s${product.id.slice(0, 10)}`);
-                            setShowShareMenu(false);
-                          }}
-                          className="w-full rounded-md px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#f8f6f1]"
-                        >
-                          Copiar link
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {product.coupon_code && (
-                  <button
-                    onClick={handleCopyCoupon}
-                    className="ui-card-muted px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-[#eef9f1]"
-                  >
-                    {copiedCoupon ? 'Cupom copiado' : `Cupom: ${product.coupon_code}`}
-                  </button>
-                )}
+                        <Share2 size={18} /> Compartilhar
+                      </button>
+                      <AnimatePresence>
+                        {showShareMenu && (
+                            <motion.div 
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="absolute bottom-full left-0 right-0 mb-2 p-2 bg-white rounded-2xl shadow-2xl z-50"
+                            >
+                                <button 
+                                    onClick={() => {
+                                        const shortId = String(product.id).slice(0, 10);
+                                        const text = `${product.name}\nR$ ${product.price}\n${window.location.origin}/r/${shortId}`;
+                                        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`);
+                                    }}
+                                    className="w-full p-3 text-left hover:bg-emerald-50 text-emerald-600 font-bold rounded-xl flex items-center gap-2"
+                                >
+                                    WhatsApp
+                                </button>
+                                <button 
+                                    onClick={() => {
+                                        const shortId = String(product.id).slice(0, 10);
+                                        navigator.clipboard.writeText(`${window.location.origin}/r/${shortId}`);
+                                        setShowShareMenu(false);
+                                    }}
+                                    className="w-full p-3 text-left hover:bg-blue-50 text-blue-600 font-bold rounded-xl flex items-center gap-2"
+                                >
+                                    Copiar link
+                                </button>
+                            </motion.div>
+                        )}
+                      </AnimatePresence>
+                  </div>
               </div>
+
+              {product.coupon_code && (
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200 flex items-center justify-between">
+                      <div>
+                          <div className="text-[10px] font-black uppercase text-slate-400">Cupom</div>
+                          <div className="text-xl font-black text-slate-900">{product.coupon_code}</div>
+                      </div>
+                      <button 
+                        onClick={() => {
+                            navigator.clipboard.writeText(product.coupon_code || '');
+                            setCopiedCoupon(true);
+                            setTimeout(() => setCopiedCoupon(false), 2000);
+                        }}
+                        className={`h-10 px-4 rounded-xl font-bold flex items-center gap-2 transition-all ${
+                            copiedCoupon ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'
+                        }`}
+                      >
+                          {copiedCoupon ? 'Copiado' : 'Copiar'} <Copy size={14} />
+                      </button>
+                  </div>
+              )}
             </div>
 
-            {!!highlightItems.length && (
-              <div className="ui-card p-4 md:p-5">
-                <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-slate-500">Informações da oferta</h3>
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {highlightItems.map((point, index) => (
-                    <div key={index} className="flex items-start gap-2 text-sm text-slate-700">
-                      <CheckCircle size={15} className="mt-0.5 text-emerald-600" />
-                      <span>{point}</span>
+            {highlightItems.length > 0 && (
+              <div className="ui-card p-6 bg-white rounded-none md:rounded-[32px] shadow-lg">
+                <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Destaques desta oferta</h3>
+                <div className="space-y-3">
+                  {highlightItems.map((item, i) => (
+                    <div key={i} className="flex items-center gap-3 text-sm font-bold text-slate-700">
+                       <CheckCircle size={18} className="text-emerald-500 shrink-0" />
+                       {item}
                     </div>
                   ))}
                 </div>
               </div>
             )}
+
+            {displayCategory ? (
+              <div className="ui-card p-6 bg-white rounded-none md:rounded-[32px] shadow-lg">
+                <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Continue explorando</h3>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to={`/categoria/${getCategorySlug(displayCategory)}`}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Ver mais em {displayCategory}
+                  </Link>
+                  {relatedCategoryLinks.map((item) => (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 
         {relatedProducts.length > 0 && (
-          <section className="mt-8">
-            <h2 className="display-section text-[1.35rem] md:text-[2rem] text-slate-900 mb-4">
-              Produtos relacionados
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {relatedProducts.slice(0, 6).map((related) => (
-                <ProductListCard key={related.id} product={related} ctaLabel="Ver oferta" />
+          <section className="mt-12 mb-16 px-0 md:px-0">
+            <h2 className="text-2xl font-black text-slate-900 mb-6 px-5 md:px-0">Também pode te interessar</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-3 md:gap-6">
+              {relatedProducts.slice(0, 6).map((rel) => (
+                <ProductListCard key={rel.id} product={rel} ctaLabel="Ver oferta" />
               ))}
             </div>
           </section>
         )}
       </div>
-
     </div>
   );
 }
+

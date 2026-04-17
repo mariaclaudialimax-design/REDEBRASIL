@@ -1,0 +1,12 @@
+name = "redebrasil-dispatch-lock"
+main = "dispatch-lock-service.js"
+compatibility_date = "2026-04-10"
+
+[[durable_objects.bindings]]
+name = "DISPATCH_LOCK"
+class_name = "DispatchLockDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DispatchLockDO"]
+

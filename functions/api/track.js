@@ -1,210 +1,348 @@
-import { shouldHardBlockByCountry, shouldSkipHeavyTracking } from '../_utils/request-guards.js';
+import { enqueueTrackForwardEvents } from './_track-forward-queue.js';
+
+const TABLE_COLUMNS_CACHE = new Map();
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function randomId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function toIso(value) {
+  if (!value) return new Date().toISOString();
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return new Date().toISOString();
+  return date.toISOString();
+}
+
+function toNumber(value, fallback = 0) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return n;
+}
+
+function cleanString(value) {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  return text || null;
+}
+
+function normalizeContentIds(contentIds, productId) {
+  if (Array.isArray(contentIds)) {
+    return contentIds.map((item) => String(item || '').trim()).filter(Boolean);
+  }
+  if (productId) return [productId];
+  return [];
+}
+
+function parsePayload(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload) return [];
+  return [payload];
+}
+
+function normalizeEvent(item, request, context) {
+  const data = item?.data && typeof item.data === 'object' ? item.data : {};
+  const eventName = cleanString(item?.event_name || item?.event || item?.event_type);
+  if (!eventName) return null;
+
+  const eventSourceUrl = cleanString(item?.event_source_url || data?.event_source_url || data?.url || request.url);
+  const productId = cleanString(item?.product_id || data?.product_id);
+  const clickId = cleanString(item?.click_id || data?.click_id);
+  const value = Math.max(0, Number(toNumber(item?.value ?? data?.value, 0).toFixed(2)));
+  const contentIds = normalizeContentIds(item?.content_ids || data?.content_ids, productId);
+
+  return {
+    id: randomId(),
+    event_id: cleanString(item?.event_id) || randomId(),
+    event_name: eventName,
+    timestamp: toIso(item?.timestamp || item?.created_at),
+    visitor_id: cleanString(item?.visitor_id || data?.visitor_id),
+    session_id: cleanString(item?.session_id || data?.session_id),
+    click_id: clickId,
+    product_id: productId,
+    page_type: cleanString(item?.page_type || data?.page_type),
+    event_source_url: eventSourceUrl,
+    referrer: cleanString(item?.referrer || data?.referrer),
+    user_agent: cleanString(item?.user_agent || context.userAgent) || 'unknown',
+    utm_source: cleanString(item?.utm_source || data?.utm_source),
+    utm_medium: cleanString(item?.utm_medium || data?.utm_medium),
+    utm_campaign: cleanString(item?.utm_campaign || data?.utm_campaign),
+    utm_content: cleanString(item?.utm_content || data?.utm_content),
+    utm_term: cleanString(item?.utm_term || data?.utm_term),
+    gclid: cleanString(item?.gclid || data?.gclid),
+    ga_client_id: cleanString(item?.ga_client_id || data?.ga_client_id),
+    fbp: cleanString(item?.fbp || data?.fbp),
+    fbc: cleanString(item?.fbc || data?.fbc),
+    value,
+    currency: cleanString(item?.currency || data?.currency) || 'BRL',
+    content_ids: contentIds,
+    content_type: cleanString(item?.content_type || data?.content_type) || 'product',
+    data,
+    engagement_ms: toNumber(data?.engagement_ms, 0),
+    ip: context.ip,
+    city: context.city,
+    region: context.region,
+    country: context.country,
+  };
+}
+
+function createAntiSpamState() {
+  return {
+    oneSecondAgoIso: new Date(Date.now() - 1000).toISOString(),
+    oneMinuteAgoIso: new Date(Date.now() - 60_000).toISOString(),
+    recentClickByActorDbCache: new Map(),
+    ipBurstDbCache: new Map(),
+    acceptedClicksByActorInBatch: new Map(),
+    acceptedByIpInBatch: new Map(),
+  };
+}
+
+function isSuspiciousUserAgent(ua) {
+  const value = String(ua || '').toLowerCase();
+  if (!value) return false;
+
+  const signatures = [
+    'bot',
+    'crawler',
+    'spider',
+    'headless',
+    'phantomjs',
+    'python',
+    'curl',
+    'wget',
+    'postman',
+    'insomnia',
+  ];
+
+  return signatures.some((token) => value.includes(token));
+}
+
+async function getTableColumns(db, table) {
+  if (TABLE_COLUMNS_CACHE.has(table)) return TABLE_COLUMNS_CACHE.get(table);
+  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
+  const columns = new Set((results || []).map((row) => row.name));
+  TABLE_COLUMNS_CACHE.set(table, columns);
+  return columns;
+}
+
+async function insertByKnownColumns(db, table, row, { ignoreConflict = false } = {}) {
+  const columns = await getTableColumns(db, table);
+  const keys = Object.keys(row).filter((key) => columns.has(key));
+  if (!keys.length) return false;
+
+  const placeholders = keys.map(() => '?').join(', ');
+  const insertPrefix = ignoreConflict ? 'INSERT OR IGNORE' : 'INSERT';
+  const sql = `${insertPrefix} INTO ${table} (${keys.join(', ')}) VALUES (${placeholders})`;
+  const values = keys.map((key) => (row[key] === undefined ? null : row[key]));
+  await db.prepare(sql).bind(...values).run();
+  return true;
+}
+
+async function shouldDropEvent(db, event, antiSpamState) {
+  if (isSuspiciousUserAgent(event.user_agent)) {
+    return 'suspicious_user_agent';
+  }
+
+  const sensitiveEvents = new Set(['view_product', 'outbound_click', 'begin_checkout']);
+  if (!sensitiveEvents.has(event.event_name)) {
+    return null;
+  }
+
+  if (event.engagement_ms > 0 && event.engagement_ms < 2000) {
+    return 'short_time_on_page';
+  }
+
+  if (['outbound_click', 'begin_checkout'].includes(event.event_name)) {
+    const actorKey = event.visitor_id || event.ip || null;
+    if (actorKey) {
+      const acceptedInBatch = antiSpamState.acceptedClicksByActorInBatch.get(actorKey) || 0;
+      if (acceptedInBatch > 0) return 'multi_click_under_1s';
+    }
+
+    const cacheKey = actorKey || `ip:${event.ip || 'unknown'}`;
+    let recentCount = antiSpamState.recentClickByActorDbCache.get(cacheKey);
+
+    if (recentCount === undefined) {
+      recentCount = 0;
+      const boundVisitor = event.visitor_id || '__none__';
+      const boundIp = event.ip || '__none__';
+      try {
+        const recent = await db.prepare(`
+          SELECT COUNT(*) AS count
+          FROM events
+          WHERE event_type IN ('outbound_click','begin_checkout')
+            AND created_at >= ?
+            AND (
+              (visitor_id IS NOT NULL AND visitor_id = ?)
+              OR (ip IS NOT NULL AND ip = ?)
+            )
+        `).bind(antiSpamState.oneSecondAgoIso, boundVisitor, boundIp).first();
+        recentCount = Number(recent?.count || 0);
+      } catch {
+        recentCount = 0;
+      }
+      antiSpamState.recentClickByActorDbCache.set(cacheKey, recentCount);
+    }
+
+    if (recentCount > 0) return 'multi_click_under_1s';
+  }
+
+  const ipKey = event.ip || '__none__';
+  const acceptedFromIpInBatch = antiSpamState.acceptedByIpInBatch.get(ipKey) || 0;
+  let ipBurstFromDb = antiSpamState.ipBurstDbCache.get(ipKey);
+
+  if (ipBurstFromDb === undefined) {
+    ipBurstFromDb = 0;
+    try {
+      const ipBurst = await db.prepare(`
+        SELECT COUNT(*) AS count
+        FROM events
+        WHERE created_at >= ? AND ip = ?
+      `).bind(antiSpamState.oneMinuteAgoIso, ipKey).first();
+      ipBurstFromDb = Number(ipBurst?.count || 0);
+    } catch {
+      ipBurstFromDb = 0;
+    }
+    antiSpamState.ipBurstDbCache.set(ipKey, ipBurstFromDb);
+  }
+
+  if (ipBurstFromDb + acceptedFromIpInBatch >= 120) return 'abnormal_repetitive_ip';
+
+  return null;
+}
+
+async function upsertClickFromEvent(db, event) {
+  if (!event.click_id || !['outbound_click', 'begin_checkout'].includes(event.event_name)) return;
+
+  await insertByKnownColumns(db, 'clicks_tracking', {
+    id: event.click_id,
+    click_id: event.click_id,
+    product_id: event.product_id,
+    visitor_id: event.visitor_id,
+    session_id: event.session_id,
+    utm_source: event.utm_source,
+    utm_medium: event.utm_medium,
+    utm_campaign: event.utm_campaign,
+    utm_content: event.utm_content,
+    utm_term: event.utm_term,
+    gclid: event.gclid,
+    fbp: event.fbp,
+    fbc: event.fbc,
+    user_agent: event.user_agent,
+    ip: event.ip,
+    city: event.city,
+    region: event.region,
+    country: event.country,
+    event_source_url: event.event_source_url,
+    created_at: event.timestamp,
+    updated_at: event.timestamp,
+  }, { ignoreConflict: true });
+}
 
 export async function onRequestPost(context) {
+  const { request, env } = context;
+  const db = env.DB;
+  if (!db) return jsonResponse({ error: 'DB connection missing' }, 500);
+
   try {
-    if (shouldHardBlockByCountry({ request: context.request, env: context.env })) {
-      return new Response(JSON.stringify({ success: false, blocked: true, reason: 'country_restricted' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    const payload = await request.json();
+    const batch = parsePayload(payload);
+    const contextInfo = {
+      userAgent: request.headers.get('user-agent') || 'unknown',
+      ip: request.headers.get('cf-connecting-ip') || '0.0.0.0',
+      country: request.cf?.country || 'unknown',
+      city: request.cf?.city || 'unknown',
+      region: request.cf?.region || 'unknown',
+    };
 
-    if (shouldSkipHeavyTracking({ request: context.request, env: context.env })) {
-      return new Response(JSON.stringify({ success: true, skipped: true }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    const accepted = [];
+    const dropped = [];
+    const antiSpamState = createAntiSpamState();
 
-    const body = await context.request.json();
+    for (const item of batch) {
+      const event = normalizeEvent(item, request, contextInfo);
+      if (!event) continue;
 
-    const {
-      event_id,
-      product_id,
-      event_type,
-      event_source_url,
-      gclid,
-      ga_client_id,
-      fbp,
-      fbc,
-      user_agent,
-      email,
-      external_id,
-      value,
-      currency,
-      user_data
-    } = body;
+      const dropReason = await shouldDropEvent(db, event, antiSpamState);
+      if (dropReason) {
+        dropped.push({ event_id: event.event_id, event_name: event.event_name, reason: dropReason });
+        continue;
+      }
 
-    const ip = context.request.headers.get("CF-Connecting-IP") || "0.0.0.0";
-    const cf = context.request.cf || {};
-    
-    function normalizeGeo(str) {
-      if (!str) return "";
-      return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
-    }
+      const row = {
+        id: event.id,
+        event_id: event.event_id,
+        event_name: event.event_name,
+        event_type: event.event_name,
+        visitor_id: event.visitor_id,
+        session_id: event.session_id,
+        click_id: event.click_id,
+        product_id: event.product_id,
+        page_type: event.page_type,
+        event_source_url: event.event_source_url,
+        referrer: event.referrer,
+        utm_source: event.utm_source,
+        utm_medium: event.utm_medium,
+        utm_campaign: event.utm_campaign,
+        utm_content: event.utm_content,
+        utm_term: event.utm_term,
+        gclid: event.gclid,
+        ga_client_id: event.ga_client_id,
+        fbp: event.fbp,
+        fbc: event.fbc,
+        user_agent: event.user_agent,
+        ip: event.ip,
+        city: event.city,
+        region: event.region,
+        country: event.country,
+        value: event.value,
+        currency: event.currency,
+        content_ids: JSON.stringify(event.content_ids || []),
+        content_type: event.content_type,
+        data: JSON.stringify(event.data || {}),
+        created_at: event.timestamp,
+      };
 
-    const country = normalizeGeo(context.request.headers.get("cf-ipcountry") || cf.country);
-    const region = normalizeGeo(cf.region || cf.regionCode || context.request.headers.get("cf-region"));
-    const city = normalizeGeo(cf.city || context.request.headers.get("cf-ipcity"));
+      await insertByKnownColumns(db, 'events', row, { ignoreConflict: false });
+      await upsertClickFromEvent(db, event);
+      accepted.push(event);
 
-    // 0. Buscar configurações do Supabase
-    let settings = {};
-    try {
-      const settingsResponse = await fetch(`${context.env.SUPABASE_URL}/rest/v1/settings?id=eq.global&select=*`, {
-        headers: {
-          "apikey": context.env.SUPABASE_SERVICE_KEY,
-          "Authorization": `Bearer ${context.env.SUPABASE_SERVICE_KEY}`
+      if (['outbound_click', 'begin_checkout'].includes(event.event_name)) {
+        const actorKey = event.visitor_id || event.ip || null;
+        if (actorKey) {
+          antiSpamState.acceptedClicksByActorInBatch.set(actorKey, (antiSpamState.acceptedClicksByActorInBatch.get(actorKey) || 0) + 1);
         }
-      });
-      if (settingsResponse.ok) {
-        const data = await settingsResponse.json();
-        if (data && data.length > 0) settings = data[0];
       }
-    } catch (e) {
-      console.error("Error fetching settings:", e);
+
+      const ipKey = event.ip || '__none__';
+      antiSpamState.acceptedByIpInBatch.set(ipKey, (antiSpamState.acceptedByIpInBatch.get(ipKey) || 0) + 1);
     }
 
-    const metaPixelId = settings.meta_pixel_id || context.env.META_PIXEL_ID;
-    const metaAccessToken = settings.meta_access_token || context.env.META_ACCESS_TOKEN;
-    const metaTestCode = settings.meta_test_event_code || context.env.META_TEST_EVENT_CODE;
-    const gaMeasurementId = settings.ga_id || context.env.GA4_MEASUREMENT_ID;
-    const gaApiSecret = settings.ga_api_secret || context.env.GA4_API_SECRET;
+    const queueStats = await enqueueTrackForwardEvents(env, accepted);
 
-    // 1. Salvar no Supabase
-    async function insertEvent(payload) {
-      const response = await fetch(`${context.env.SUPABASE_URL}/rest/v1/events`, {
-        method: "POST",
-        headers: {
-          "apikey": context.env.SUPABASE_SERVICE_KEY,
-          "Authorization": `Bearer ${context.env.SUPABASE_SERVICE_KEY}`,
-          "Content-Type": "application/json",
-          "Prefer": "return=minimal"
-        },
-        body: JSON.stringify(payload)
-      });
-      if (response.ok) return true;
-      const errorText = await response.text().catch(() => "");
-      return { ok: false, errorText };
-    }
-
-    const basePayload = {
-      product_id, event_type, gclid, fbp, fbc, user_agent, ip, city, region, country,
-      user_id: external_id, email, value, currency, event_id
-    };
-
-    const fullPayload = {
-      ...basePayload,
-      event_source_url: event_source_url || null,
-      ga_client_id: ga_client_id || null,
-    };
-
-    const insertResult = await insertEvent(fullPayload);
-    if (insertResult !== true) {
-      const fallbackResult = await insertEvent(basePayload);
-      if (fallbackResult !== true) {
-        console.error('[track] failed to persist event:', insertResult.errorText || fallbackResult.errorText || 'unknown');
-      }
-    }
-
-    // Helper function for SHA-256
-    async function hash(string) {
-      if (!string) return null;
-      const normalized = string.toLowerCase().trim().replace(/[^a-z0-9]/g, "");
-      const msgUint8 = new TextEncoder().encode(normalized);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
-    const hashedEmail = await hash(user_data?.em);
-    const hashedFirstName = await hash(user_data?.fn);
-    const hashedCity = await hash(city);
-    const hashedRegion = await hash(region);
-    const hashedCountry = await hash(country);
-
-    // 2. META CAPI
-    if (metaPixelId && metaAccessToken) {
-      // Mapeamento correto de eventos:
-      // view -> ViewContent | click -> InitiateCheckout | purchase -> Purchase
-      const eventMap = {
-        'view': 'ViewContent',
-        'click': 'InitiateCheckout',
-        'purchase': 'Purchase',
-        'page_view': 'PageView',
-        'lead': 'Lead'
-      };
-      const metaEventName = eventMap[event_type] || 'PageView';
-
-      const metaBody = {
-        data: [{
-          event_name: metaEventName,
-          event_time: Math.floor(Date.now() / 1000),
-          event_id: event_id,
-          action_source: "website",
-          event_source_url: event_source_url || null,
-          user_data: {
-            client_ip_address: ip, client_user_agent: user_agent, fbp, fbc,
-            em: hashedEmail, fn: hashedFirstName,
-            ct: hashedCity, st: hashedRegion, country: hashedCountry,
-            external_id: external_id
-          },
-          custom_data: {
-            content_ids: [product_id],
-            content_name: body.product_name,
-            content_type: "product",
-            value: parseFloat(value) || 1.0,
-            currency: currency || 'BRL'
-          }
-        }]
-      };
-
-      if (metaTestCode) metaBody.test_event_code = metaTestCode;
-
-      await fetch(`https://graph.facebook.com/v18.0/${metaPixelId}/events?access_token=${metaAccessToken}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(metaBody)
-      });
-    }
-
-    // 3. GA4 SERVER
-    if (gaMeasurementId && gaApiSecret) {
-      const gaEventName =
-        event_type === "click"
-          ? "begin_checkout"
-          : event_type === "purchase"
-          ? "purchase"
-          : event_type === "view"
-          ? "view_item"
-          : event_type === "lead"
-          ? "generate_lead"
-          : "page_view";
-
-      await fetch(`https://www.google-analytics.com/mp/collect?measurement_id=${gaMeasurementId}&api_secret=${gaApiSecret}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          client_id: ga_client_id || gclid || crypto.randomUUID(),
-          events: [{
-            name: gaEventName,
-            params: {
-              item_id: product_id,
-              item_name: body.product_name || undefined,
-              value: parseFloat(value) || undefined,
-              currency: currency || 'BRL',
-              page_location: event_source_url || undefined
-            }
-          }]
-        })
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true }), {
-      headers: { "Content-Type": "application/json" }
+    return jsonResponse({
+      success: true,
+      accepted: accepted.length,
+      dropped: dropped.length,
+      dropped_details: dropped,
+      forward_mode: 'async_queue',
+      forward_queued: Number(queueStats?.queued || 0),
+      forward_skipped: Number(queueStats?.skipped || 0),
+      meta_sent: 0,
+      ga4_sent: 0,
     });
   } catch (error) {
-    return new Response(JSON.stringify({ success: false, error: error.message }), {
-      status: 500, headers: { "Content-Type": "application/json" }
-    });
+    console.error('[track] error:', error);
+    return jsonResponse({ error: error.message || 'Unknown tracking failure' }, 500);
   }
 }

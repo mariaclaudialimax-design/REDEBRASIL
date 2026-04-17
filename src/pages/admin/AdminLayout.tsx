@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/src/lib/supabase';
+import { auth } from '@/src/lib/auth';
 import {
   BarChart3,
   ExternalLink,
@@ -10,8 +10,10 @@ import {
   Mail,
   Menu,
   MessageCircle,
+  Radio,
   Settings as SettingsIcon,
   ShoppingBag,
+  Search,
   Sparkles,
   Tag,
   User,
@@ -32,6 +34,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
   const navigate = useNavigate();
   const menuItems = [
     { id: 'performance', label: 'Monitoramento', icon: BarChart3 },
+    { id: 'seo_growth', label: 'SEO Growth', icon: Search },
     { id: 'products', label: 'Produtos', icon: LayoutDashboard },
     { id: 'shopee', label: 'Shopee Discovery', icon: ShoppingBag },
     { id: 'automation', label: 'Automação Bot', icon: Zap },
@@ -40,6 +43,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
     { id: 'coupons', label: 'Cupons', icon: Tag },
     { id: 'email', label: 'E-mail', icon: Mail },
     { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+    { id: 'dispatch', label: 'Despacho', icon: Radio },
     { id: 'users', label: 'Equipe', icon: Users },
     { id: 'settings', label: 'Sistema', icon: SettingsIcon },
   ];
@@ -61,7 +65,7 @@ export function AdminLayout({ children, activeTab, setActiveTab, user }: AdminLa
   }, []);
 
   async function handleLogout() {
-    await supabase.auth.signOut();
+    await auth.signOut();
     navigate('/admin');
   }
 

@@ -1,0 +1,439 @@
+export const CATEGORY_OPTIONS = [
+  'Eletrônicos',
+  'Casa e Decoração',
+  'Moda e Acessórios',
+  'Beleza e Saúde',
+  'Brinquedos e Hobbies',
+  'Esportes e Lazer',
+  'Automotivo',
+  'Bebês',
+  'Pet',
+  'Pesca',
+  'Alimentos e Bebidas',
+];
+
+export const CATEGORY_DEFAULT = 'Eletrônicos';
+export const CATEGORY_PROMPT = CATEGORY_OPTIONS.join('|');
+
+const SOURCE_REQUIRES_INFERENCE = new Set(['Pet', 'Bebês', 'Pesca']);
+
+const CATEGORY_ALIASES = new Map([
+  ['eletronicos', 'Eletrônicos'],
+  ['eletronico', 'Eletrônicos'],
+  ['electronicos', 'Eletrônicos'],
+  ['eletrônicos', 'Eletrônicos'],
+  ['casa', 'Casa e Decoração'],
+  ['casa e decoracao', 'Casa e Decoração'],
+  ['casa e decoração', 'Casa e Decoração'],
+  ['decoracao', 'Casa e Decoração'],
+  ['decoração', 'Casa e Decoração'],
+  ['moda', 'Moda e Acessórios'],
+  ['moda e acessorios', 'Moda e Acessórios'],
+  ['moda e acessórios', 'Moda e Acessórios'],
+  ['beleza', 'Beleza e Saúde'],
+  ['beleza e saude', 'Beleza e Saúde'],
+  ['beleza e saúde', 'Beleza e Saúde'],
+  ['brinquedos', 'Brinquedos e Hobbies'],
+  ['brinquedos e hobbies', 'Brinquedos e Hobbies'],
+  ['esportes', 'Esportes e Lazer'],
+  ['esportes e lazer', 'Esportes e Lazer'],
+  ['automotivo', 'Automotivo'],
+  ['bebes', 'Bebês'],
+  ['bebês', 'Bebês'],
+  ['pet', 'Pet'],
+  ['pesca', 'Pesca'],
+  ['alimentos', 'Alimentos e Bebidas'],
+  ['alimentos e bebidas', 'Alimentos e Bebidas'],
+  ['geral', null],
+  ['eletra nicos', 'Eletrônicos'],
+  ['casa e decoraa a o', 'Casa e Decoração'],
+  ['moda e acessa rios', 'Moda e Acessórios'],
+  ['beleza e saa de', 'Beleza e Saúde'],
+  ['beba s', 'Bebês'],
+]);
+
+const CATEGORY_RULES = [
+  {
+    category: 'Eletrônicos',
+    terms: [
+      'celular', 'smartphone', 'iphone', 'android', 'tablet', 'notebook', 'laptop',
+      'tv', 'televis', 'monitor', 'fone', 'headphone', 'earbud', 'bluetooth',
+      'cabo', 'carregador', 'usb', 'roteador', 'mouse', 'teclado', 'camera',
+      'console', 'playstation', 'xbox', 'switch', 'gadget', 'pendrive', 'ssd', 'hd',
+      'micro sd', 'cartao de memoria', 'smartwatch', 'pelicula', 'protetor de tela',
+      'vidro temperado', 'motorola', 'samsung', 'xiaomi', 'capa para celular', 'capinha',
+      'dock station', 'hub usb', 'fonte de bancada', 'ring light', 'alto falante', 'xlr',
+      'headset', 'mp5', 'multimidia', 'radio mp3',
+    ],
+  },
+  {
+    category: 'Casa e Decoração',
+    terms: [
+      'casa', 'cozinha', 'decor', 'decoracao', 'quarto', 'banheiro', 'lavabo',
+      'organizador', 'utensilio', 'utensilios', 'mesa', 'cadeira', 'cortina', 'tapete',
+      'luminaria', 'ventilador', 'air fryer', 'panela', 'jogo de cama', 'seladora',
+      'embalagem', 'hermetico', 'marmita', 'suporte', 'porta', 'prateleira', 'almofada',
+      'travesseiro', 'lencol', 'faca', 'tabua', 'colher', 'garfo', 'espatula', 'concha',
+      'escorredor', 'talher', 'lava roupas', 'amaciante', 'limpa roupas', 'pano de prato',
+      'pote hermetico', 'porta tempero', 'dispenser', 'espelheira', 'mop', 'varal',
+      'pia', 'lavanderia', 'detergente',
+    ],
+  },
+  {
+    category: 'Moda e Acessórios',
+    terms: [
+      'camiseta', 'camisa', 'vestido', 'calca', 'short', 'saia', 'blusa', 'mochila',
+      'bolsa', 'sapato', 'tenis', 'roupa', 'moda', 'acessorio', 'oculos', 'joia', 'cropped',
+      'colar', 'pulseira', 'bracelete', 'sandalia', 'chinelo', 'lingerie', 'intima',
+      'calcinha', 'sutia', 'cueca', 'baby doll', 'mocassim',
+    ],
+  },
+  {
+    category: 'Beleza e Saúde',
+    terms: [
+      'beleza', 'saude', 'skincare', 'pele', 'cabelo', 'shampoo', 'condicionador',
+      'perfume', 'maquiagem', 'creme', 'protetor solar', 'barba', 'escova', 'hidrat',
+      'vitamina', 'rosa mosqueta', 'oleo essencial', 'oleo de banho', 'olheiras', 'rugas',
+      'sabonete liquido', 'body splash', 'desodorante', 'colonia', 'esmalte', 'unha',
+      'pedicure', 'termometro', 'oximetro', 'glicemia', 'base matte', 'oleo finalizador',
+      'prancha de cabelo', 'massageador', 'capilar', 'botox capilar', 'progressiva',
+      'selagem', 'glamour',
+    ],
+  },
+  {
+    category: 'Brinquedos e Hobbies',
+    terms: [
+      'brinquedo', 'boneca', 'lego', 'pelucia', 'jogo', 'tabuleiro', 'puzzle',
+      'quebra cabeca', 'hobby', 'colecion', 'montessori', 'maleta educativa',
+      'placa sensorial', 'biscuit', 'artesanato', 'miniatura',
+    ],
+  },
+  {
+    category: 'Esportes e Lazer',
+    terms: [
+      'esporte', 'academia', 'fitness', 'muscul', 'corrida', 'bike', 'bicicleta',
+      'futebol', 'bola', 'camping', 'trilha', 'lazer', 'natacao', 'dry fit', 'esportiva',
+      'treino', 'crossfit', 'whey', 'creatina', 'pre treino', 'bcaa', 'hipercalorico',
+      'coqueteleira', 'suplemento', 'praia', 'acampamento', 'piquenique',
+    ],
+  },
+  {
+    category: 'Automotivo',
+    terms: [
+      'carro', 'moto', 'automot', 'veiculo', 'pneu', 'retrovisor', 'volante',
+      'capa de banco', 'som automotivo', 'capacete', 'intercomunicador moto',
+      'fiat', 'uno', 'palio', 'doblo', 'fiorino', 'calota', 'radiador', 'arrefecimento',
+      'parabrisa', 'porta malas', 'multimidia', 'radio automotivo', 'estereo automotivo',
+      'painel do carro', 'suv', 'caminhao', 'jeep',
+    ],
+  },
+  {
+    category: 'Bebês',
+    terms: [
+      'bebe', 'infantil', 'fralda', 'mamadeira', 'chupeta', 'berco', 'carrinho de bebe',
+      'recem nascido', 'bebe conforto', 'cadeira de alimentacao', 'cadeirinha para auto',
+      'banheira de bebe', 'fraldas', 'maternidade',
+    ],
+  },
+  {
+    category: 'Pet',
+    terms: [
+      'pet', 'caes', 'cachorro', 'gato', 'racao', 'coleira', 'areia higienica', 'petisco',
+      'brinquedo pet', 'comedouro', 'bebedouro pet', 'anti pulga', 'antipulga', 'vermifugo',
+      'carrapato', 'nexgard', 'simparic',
+    ],
+  },
+  {
+    category: 'Pesca',
+    terms: [
+      'pesca', 'vara de pesca', 'molinete', 'carretilha', 'anzol', 'isca', 'linha de pesca',
+      'boia de pesca', 'caixa de pesca', 'acessorios de pesca',
+    ],
+  },
+  {
+    category: 'Alimentos e Bebidas',
+    terms: [
+      'cafe', 'cha', 'bebida', 'vinho', 'cerveja', 'chocolate', 'snack', 'aliment',
+      'comida', 'gourmet', 'doce', 'salgad', 'sal', 'acucar', 'arroz', 'feijao',
+      'macarrao', 'massa', 'tempero', 'molho', 'azeite', 'vinagre', 'suco',
+      'refrigerante', 'integral', 'cereal', 'xilitol', 'chia', 'proteina de soja',
+    ],
+  },
+];
+
+const PRIORITY_CATEGORY_PATTERNS = [
+  {
+    category: 'Moda e Acessórios',
+    patterns: [
+      /\bmochila\b/i,
+      /\bmochila escolar\b/i,
+      /\bmochila feminina\b/i,
+      /\bmochila masculina\b/i,
+      /\bbolsa tiracolo\b/i,
+      /\bbagagem de mao\b/i,
+      /\bmocassim\b/i,
+    ],
+  },
+  {
+    category: 'Automotivo',
+    patterns: [
+      /\bporta[\s-]?malas\b/i,
+      /\borganizador de carro\b/i,
+      /\borganizador para carro\b/i,
+      /\bradio automotivo\b/i,
+      /\bestereo automotivo\b/i,
+      /\bmultimidia\b/i,
+      /\bsom automotivo\b/i,
+      /\bpainel do carro\b/i,
+      /\bacessorios? de carro\b/i,
+      /\bveiculo\b/i,
+      /\bsuv\b/i,
+      /\bcaminhao\b/i,
+      /\bjeep\b/i,
+    ],
+  },
+  {
+    category: 'Casa e Decoração',
+    patterns: [
+      /\bpote[s]?\s+hermetic/i,
+      /\bporta[\s-]?tempero[s]?\b/i,
+      /\bdispenser\b/i,
+      /\bespelheira\b/i,
+      /\bmesa dobravel\b/i,
+      /\bmop\b/i,
+      /\bluminaria\b/i,
+      /\bporta detergente\b/i,
+      /\btapete\b/i,
+      /\bcortina\b/i,
+      /\bprateleira\b/i,
+      /\butensilios? de cozinha\b/i,
+      /\bcozinha\b/i,
+      /\bbanheiro\b/i,
+      /\blavabo\b/i,
+    ],
+  },
+  {
+    category: 'Beleza e Saúde',
+    patterns: [
+      /\bperfume\b/i,
+      /\bbody splash\b/i,
+      /\besmalte\b/i,
+      /\bunha[s]?\b/i,
+      /\bdesodorante\b/i,
+      /\bpedicure\b/i,
+      /\bbase matte\b/i,
+      /\bprancha de cabelo\b/i,
+      /\boleo finalizador\b/i,
+      /\bskincare\b/i,
+    ],
+  },
+  {
+    category: 'Pet',
+    patterns: [
+      /\bantipulga[s]?\b/i,
+      /\bcarrapato[s]?\b/i,
+      /\bsimparic\b/i,
+      /\brevolution\b/i,
+      /\bnexgard\b/i,
+      /\bvermifug/i,
+      /\bcaes?\b/i,
+      /\bgatos?\b/i,
+      /\bpet shop\b/i,
+    ],
+  },
+  {
+    category: 'Bebês',
+    patterns: [
+      /\bbeb[eê] conforto\b/i,
+      /\bcarrinho de beb[eê]\b/i,
+      /\bcadeira de alimenta[cç][aã]o\b/i,
+      /\bcadeirinha para auto\b/i,
+      /\bbanheira de beb[eê]\b/i,
+      /\brec[eé]m nascido\b/i,
+    ],
+  },
+];
+
+function normalizeText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function termMatches(text, term) {
+  const normalizedText = ` ${normalizeText(text)} `;
+  const normalizedTerm = normalizeText(term);
+  if (!normalizedTerm) return false;
+
+  if (normalizedTerm.includes(' ')) {
+    return normalizedText.includes(` ${normalizedTerm} `) || normalizedText.includes(normalizedTerm);
+  }
+
+  if (normalizedTerm.length <= 4) {
+    return normalizedText.includes(` ${normalizedTerm} `);
+  }
+
+  return normalizedText.includes(` ${normalizedTerm} `) || normalizedText.includes(normalizedTerm);
+}
+
+export function normalizeCategory(value) {
+  const normalized = normalizeText(value);
+  if (!normalized) return null;
+
+  if (CATEGORY_ALIASES.has(normalized)) {
+    return CATEGORY_ALIASES.get(normalized);
+  }
+
+  for (const category of CATEGORY_OPTIONS) {
+    const canonical = normalizeText(category);
+    if (normalized === canonical || normalized.includes(canonical)) {
+      return category;
+    }
+  }
+
+  return null;
+}
+
+export function inferCategoryWithScore(value) {
+  const text = String(value || '').trim();
+  if (!text) {
+    return { category: null, score: 0, hits: 0 };
+  }
+
+  for (const rule of PRIORITY_CATEGORY_PATTERNS) {
+    const hits = rule.patterns.reduce((count, pattern) => (pattern.test(text) ? count + 1 : count), 0);
+    if (hits > 0) {
+      return {
+        category: rule.category,
+        hits: Math.max(2, hits + 1),
+        score: 1,
+      };
+    }
+  }
+
+  let winner = null;
+  for (const rule of CATEGORY_RULES) {
+    const hits = rule.terms.reduce((count, term) => (termMatches(text, term) ? count + 1 : count), 0);
+    if (!winner || hits > winner.hits) {
+      winner = { category: rule.category, hits };
+    }
+  }
+
+  if (!winner || winner.hits <= 0) {
+    return { category: null, score: 0, hits: 0 };
+  }
+
+  return {
+    category: winner.category,
+    hits: winner.hits,
+    score: Math.min(1, winner.hits / 4),
+  };
+}
+
+export function inferCategoryFromText(value) {
+  return inferCategoryWithScore(value).category;
+}
+
+export function inferCategoryFromProduct(product = {}) {
+  return inferCategoryFromText(`${product.name || ''} ${product.description || ''} ${product.platform || ''}`);
+}
+
+function hasStrongSignals(match = {}) {
+  return Boolean(match?.category) && Number(match?.hits || 0) >= 2;
+}
+
+const SEGMENT_STRICT_HIT_RULES = new Map([
+  ['pet', 2],
+  ['bebes', 2],
+  ['pesca', 2],
+]);
+
+export function getCategoryRoutingDecision({
+  nativeCategory = null,
+  aiCategory = null,
+  inferredCategory = null,
+  fallbackCategory = CATEGORY_DEFAULT,
+} = {}) {
+  const normalizedNative = normalizeCategory(nativeCategory);
+  const normalizedAi = normalizeCategory(aiCategory);
+  const normalizedInferred = normalizeCategory(inferredCategory?.category);
+
+  const trustedNative =
+    normalizedNative && SOURCE_REQUIRES_INFERENCE.has(normalizedNative)
+      ? (normalizedInferred === normalizedNative && hasStrongSignals(inferredCategory) ? normalizedNative : null)
+      : normalizedNative;
+
+  const trustedAi =
+    normalizedAi && SOURCE_REQUIRES_INFERENCE.has(normalizedAi)
+      ? (normalizedInferred === normalizedAi && hasStrongSignals(inferredCategory) ? normalizedAi : null)
+      : normalizedAi;
+
+  const inferredHits = Number(inferredCategory?.hits || 0);
+  const nativeIsSports = normalizeText(normalizedNative) === normalizeText('Esportes e Lazer');
+  const inferredDisagrees = normalizedInferred && normalizedInferred !== normalizedNative;
+  const inferredWins =
+    inferredDisagrees && (hasStrongSignals(inferredCategory) || (nativeIsSports && inferredHits >= 1));
+
+  const finalCategory =
+    (inferredWins ? normalizedInferred : null) ||
+    trustedNative ||
+    trustedAi ||
+    normalizedInferred ||
+    normalizeCategory(fallbackCategory) ||
+    CATEGORY_DEFAULT;
+
+  const strictMinHits = SEGMENT_STRICT_HIT_RULES.get(normalizeText(finalCategory)) || 1;
+  const strongAgreement =
+    normalizedInferred &&
+    normalizedInferred === finalCategory &&
+    Number(inferredCategory?.hits || 0) >= strictMinHits;
+  const supportedBySource =
+    (trustedNative && trustedNative === finalCategory) ||
+    (trustedAi && trustedAi === finalCategory);
+
+  return {
+    finalCategory,
+    segmentCategory:
+      strongAgreement || (supportedBySource && Number(inferredCategory?.hits || 0) >= 2)
+        ? finalCategory
+        : null,
+    confidence: strongAgreement ? 'strong' : supportedBySource ? 'medium' : 'weak',
+    inferredCategory: normalizedInferred,
+    inferredHits: Number(inferredCategory?.hits || 0),
+  };
+}
+
+export function resolveCategory(product = {}) {
+  const normalized = normalizeCategory(product.category);
+  if (normalized) return normalized;
+
+  const inferred = inferCategoryFromProduct(product);
+  return inferred || CATEGORY_DEFAULT;
+}
+
+export function isCategoryValid(value) {
+  return !!normalizeCategory(value);
+}
+
+export function needsCategoryBackfill(value) {
+  const normalized = normalizeText(value);
+  const canonical = normalizeCategory(value);
+  if (!normalized || normalized === 'geral') return true;
+  if (!canonical) return true;
+  return normalizeText(canonical) !== normalized;
+}
+
+export function isLikelyMisclassified(product = {}, minHits = 2) {
+  const current = normalizeCategory(product.category);
+  if (!current) return true;
+
+  const text = `${product.name || ''} ${product.description || ''} ${product.platform || ''}`;
+  const inferred = inferCategoryWithScore(text);
+  if (!inferred.category) return false;
+
+  return inferred.hits >= minHits && inferred.category !== current;
+}

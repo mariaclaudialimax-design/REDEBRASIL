@@ -1,0 +1,12 @@
+name = "redebrasil-ops-workflow"
+main = "ops-workflow.js"
+compatibility_date = "2026-04-10"
+
+[[workflows]]
+binding = "OPS_WORKFLOW"
+name = "redebrasil-ops-workflow"
+class_name = "RedeBrasilOpsWorkflow"
+
+[vars]
+APP_URL = "https://redebrasilofertas.com.br"
+

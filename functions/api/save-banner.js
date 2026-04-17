@@ -1,37 +1,30 @@
-import { createClient } from '@supabase/supabase-js';
+
+import { json, requireAdmin } from './_email-audience.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  const db = env.DB;
+  if (!db) return json({ error: 'DB missing' }, 500);
 
   try {
+    await requireAdmin(request, env);
     const { bannerData, id } = await request.json();
 
-    let result;
+    const bannerId = id || crypto.randomUUID();
+    const cols = Object.keys(bannerData).filter(k => bannerData[k] !== undefined);
+    const vals = cols.map(k => bannerData[k]);
+
     if (id) {
-      result = await supabase.from('banners').update(bannerData).eq('id', id).select().single();
+        const setClause = cols.map(k => `${k} = ?`).join(', ');
+        await db.prepare(`UPDATE banners SET ${setClause}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(...vals, id).run();
     } else {
-      result = await supabase.from('banners').insert([bannerData]).select().single();
+        const placeholders = cols.map(() => '?').join(', ');
+        await db.prepare(`INSERT INTO banners (id, ${cols.join(', ')}) VALUES (?, ${placeholders})`).bind(bannerId, ...vals).run();
     }
 
-    if (result.error) throw result.error;
-
-    return new Response(JSON.stringify({ success: true, banner: result.data }), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-      },
-    });
+    const saved = await db.prepare("SELECT * FROM banners WHERE id = ?").bind(bannerId).first();
+    return json({ success: true, banner: saved });
   } catch (err) {
-    console.error('Save Banner Error:', err);
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-      },
-    });
+    return json({ error: err.message }, 500);
   }
 }
-

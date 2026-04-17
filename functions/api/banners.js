@@ -1,46 +1,34 @@
-import { createClient } from '@supabase/supabase-js';
 
 export async function onRequestGet(context) {
-  const { env, request } = context;
-  const url = new URL(request.url);
-  const position = url.searchParams.get('position');
+    const { env } = context;
+    const db = env.DB;
 
-  // Fonte de verdade dos banners: Supabase.
-  // Evitamos KV para impedir desincronizacao entre painel e site ao vivo.
-  const supabase = createClient(
-    env.SUPABASE_URL,
-    env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_KEY,
-  );
-
-  try {
-    let query = supabase
-      .from('banners')
-      .select('*')
-      .eq('active', true)
-      .order('order_index', { ascending: true })
-      .order('created_at', { ascending: false });
-
-    if (position && position !== 'null') {
-      query = query.eq('position', position);
+    if (!db) {
+        return new Response(JSON.stringify({ error: 'DB missing' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' }
+        });
     }
 
-    const { data: banners, error } = await query;
-    if (error) throw error;
+    try {
+        // Fetch only active banners
+        const { results } = await db.prepare(`
+            SELECT * FROM banners 
+            WHERE active = 1 
+            ORDER BY order_index ASC, created_at DESC
+        `).all();
 
-    return new Response(JSON.stringify(banners || []), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-      },
-    });
-  } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-      },
-    });
-  }
+        return new Response(JSON.stringify(results || []), {
+            headers: { 
+                'Content-Type': 'application/json',
+                'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=60'
+            }
+        });
+
+    } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), { 
+            status: 500,
+            headers: { 'Content-Type': 'application/json' }
+        });
+    }
 }

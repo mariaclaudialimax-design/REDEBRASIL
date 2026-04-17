@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '@/src/lib/supabase';
+import { fetchAdminApi } from '@/src/lib/api';
 import { Banner } from '@/src/types';
 import { AnimatePresence, motion } from 'motion/react';
 import { Edit2, Image as ImageIcon, Loader2, Plus, Power, PowerOff, Save, Trash2, UploadCloud, X } from 'lucide-react';
@@ -20,13 +20,7 @@ export function BannersTab() {
 
   async function fetchBanners() {
     try {
-      const { data, error } = await supabase
-        .from('banners')
-        .select('*')
-        .order('position', { ascending: true })
-        .order('order_index', { ascending: true })
-        .order('created_at', { ascending: false });
-      if (error) throw error;
+      const data = await fetchAdminApi('/admin-banners');
       setBanners(data || []);
     } catch (err) {
       console.error(err);
@@ -130,8 +124,7 @@ export function BannersTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ bannerData: { active: false }, id, action: 'delete' }),
       });
-      const { error } = await supabase.from('banners').delete().eq('id', id);
-      if (error) throw error;
+      await fetchAdminApi(`/admin-banners?id=${id}`, { method: 'DELETE' });
       await fetchBanners();
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message);

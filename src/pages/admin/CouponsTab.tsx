@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '@/src/lib/supabase';
+import { fetchAdminApi } from '@/src/lib/api';
 import { Coupon } from '@/src/types';
 import { AnimatePresence, motion } from 'motion/react';
 import { Calendar, Loader2, Plus, Save, Search, Ticket, Trash2, X } from 'lucide-react';
@@ -18,8 +18,7 @@ export function CouponsTab() {
   async function fetchCoupons() {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('coupons').select('*').order('created_at', { ascending: false });
-      if (error) throw error;
+      const data = await fetchAdminApi('/admin-coupons');
       setCoupons(data || []);
     } catch (err: any) {
       alert('Erro ao carregar cupons: ' + err.message);
@@ -43,15 +42,11 @@ export function CouponsTab() {
         expiry_date: editingCoupon.expiry_date || null,
       };
 
-      let error;
       if (editingCoupon.id) {
-        const { error: err } = await supabase.from('coupons').update(couponData).eq('id', editingCoupon.id);
-        error = err;
+        await fetchAdminApi('/admin-coupons', { method: 'POST', body: JSON.stringify({ ...couponData, id: editingCoupon.id }) });
       } else {
-        const { error: err } = await supabase.from('coupons').insert([couponData]);
-        error = err;
+        await fetchAdminApi('/admin-coupons', { method: 'POST', body: JSON.stringify(couponData) });
       }
-      if (error) throw error;
 
       setIsModalOpen(false);
       setEditingCoupon(null);
@@ -65,8 +60,10 @@ export function CouponsTab() {
 
   async function handleDelete(id: string) {
     if (!window.confirm('Excluir este cupom?')) return;
-    const { error } = await supabase.from('coupons').delete().eq('id', id);
-    if (!error) fetchCoupons();
+    try {
+      await fetchAdminApi(`/admin-coupons?id=${id}`, { method: 'DELETE' });
+      fetchCoupons();
+    } catch {}
   }
 
   const filteredCoupons = coupons.filter(

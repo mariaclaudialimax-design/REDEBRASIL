@@ -1,55 +1,40 @@
-import { createClient } from '@supabase/supabase-js';
+
+import { json } from './_email-audience.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const db = env.DB;
   
   try {
-    const { email, password, full_name, role, username } = await request.json();
+    const { email, full_name, role, username } = await request.json();
 
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) {
-      return new Response(JSON.stringify({ error: 'Configuração do servidor ausente.' }), { status: 500 });
+    if (!db) {
+      return json({ error: 'DB connection missing' }, 500);
     }
 
-    const supabaseAdmin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
-      auth: { autoRefreshToken: false, persistSession: false }
-    });
+    const id = crypto.randomUUID();
+    
+    // Inserindo apenas no D1 profiles
+    const sql = `
+      INSERT INTO profiles (id, full_name, email, username, role)
+      VALUES (?, ?, ?, ?, ?)
+    `;
+    
+    await db.prepare(sql).bind(
+      id, 
+      full_name || null, 
+      email ? String(email).toLowerCase().trim() : null, 
+      username || null, 
+      role || 'user'
+    ).run();
 
-    // 1. Create the user in Auth
-    const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name, role, username }
-    });
-
-    if (authError) {
-      console.error('Auth Error:', authError);
-      return new Response(JSON.stringify({ error: authError.message }), { status: 400 });
-    }
-
-    // 2. Insert into profiles table (already handled by triggers usually, but we make sure)
-    const { error: profileError } = await supabaseAdmin
-      .from('profiles')
-      .upsert({
-        id: authUser.user.id,
-        full_name,
-        role: role || 'user',
-        username: username || null,
-        email: email
-      });
-
-    if (profileError) {
-      console.error('Profile Error:', profileError);
-      // We don't fail here as the user is already in Auth
-    }
-
-    return new Response(JSON.stringify({ success: true, user: authUser.user }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
+    return json({ 
+      success: true, 
+      user: { id, email, full_name, role, username } 
     });
 
   } catch (err) {
-    console.error('Unexpected server error:', err);
-    return new Response(JSON.stringify({ error: 'Erro inesperado no servidor.' }), { status: 500 });
+    console.error('Create User Error:', err);
+    return json({ error: err.message || 'Erro ao criar usuário no D1.' }, 500);
   }
 }

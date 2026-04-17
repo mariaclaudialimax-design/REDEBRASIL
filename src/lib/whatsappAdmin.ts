@@ -1,7 +1,14 @@
 async function getAuthHeaders() {
-  const { supabase } = await import('@/src/lib/supabase');
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+  let token = null;
+  if (typeof localStorage !== 'undefined') {
+    const sessionStr = localStorage.getItem('cf-worker-auth');
+    if (sessionStr) {
+      try {
+        const session = JSON.parse(sessionStr);
+        token = session?.access_token;
+      } catch {}
+    }
+  }
 
   return {
     'Content-Type': 'application/json',
@@ -28,10 +35,25 @@ async function parseApiResponse(response: Response, fallbackMessage: string) {
   return text;
 }
 
-export async function getAdminWhatsappGroups(params?: { search?: string; group_jid?: string }) {
+export async function getAdminWhatsappGroups(params?: {
+  search?: string;
+  group_jid?: string;
+  group_cursor?: string;
+  groups_limit?: number;
+  participants_cursor?: string;
+  participants_limit?: number;
+  actions_cursor?: string;
+  actions_limit?: number;
+}) {
   const query = new URLSearchParams();
   if (params?.search) query.set('search', params.search);
   if (params?.group_jid) query.set('group_jid', params.group_jid);
+  if (params?.group_cursor) query.set('group_cursor', params.group_cursor);
+  if (params?.groups_limit) query.set('groups_limit', String(params.groups_limit));
+  if (params?.participants_cursor) query.set('participants_cursor', params.participants_cursor);
+  if (params?.participants_limit) query.set('participants_limit', String(params.participants_limit));
+  if (params?.actions_cursor) query.set('actions_cursor', params.actions_cursor);
+  if (params?.actions_limit) query.set('actions_limit', String(params.actions_limit));
 
   const response = await fetch(`/api/admin-whatsapp-groups${query.toString() ? `?${query.toString()}` : ''}`, {
     headers: await getAuthHeaders(),

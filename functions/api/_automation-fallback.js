@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
 
 const AUTOMATION_FALLBACK_ROUTES = [
   { id: 'shopee_bot', path: '/api/shopee-auto-miner?dispatch=0' },
@@ -19,30 +18,24 @@ export async function maybeKickOverdueAutomations(context) {
   lastAutomationSweepAt = now;
 
   const { env, request } = context;
-  if (!env?.SUPABASE_URL || !env?.SUPABASE_SERVICE_KEY || !env?.CRON_SECRET) return;
+  const db = env.DB;
+  if (!db || !env.CRON_SECRET) return;
 
-  const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  const botIds = AUTOMATION_FALLBACK_ROUTES.map((e) => e.id);
+  const placeholders = botIds.map(() => '?').join(',');
+  const { results: data } = await db.prepare(`SELECT id, last_run, interval_min, is_active FROM automation_settings WHERE id IN (${placeholders})`).bind(...botIds).all();
 
-  const botIds = AUTOMATION_FALLBACK_ROUTES.map((entry) => entry.id);
-  const { data, error } = await admin
-    .from('automation_settings')
-    .select('id,last_run,interval_min,is_active')
-    .in('id', botIds);
-
-  if (error || !Array.isArray(data)) return;
+  if (!Array.isArray(data)) return;
 
   const baseUrl = new URL(request.url).origin;
   const overdueRoutes = data
     .filter((bot) => {
       if (!bot?.is_active) return false;
-      const intervalMs = Math.max(1, Number(bot.interval_min || 0)) * 60 * 1000;
+      const intervalMs = Math.max(1, Number(bot.interval_min || 0)) * 60000;
       const lastRunMs = new Date(bot.last_run || 0).getTime();
       if (now - lastRunMs < intervalMs + AUTOMATION_OVERDUE_GRACE_MS) return false;
-
-      const lastKickAt = automationKickState.get(bot.id) || 0;
-      return now - lastKickAt >= Math.max(intervalMs, AUTOMATION_SWEEP_INTERVAL_MS);
+      const lastKick = automationKickState.get(bot.id) || 0;
+      return now - lastKick >= Math.max(intervalMs, AUTOMATION_SWEEP_INTERVAL_MS);
     })
     .sort((a, b) => {
       const overdueA = now - new Date(a.last_run || 0).getTime();
@@ -51,26 +44,23 @@ export async function maybeKickOverdueAutomations(context) {
     })
     .map((bot) => {
       automationKickState.set(bot.id, now);
-      return AUTOMATION_FALLBACK_ROUTES.find((entry) => entry.id === bot.id);
+      return AUTOMATION_FALLBACK_ROUTES.find((e) => e.id === bot.id);
     })
     .filter(Boolean)
     .slice(0, 1);
 
   if (!overdueRoutes.length) return;
 
-  const triggerPromise = Promise.allSettled(
-    overdueRoutes.map((route) =>
-      fetch(`${baseUrl}${route.path}`, {
-        method: 'POST',
-        headers: { 'x-cron-secret': env.CRON_SECRET },
-      }),
-    ),
+  const triggerPromises = overdueRoutes.map((route) =>
+    fetch(`${baseUrl}${route.path}`, {
+      method: 'POST',
+      headers: { 'x-cron-secret': env.CRON_SECRET },
+    }).catch(() => null)
   );
 
   if (typeof context.waitUntil === 'function') {
-    context.waitUntil(triggerPromise);
-    return;
+    context.waitUntil(Promise.allSettled(triggerPromises));
+  } else {
+    await Promise.allSettled(triggerPromises);
   }
-
-  await triggerPromise;
 }

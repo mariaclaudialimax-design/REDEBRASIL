@@ -1,12 +1,12 @@
-import { createClient } from '@supabase/supabase-js';
 import { shouldHardBlockByCountry, shouldSkipHeavyTracking } from '../_utils/request-guards.js';
 import {
-  buildAwinClickRef,
   generateAwinTrackingLink,
   getAwinAdvertiserByPlatform,
   isLikelyAwinEntity,
   resolveAwinDestinationUrl,
 } from './_awin.js';
+
+const TABLE_COLUMNS_CACHE = new Map();
 
 function readCookie(cookieHeader, name) {
   const match = String(cookieHeader || '').match(new RegExp(`(?:^|; )${name}=([^;]+)`));
@@ -15,7 +15,7 @@ function readCookie(cookieHeader, name) {
 
 function makeFbp() {
   const timestamp = Date.now();
-  const random = Math.floor(Math.random() * 1000000000);
+  const random = Math.floor(Math.random() * 1_000_000_000);
   return `fb.1.${timestamp}.${random}`;
 }
 
@@ -23,54 +23,54 @@ function makeFbc(fbclid) {
   return `fb.1.${Date.now()}.${fbclid}`;
 }
 
-function appendTrackingCookies(headers, url, fbp, fbc) {
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function sha256Hex(input) {
+  const data = new TextEncoder().encode(String(input || ''));
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest)).map((n) => n.toString(16).padStart(2, '0')).join('');
+}
+
+function makeClickId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `clk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function appendTrackingCookies(headers, fbp, fbc, clickId) {
   const maxAge = 90 * 24 * 60 * 60;
   headers.append('Set-Cookie', `_fbp=${encodeURIComponent(fbp)}; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
   if (fbc) {
     headers.append('Set-Cookie', `_fbc=${encodeURIComponent(fbc)}; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
   }
-
-  const passthroughParams = [
-    'gclid',
-    'fbclid',
-    'utm_source',
-    'utm_medium',
-    'utm_campaign',
-    'utm_content',
-    'utm_term',
-  ];
-
-  for (const key of passthroughParams) {
-    const value = url.searchParams.get(key);
-    if (!value) continue;
-    headers.append('Set-Cookie', `${key}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-  }
-
-  const src = String(url.searchParams.get('src') || '').toLowerCase();
-  if (!url.searchParams.get('utm_source')) {
-    if (src === 'wa') {
-      headers.append('Set-Cookie', `utm_source=whatsapp; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-      headers.append('Set-Cookie', `utm_medium=social; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-      headers.append('Set-Cookie', `utm_campaign=grupo_ofertas; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-    } else if (src === 'tg') {
-      headers.append('Set-Cookie', `utm_source=telegram; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-      headers.append('Set-Cookie', `utm_medium=social; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-      headers.append('Set-Cookie', `utm_campaign=canal_ofertas; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-    } else if (src === 'share') {
-      headers.append('Set-Cookie', `utm_source=compartilhamento; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-      headers.append('Set-Cookie', `utm_medium=social; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-      headers.append('Set-Cookie', `utm_campaign=share_link; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
-    }
+  if (clickId) {
+    headers.append('Set-Cookie', `rb_last_click_id=${encodeURIComponent(clickId)}; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`);
   }
 }
 
-async function generateShopeeShortLink(env, originUrl, traceId) {
-  const appId = env.VITE_SHOPEE_APP_ID || '';
-  const secret = env.SHOPEE_SECRET || '';
+function appendSubid(urlValue, clickId) {
+  if (!urlValue) return urlValue;
+  try {
+    const parsed = new URL(urlValue);
+    if (!parsed.searchParams.get('subid')) parsed.searchParams.set('subid', clickId);
+    if (!parsed.searchParams.get('click_id')) parsed.searchParams.set('click_id', clickId);
+    return parsed.toString();
+  } catch {
+    const join = String(urlValue).includes('?') ? '&' : '?';
+    return `${urlValue}${join}subid=${encodeURIComponent(clickId)}&click_id=${encodeURIComponent(clickId)}`;
+  }
+}
+
+async function generateShopeeShortLink(originUrl, clickId, appId, secret, extraSubIds = []) {
   if (!originUrl || !appId || !secret) return null;
 
   const query = `mutation($input: ShortLinkInput!) { generateShortLink(input: $input) { shortLink } }`;
-  const variables = { input: { originUrl, subIds: [traceId, 'redebrasil'] } };
+  const subIds = [clickId, ...extraSubIds, 'redebrasil']
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  const variables = { input: { originUrl, subIds } };
   const body = JSON.stringify({ query, variables });
   const timestamp = Math.floor(Date.now() / 1000);
   const signaturePayload = appId + timestamp + body + secret;
@@ -87,9 +87,148 @@ async function generateShopeeShortLink(env, originUrl, traceId) {
     body,
   });
 
-  if (!response.ok) return null;
   const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.errors?.length) {
+    console.error('[redirect][shopee-shortlink] failed', {
+      status: response.status,
+      errors: data?.errors || null,
+      originUrl,
+    });
+    return null;
+  }
   return data?.data?.generateShortLink?.shortLink || null;
+}
+
+function isPlainShopeeProductUrl(urlValue) {
+  try {
+    const parsed = new URL(String(urlValue || ''));
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    return host.includes('shopee.com.br') && path.includes('/product/');
+  } catch {
+    return false;
+  }
+}
+
+function normalizeAffiliateId(value) {
+  const clean = String(value || '').trim();
+  if (!clean) return '';
+  if (clean.startsWith('an_')) return clean.slice(3);
+  return clean;
+}
+
+function normalizeSourceToken(value, fallback = 'site') {
+  const normalized = String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(0, 80);
+  return normalized || fallback;
+}
+
+function resolveConversionSource(requestUrl) {
+  const srcRaw = String(requestUrl.searchParams.get('src') || '').toLowerCase().trim();
+  const srcDetailRaw = String(requestUrl.searchParams.get('src_detail') || '').trim();
+
+  let base = 'site';
+  if (srcRaw === 'wa' || srcRaw === 'whatsapp') base = 'whatsapp';
+  else if (srcRaw === 'tg' || srcRaw === 'telegram') base = 'telegram';
+  else if (srcRaw === 'share') base = 'share';
+
+  const detail = normalizeSourceToken(srcDetailRaw, '');
+  return detail ? `${base}:${detail}`.slice(0, 80) : base;
+}
+
+function encodeContentSegment(value, fallback = 'na') {
+  return String(value || fallback)
+    .replace(/[^a-zA-Z0-9]+/g, '')
+    .slice(0, 36) || fallback;
+}
+
+function buildShopeeSubIdParts({ source, clickId, visitorId, entityId, sessionId }) {
+  return [
+    encodeContentSegment(source || 'site', 'site'),
+    encodeContentSegment(clickId || 'na'),
+    encodeContentSegment(visitorId || 'anon', 'anon'),
+    encodeContentSegment(entityId || 'na'),
+    encodeContentSegment(sessionId || 'na'),
+  ];
+}
+
+function buildShopeeUtmContent(input) {
+  return buildShopeeSubIdParts(input).join('-');
+}
+
+function buildShopeeAffiliateUrl(originUrl, clickId, affiliateId, utm = {}) {
+  if (!originUrl) return originUrl;
+  const normalizedAffiliateId = normalizeAffiliateId(affiliateId);
+  if (!normalizedAffiliateId) return originUrl;
+
+  const sourceToken = `an_${normalizedAffiliateId}`;
+
+  try {
+    const parsed = new URL(originUrl);
+    const params = parsed.searchParams;
+    params.set('mmp_pid', sourceToken);
+    params.set('uls_trackid', clickId);
+    params.set('utm_medium', 'affiliates');
+    params.set('utm_source', sourceToken);
+    params.set('utm_campaign', String(utm.campaign || `id_${clickId.slice(0, 12)}`));
+    params.set('utm_term', String(utm.term || clickId));
+    params.set('utm_content', String(utm.content || 'site-subid1-subid2-subid3-subid4'));
+    return parsed.toString();
+  } catch {
+    const join = String(originUrl).includes('?') ? '&' : '?';
+    const q = new URLSearchParams();
+    q.set('mmp_pid', sourceToken);
+    q.set('uls_trackid', clickId);
+    q.set('utm_medium', 'affiliates');
+    q.set('utm_source', sourceToken);
+    q.set('utm_campaign', String(utm.campaign || `id_${clickId.slice(0, 12)}`));
+    q.set('utm_term', String(utm.term || clickId));
+    q.set('utm_content', String(utm.content || 'site-subid1-subid2-subid3-subid4'));
+    return `${originUrl}${join}${q.toString()}`;
+  }
+}
+
+async function resolveShopeeCredentials(env, db) {
+  let appId = String(env.VITE_SHOPEE_APP_ID || '').trim();
+  let secret = String(env.SHOPEE_SECRET || '').trim();
+  let affiliateId = normalizeAffiliateId(env.SHOPEE_AFFILIATE_ID || env.VITE_SHOPEE_AFFILIATE_ID || appId);
+
+  if ((!appId || !secret) && db) {
+    const settings = await db.prepare("SELECT shopee_app_id, shopee_secret, shopee_affiliate_id FROM settings WHERE id = 'global'").first();
+    if (settings) {
+      if (!appId) appId = String(settings?.shopee_app_id || '').trim();
+      if (!secret) secret = String(settings?.shopee_secret || '').trim();
+      if (!affiliateId) affiliateId = normalizeAffiliateId(settings?.shopee_affiliate_id || settings?.shopee_app_id || '');
+    }
+  }
+
+  if (!affiliateId) affiliateId = normalizeAffiliateId(appId);
+  return { appId, secret, affiliateId };
+}
+
+async function getTableColumns(db, table) {
+  if (TABLE_COLUMNS_CACHE.has(table)) return TABLE_COLUMNS_CACHE.get(table);
+  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
+  const columns = new Set((results || []).map((row) => row.name));
+  TABLE_COLUMNS_CACHE.set(table, columns);
+  return columns;
+}
+
+async function insertClickTracking(db, row) {
+  const columns = await getTableColumns(db, 'clicks_tracking');
+  const keys = Object.keys(row).filter((key) => columns.has(key));
+  if (!keys.length) return;
+
+  const placeholders = keys.map(() => '?').join(', ');
+  const sql = `INSERT OR IGNORE INTO clicks_tracking (${keys.join(', ')}) VALUES (${placeholders})`;
+  const values = keys.map((key) => {
+    const value = row[key];
+    return value === undefined ? null : value;
+  });
+
+  await db.prepare(sql).bind(...values).run();
 }
 
 export async function onRequestGet(context) {
@@ -98,192 +237,173 @@ export async function onRequestGet(context) {
     return new Response('Acesso indisponivel para esta regiao.', { status: 403 });
   }
 
-  const url = new URL(request.url);
-  const productId = url.searchParams.get('id');
-  const couponId = url.searchParams.get('coupon_id');
+  const db = env.DB;
+  if (!db) {
+    return new Response('Database configuration error.', { status: 500 });
+  }
 
+  const requestUrl = new URL(request.url);
+  const productId = requestUrl.searchParams.get('id');
+  const couponId = requestUrl.searchParams.get('coupon_id');
   if (!productId && !couponId) {
     return new Response('Destino nao especificado.', { status: 400 });
   }
-
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
 
   try {
     let entity = null;
     let entityType = 'product';
 
     if (productId) {
-      const { data: product, error } = await supabase
-        .from('products')
-        .select('id,affiliate_url,product_link,name,price,old_price,coupon_code,platform,source_network,awin_advertiser_id,awin_destination_url')
-        .eq('id', productId)
-        .single();
-
-      if (error || !product) {
-        return new Response('Produto nao encontrado.', { status: 404 });
-      }
-      entity = product;
+      entity = await db.prepare('SELECT * FROM products WHERE id = ?').bind(productId).first();
+      if (!entity) return new Response('Produto nao encontrado.', { status: 404 });
     } else {
       entityType = 'coupon';
-      const { data: coupon, error } = await supabase
-        .from('coupons')
-        .select('id,affiliate_url,title,description,code,platform,store,source_network,awin_advertiser_id,awin_destination_url')
-        .eq('id', couponId)
-        .single();
-
-      if (error || !coupon) {
-        return new Response('Cupom nao encontrado.', { status: 404 });
-      }
-      entity = coupon;
+      entity = await db.prepare('SELECT * FROM coupons WHERE id = ?').bind(couponId).first();
+      if (!entity) return new Response('Cupom nao encontrado.', { status: 404 });
     }
 
     const cookieHeader = request.headers.get('Cookie') || '';
-    const fbclid = url.searchParams.get('fbclid');
+    const fbclid = requestUrl.searchParams.get('fbclid') || requestUrl.searchParams.get('fbclid'.toUpperCase());
     const fbp = readCookie(cookieHeader, '_fbp') || makeFbp();
     const fbc = fbclid ? makeFbc(fbclid) : readCookie(cookieHeader, '_fbc');
 
-    const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Real-IP');
-    const ua = request.headers.get('User-Agent');
-    const cf = request.cf || {};
-    const city = cf.city || request.headers.get('cf-ipcity');
-    const region = cf.region || cf.regionCode || request.headers.get('cf-region-code');
-    const postalCode = cf.postalCode || request.headers.get('cf-postal-code');
-    const country = request.headers.get('cf-ipcountry') || cf.country;
+    const clickId = String(requestUrl.searchParams.get('click_id') || '').trim() || makeClickId();
+    const visitorId = requestUrl.searchParams.get('visitor_id') || readCookie(cookieHeader, 'rb_visitor_id') || null;
+    const sessionId = requestUrl.searchParams.get('session_id') || readCookie(cookieHeader, 'rb_session_id') || null;
 
-    const traceId = buildAwinClickRef('RB');
+    const utmSource = requestUrl.searchParams.get('utm_source') || readCookie(cookieHeader, 'utm_source') || null;
+    const utmMedium = requestUrl.searchParams.get('utm_medium') || readCookie(cookieHeader, 'utm_medium') || null;
+    const utmCampaign = requestUrl.searchParams.get('utm_campaign') || readCookie(cookieHeader, 'utm_campaign') || null;
+    const utmContent = requestUrl.searchParams.get('utm_content') || readCookie(cookieHeader, 'utm_content') || null;
+    const utmTerm = requestUrl.searchParams.get('utm_term') || readCookie(cookieHeader, 'utm_term') || null;
+    const gclid = requestUrl.searchParams.get('gclid') || readCookie(cookieHeader, 'gclid') || null;
+    const conversionSource = resolveConversionSource(requestUrl);
+    const shopeeSubIdParts = buildShopeeSubIdParts({
+      source: conversionSource,
+      clickId,
+      visitorId,
+      entityId: entityType === 'product' ? entity?.id : couponId,
+      sessionId,
+    });
+    const shopeeContentPack = shopeeSubIdParts.join('-');
+
     const skipHeavy = shouldSkipHeavyTracking({ request, env });
     const isAwin = isLikelyAwinEntity(entity, env);
     const isShopee = String(entity.platform || entity.store || '').toLowerCase().includes('shopee');
-    const awinAdvertiser = Number(entity?.awin_advertiser_id || 0) > 0
-      ? { id: Number(entity.awin_advertiser_id) }
-      : getAwinAdvertiserByPlatform(entity?.platform || entity?.store, env);
-    const awinClickRef = isAwin ? traceId : null;
-    const shopeeSubId = isShopee ? traceId : null;
-
-    if (!skipHeavy) {
-      try {
-        await supabase.from('clicks_tracking').insert({
-          product_id: entityType === 'product' ? productId : null,
-          coupon_id: entityType === 'coupon' ? couponId : null,
-          platform: entity.platform || entity.store || 'unknown',
-          fbp,
-          fbc,
-          ip_address: ip,
-          user_agent: ua,
-          shopee_subid: shopeeSubId,
-          external_click_ref: traceId,
-          awin_click_ref: awinClickRef,
-          awin_advertiser_id: awinAdvertiser?.id || null,
-          city,
-          region,
-          postal_code: postalCode,
-          country,
-        });
-      } catch (trackErr) {
-        console.error('[Redirect] Tracking insert failed (non-fatal):', trackErr?.message || trackErr);
-      }
-    }
+    const effectiveUtmContent = isShopee ? shopeeContentPack : utmContent;
+    const effectiveUtmTerm = isShopee ? conversionSource : (utmTerm || conversionSource);
+    const skipHeavyForAnalytics = skipHeavy && !isShopee;
+    const awinAdvertiser = getAwinAdvertiserByPlatform(entity?.platform || entity?.store, env);
 
     const originUrl = entityType === 'product'
-      ? entity.product_link || entity.awin_destination_url || entity.affiliate_url
+      ? (isShopee
+          ? entity.affiliate_url || entity.product_link || entity.awin_destination_url
+          : entity.product_link || entity.awin_destination_url || entity.affiliate_url)
       : entity.awin_destination_url || entity.affiliate_url;
     let redirectUrl = entity.affiliate_url || originUrl;
 
-    if (isShopee && !skipHeavy) {
-      try {
-        const shortLink = await generateShopeeShortLink(env, originUrl, traceId);
-        if (shortLink) redirectUrl = shortLink;
-      } catch (err) {
-        console.error('[Redirect] generateShortLink failed:', err?.message || err);
-      }
-    }
-
-    if (isAwin && awinAdvertiser?.id && !skipHeavy) {
-      try {
-        const awinDestinationUrl = resolveAwinDestinationUrl(entity) || originUrl;
-        const generatedUrl = await generateAwinTrackingLink({
-          env,
-          advertiserId: awinAdvertiser.id,
-          destinationUrl: awinDestinationUrl,
-          clickRef: traceId,
-          campaign: entityType === 'coupon' ? 'coupon' : 'product',
+    if (isShopee) {
+      const { appId, secret, affiliateId } = await resolveShopeeCredentials(env, db);
+      redirectUrl = buildShopeeAffiliateUrl(originUrl, clickId, affiliateId, {
+        campaign: utmCampaign || null,
+        term: effectiveUtmTerm,
+        content: effectiveUtmContent,
+      });
+      const shortLink = appId && secret
+        ? await generateShopeeShortLink(
+            redirectUrl,
+            clickId,
+            appId,
+            secret,
+            shopeeSubIdParts,
+          )
+        : null;
+      if (shortLink) redirectUrl = shortLink;
+      if (!shortLink && isPlainShopeeProductUrl(redirectUrl)) {
+        console.warn('[redirect][shopee] fallback to plain URL', {
+          entityType,
+          entityId: entity?.id || null,
+          hasAppId: Boolean(appId),
+          hasSecret: Boolean(secret),
+          hasAffiliateId: Boolean(affiliateId),
         });
-        if (generatedUrl) {
-          redirectUrl = generatedUrl;
-          await supabase
-            .from('clicks_tracking')
-            .update({ awin_redirect_url: generatedUrl })
-            .eq('external_click_ref', traceId);
-        }
-      } catch (err) {
-        console.error('[Redirect] generateAwinTrackingLink failed:', err?.message || err);
       }
     }
 
-    const couponCode = entityType === 'product' ? entity.coupon_code : entity.code;
-    const delay = couponCode ? 5000 : 1800;
-    const platformName = String(entity.platform || entity.store || 'Loja parceira');
-    const safeName = entityType === 'product'
-      ? String(entity.name || 'Oferta')
-      : String(entity.title || entity.description || 'Cupom');
-
-    const html = `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Redirecionando...</title>
-  <style>
-    body{margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#f7f9fc;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0f172a}
-    .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;max-width:420px;width:92%;padding:22px;text-align:center}
-    .loader{width:28px;height:28px;border-radius:50%;border:3px solid #e2e8f0;border-top-color:#2563eb;margin:0 auto 14px;animation:spin .9s linear infinite}
-    @keyframes spin{to{transform:rotate(360deg)}}
-    h1{font-size:18px;margin:0 0 8px}
-    p{margin:0;color:#475569;font-size:13px;line-height:1.45}
-    .coupon{margin:14px 0;border:1px dashed #60a5fa;background:#eff6ff;border-radius:10px;padding:12px}
-    .coupon-code{font-size:24px;font-weight:800;letter-spacing:.03em}
-    .btn{margin-top:8px;border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}
-    .timer{margin-top:14px;font-size:12px;color:#64748b}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="loader"></div>
-    <h1>Indo para ${platformName}</h1>
-    <p>${safeName}</p>
-    ${couponCode ? `<div class="coupon"><div>Cupom</div><div class="coupon-code" id="coupon">${couponCode}</div><button class="btn" onclick="copyCoupon()">Copiar cupom</button></div>` : ''}
-    <div class="timer">Redirecionando em <span id="secs">${Math.round(delay / 1000)}</span>s...</div>
-  </div>
-  <script>
-    let secs = ${Math.round(delay / 1000)};
-    const timer = setInterval(() => {
-      secs -= 1;
-      const el = document.getElementById('secs');
-      if (el) el.textContent = String(Math.max(secs, 0));
-      if (secs <= 0) {
-        clearInterval(timer);
-        window.location.href = ${JSON.stringify(redirectUrl)};
-      }
-    }, 1000);
-    function copyCoupon() {
-      const c = document.getElementById('coupon');
-      if (!c) return;
-      navigator.clipboard.writeText(c.textContent || '');
+    if (isAwin && awinAdvertiser?.id && !skipHeavyForAnalytics) {
+      const awinDestinationUrl = resolveAwinDestinationUrl(entity) || originUrl;
+      const generatedUrl = await generateAwinTrackingLink({
+        env,
+        advertiserId: awinAdvertiser.id,
+        destinationUrl: awinDestinationUrl,
+        clickRef: clickId,
+        campaign: entityType === 'coupon' ? 'coupon' : 'product',
+      });
+      if (generatedUrl) redirectUrl = generatedUrl;
     }
-    setTimeout(() => { window.location.href = ${JSON.stringify(redirectUrl)}; }, ${delay + 800});
-  </script>
-</body>
-</html>`;
+
+    if (!isShopee) {
+      redirectUrl = appendSubid(redirectUrl, clickId);
+    }
+    if (!redirectUrl) {
+      return new Response('Link de afiliado indisponivel.', { status: 404 });
+    }
+
+    const clientIp = request.headers.get('cf-connecting-ip') || '0.0.0.0';
+    const now = new Date().toISOString();
+
+    if (!skipHeavyForAnalytics) {
+      await insertClickTracking(db, {
+        id: clickId,
+        click_id: clickId,
+        product_id: entityType === 'product' ? entity.id : null,
+        coupon_id: entityType === 'coupon' ? entity.id : null,
+        platform: String(entity.platform || entity.store || '').toLowerCase() || null,
+        awin_click_ref: isAwin ? clickId : null,
+        external_click_ref: clickId,
+        shopee_subid: clickId,
+        visitor_id: visitorId,
+        session_id: sessionId,
+        utm_source: utmSource || conversionSource,
+        utm_medium: utmMedium,
+        utm_campaign: utmCampaign,
+        utm_content: effectiveUtmContent,
+        utm_term: effectiveUtmTerm,
+        gclid,
+        fbp,
+        fbc,
+        user_agent: request.headers.get('user-agent') || null,
+        ip: clientIp,
+        ip_hash: await sha256Hex(clientIp),
+        ip_address: clientIp,
+        city: request.cf?.city || null,
+        region: request.cf?.region || null,
+        country: request.cf?.country || null,
+        event_source_url: requestUrl.toString(),
+        destination_url: redirectUrl,
+        created_at: now,
+        updated_at: now,
+      });
+    }
 
     const headers = new Headers({
-      'Content-Type': 'text/html; charset=utf-8',
+      Location: redirectUrl,
       'Cache-Control': 'no-store',
+      'X-Click-Id': clickId,
     });
-    appendTrackingCookies(headers, url, fbp, fbc);
+    headers.set(
+      'X-Redirect-Affiliate',
+      isShopee ? (isPlainShopeeProductUrl(redirectUrl) ? 'shopee-fallback-plain' : 'shopee-aff') : 'default',
+    );
+    appendTrackingCookies(headers, fbp, fbc, clickId);
 
-    return new Response(html, { headers });
-  } catch (err) {
-    console.error('Redirect Logic Error:', err);
+    if (!skipHeavyForAnalytics) {
+      await delay(160 + Math.floor(Math.random() * 141));
+    }
+
+    return new Response(null, { status: 302, headers });
+  } catch (error) {
+    console.error('[redirect] failure:', error);
     return new Response('Erro ao processar redirecionamento.', { status: 500 });
   }
 }

@@ -1,13 +1,17 @@
-﻿import React, { memo, useState } from 'react';
+import React, { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Product } from '@/src/types';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, ChevronRight, Share2 } from 'lucide-react';
 import { resolveImageUrl } from '@/src/lib/imageUrl';
+import { trackEvent } from '@/src/lib/tracking';
+import { getCategorySlug, getDisplayCategory } from '@/src/lib/categories';
+
 
 interface ProductListCardProps {
   product: Product;
   ctaLabel?: string;
+  prioritizeImage?: boolean;
 }
 
 const fallbackImage =
@@ -16,9 +20,11 @@ const fallbackImage =
 export const ProductListCard: React.FC<ProductListCardProps> = memo(function ProductListCard({
   product,
   ctaLabel = 'Ver oferta',
+  prioritizeImage = false,
 }: ProductListCardProps) {
   const [showShareMenu, setShowShareMenu] = useState(false);
-  const productPath = `/${product.slug || product.id}`;
+  const basePath = `/${product.slug || product.id}`;
+  const productPath = product.slug ? `${basePath}?pid=${encodeURIComponent(product.id)}` : basePath;
 
   const whole = Math.floor(product.price || 0)
     .toString()
@@ -27,28 +33,29 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
     .toString()
     .padStart(2, '0');
 
-  const shareUrl = `${window.location.origin}/r/s${product.id.slice(0, 10)}`;
+  const shareUrl = `${window.location.origin}/r/s${String(product.id || '').slice(0, 10)}`;
   const imageUrl = resolveImageUrl(product.image_url) || fallbackImage;
+  const displayCategory = getDisplayCategory(product.category);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="ui-card group w-full p-3 md:p-4"
+      className="ui-card group w-full p-4 md:p-5 rounded-none md:rounded-[14px] shadow-sm transition-all hover:shadow-md"
     >
-      <div className="flex items-center gap-3 md:gap-4">
+      <div className="flex items-center gap-3 md:gap-5">
         <Link
           to={productPath}
-          className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white md:h-24 md:w-24"
+          className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white md:h-28 md:w-28"
         >
           <img
             src={imageUrl}
             alt={product.name}
-            className="h-full w-full object-contain p-1 transition-transform duration-300 group-hover:scale-105"
-            loading="lazy"
+            className="h-full w-full object-contain p-1 transition-transform duration-500 group-hover:scale-110"
+            loading={prioritizeImage ? 'eager' : 'lazy'}
             decoding="async"
-            fetchPriority="low"
-            sizes="(max-width: 768px) 80px, 96px"
+            fetchPriority={prioritizeImage ? 'high' : 'low'}
+            sizes="(max-width: 768px) 80px, 112px"
             onError={(e) => {
               (e.target as HTMLImageElement).src = fallbackImage;
             }}
@@ -56,33 +63,50 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
         </Link>
 
         <div className="min-w-0 flex-1">
-          <Link to={productPath} className="block">
-            <h3 className="line-clamp-2 capitalize text-[14px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-slate-700 md:text-[15px]">
+          <Link to={productPath} className="block" onClick={() => trackEvent('click_product', { product_id: product.id })}>
+            <h3 className="line-clamp-2 capitalize text-[14px] font-semibold leading-tight text-slate-900 transition-colors group-hover:text-blue-600 md:text-[17px]">
               {product.name}
             </h3>
           </Link>
 
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <div className="flex items-end gap-0.5 text-slate-900">
-              <span className="text-[11px] font-semibold">R$</span>
-              <span className="text-[28px] font-semibold leading-none tracking-tight md:text-[30px]">
+              <span className="text-[11px] font-semibold text-slate-500 mb-0.5">R$</span>
+              <span className="text-[28px] font-bold leading-none tracking-tight md:text-[32px]">
                 {whole}
               </span>
-              <span className="pb-0.5 text-[12px] font-semibold">,{cents}</span>
+              <span className="pb-0.5 text-[12px] font-bold">,{cents}</span>
             </div>
           </div>
 
-          <div className="mt-1.5 flex items-center gap-1 text-[11px] md:text-xs">
-            <span className="text-slate-500">Vendido por</span>
-            <span className="inline-flex items-center gap-1 font-semibold capitalize text-slate-800">
+          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] md:text-sm">
+            <span className="text-slate-500 font-medium">Vendido por</span>
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold capitalize text-[10px] ${
+              product.platform?.toLowerCase().includes('kabum') ? 'bg-orange-50 text-orange-600' :
+              product.platform?.toLowerCase().includes('amazon') ? 'bg-slate-100 text-slate-800' :
+              product.platform?.toLowerCase().includes('magalu') ? 'bg-blue-50 text-blue-600' :
+              product.platform?.toLowerCase().includes('shopee') ? 'bg-orange-600 text-white' :
+              'bg-white border border-slate-100 text-slate-600 shadow-sm'
+            }`}>
               {product.platform}
-              <CheckCircle2 size={12} className="text-blue-500" />
+              {product.platform?.toLowerCase().includes('kabum') ? null : <CheckCircle2 size={11} />}
             </span>
           </div>
+
+          {displayCategory ? (
+            <div className="mt-2">
+              <Link
+                to={`/categoria/${getCategorySlug(displayCategory)}`}
+                className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-50"
+              >
+                {displayCategory}
+              </Link>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-[#efebe2] pt-3">
+      <div className="mt-3 flex items-center justify-between border-t border-slate-50 pt-3">
         <div className="relative">
           <button
             onClick={(e) => {
@@ -141,7 +165,8 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
         </div>
 
         <Link
-          to={productPath}
+          to={productPath} onClick={() => trackEvent('click_product', { product_id: product.id, element: 'cta' })}
+
           className="ui-btn-primary flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]"
         >
           <span className="leading-none">{ctaLabel}</span>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getAdminEmailAudience, runAdminEmailAudienceAction } from '@/src/lib/emailAudience';
 import { CheckCircle2, Loader2, Mail, Search, Send, Users, XCircle } from 'lucide-react';
 
@@ -19,34 +19,51 @@ export function EmailAudienceTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [cursorStack, setCursorStack] = useState<(string | null)[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   useEffect(() => {
-    fetchAudience();
-  }, [statusFilter]);
+    const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 350);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    setPage(1);
+    setCursor(null);
+    setCursorStack([]);
+    setNextCursor(null);
+  }, [statusFilter, debouncedSearch]);
+
+  useEffect(() => {
+    void fetchAudience();
+  }, [statusFilter, debouncedSearch, cursor]);
 
   async function fetchAudience() {
     try {
       setLoading(true);
-      const response = await getAdminEmailAudience({ newsletter_status: statusFilter || undefined });
+      const response = await getAdminEmailAudience({
+        newsletter_status: statusFilter || undefined,
+        search: debouncedSearch || undefined,
+        cursor: cursor || undefined,
+        limit: 80,
+      });
       setRecords(response?.records || []);
+      setNextCursor(typeof response?.next_cursor === 'string' && response.next_cursor.trim() ? response.next_cursor : null);
+      setTotal(Number(response?.total || 0));
       setError(null);
     } catch (err: any) {
       console.error('Audience load error:', err);
-      setError(err?.message || 'Erro ao carregar audiência.');
+      setError(err?.message || 'Erro ao carregar audiencia.');
     } finally {
       setLoading(false);
     }
   }
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return records;
-    return records.filter((record) =>
-      [record.email, record.full_name || '', record.source].join(' ').toLowerCase().includes(term)
-    );
-  }, [records, search]);
 
   async function handleAction(id: string, action: 'resend_confirmation' | 'mark_subscribed' | 'unsubscribe') {
     try {
@@ -55,7 +72,7 @@ export function EmailAudienceTab() {
       await fetchAudience();
     } catch (err: any) {
       console.error('Audience action error:', err);
-      setError(err?.message || 'Erro ao executar ação.');
+      setError(err?.message || 'Erro ao executar acao.');
     } finally {
       setActionLoadingId(null);
     }
@@ -70,9 +87,9 @@ export function EmailAudienceTab() {
             E-mail
           </div>
           <h2 className="mt-2 text-xl md:text-2xl font-semibold tracking-tight text-slate-900">
-            Base de contatos: {records.length}
+            Base de contatos: {total || records.length}
           </h2>
-          <p className="mt-1 text-xs text-slate-500">Usuários capturados por cadastro, login e futuras inscrições.</p>
+          <p className="mt-1 text-xs text-slate-500">Usuarios capturados por cadastro, login e futuras inscricoes.</p>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
@@ -93,7 +110,7 @@ export function EmailAudienceTab() {
           >
             <option value="">Todos os status</option>
             <option value="subscribed">Inscritos</option>
-            <option value="not_subscribed">Não inscritos</option>
+            <option value="not_subscribed">Nao inscritos</option>
             <option value="pending">Pendentes</option>
             <option value="unsubscribed">Descadastrados</option>
           </select>
@@ -120,12 +137,12 @@ export function EmailAudienceTab() {
                   <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Origem</th>
                   <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Conta</th>
                   <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Newsletter</th>
-                  <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Ações</th>
-                  <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 text-right">Última atividade</th>
+                  <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Acoes</th>
+                  <th className="px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 text-right">Ultima atividade</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f0f0f0]">
-                {filtered.map((record) => (
+                {records.map((record) => (
                   <tr key={record.id} className="hover:bg-[#fafafa]">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
@@ -190,7 +207,13 @@ export function EmailAudienceTab() {
                       </div>
                     </td>
                     <td className="px-5 py-4 text-right text-xs text-slate-500">
-                      {record.last_seen_at ? new Date(record.last_seen_at).toLocaleString('pt-BR') : '-'}
+                      {record.last_seen_at
+                        ? new Date(record.last_seen_at).toLocaleString('pt-BR', {
+                            timeZone: 'America/Sao_Paulo',
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })
+                        : '-'}
                     </td>
                   </tr>
                 ))}
@@ -198,6 +221,39 @@ export function EmailAudienceTab() {
             </table>
           </div>
         )}
+        <div className="border-t border-[#efefef] px-5 py-3 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+          <span>Total: {total || records.length} contatos</span>
+          <div className="flex items-center gap-3">
+            <button
+              disabled={page === 1}
+              onClick={() => {
+                setCursorStack((prev) => {
+                  const next = [...prev];
+                  const previousCursor = next.pop() ?? null;
+                  setCursor(previousCursor);
+                  setPage((p) => Math.max(1, p - 1));
+                  return next;
+                });
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
+            >
+              Voltar
+            </button>
+            <span className="rounded-md bg-slate-100 px-2 py-1 text-slate-700">Pagina {page}</span>
+            <button
+              disabled={!nextCursor}
+              onClick={() => {
+                if (!nextCursor) return;
+                setCursorStack((prev) => [...prev, cursor]);
+                setCursor(nextCursor);
+                setPage((p) => p + 1);
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 disabled:opacity-40"
+            >
+              Avancar
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

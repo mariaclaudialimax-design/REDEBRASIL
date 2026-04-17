@@ -1,143 +1,132 @@
-import { createClient } from '@supabase/supabase-js';
+
 import { requireAdmin } from './_email-audience.js';
-import { getProductsSnapshot, PRODUCT_LIST_SELECT_FIELDS } from './cache-utils.js';
-
-function normalizeText(value) {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
-function matchesSearch(item, search) {
-  if (!search) return true;
-  const haystack = normalizeText([
-    item?.name,
-    item?.category,
-    item?.platform,
-    item?.source_network,
-    item?.coupon_code,
-  ].filter(Boolean).join(' '));
-  return haystack.includes(normalizeText(search));
-}
-
-function createSupabaseClient(env, timeoutMs = 10000) {
-  return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
-    auth: { autoRefreshToken: false, persistSession: false },
-    global: {
-      fetch: (resource, options = {}) =>
-        fetch(resource, {
-          ...options,
-          signal: AbortSignal.timeout(timeoutMs),
-        }),
-    },
-  });
-}
-
-async function getExactProductsCount(supabase, search) {
-  let query = supabase
-    .from('products')
-    .select('id', { count: 'exact', head: true });
-
-  if (search) {
-    query = query.ilike('name', `%${search}%`);
-  }
-
-  const { count, error } = await query;
-  if (error) throw error;
-  return Number(count || 0);
-}
 
 export async function onRequestGet(context) {
   const { request, env } = context;
+  const db = env.DB;
+  if (!db) return new Response("DB connection missing", { status: 500 });
 
   try {
     await requireAdmin(request, env);
 
     const url = new URL(request.url);
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
-    const limit = Math.min(60, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '30', 10) || 30));
+    const limit = Math.min(100, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '30', 10) || 30));
+    const rawCursor = String(url.searchParams.get('cursor') || '').trim();
+    const cursorParts = rawCursor.split('|');
+    const cursor = cursorParts.length === 2 && cursorParts[0] && cursorParts[1]
+      ? { createdAt: cursorParts[0], id: cursorParts[1] }
+      : null;
     const search = String(url.searchParams.get('search') || '').trim();
-    const offset = (page - 1) * limit;
-    const supabase = createSupabaseClient(env);
-    const exactCountPromise = getExactProductsCount(supabase, search).catch(() => null);
-
-    const snapshot = await getProductsSnapshot(env);
-    if (snapshot.length && !search) {
-      const filteredSnapshot = (snapshot || []).filter((item) => matchesSearch(item, search));
-      const snapshotPage = filteredSnapshot.slice(offset, offset + limit);
-      const snapshotHasMore = filteredSnapshot.length > offset + limit;
-      const exactTotal = await exactCountPromise;
-      return new Response(JSON.stringify({
-        data: snapshotPage,
-        total: exactTotal ?? filteredSnapshot.length,
-        has_more: (exactTotal ?? filteredSnapshot.length) > offset + limit,
-        source: 'kv-snapshot',
-        degraded: exactTotal == null,
-      }), {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Cache-Control': 'private, max-age=15, stale-while-revalidate=30',
-        },
-      });
-    }
-
-    let query = supabase
-      .from('products')
-      .select(PRODUCT_LIST_SELECT_FIELDS)
-      .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+    const platform = url.searchParams.get('platform');
+    const isTrending = url.searchParams.get('trending') === 'true';
+    const minScore = Number(url.searchParams.get('min_score')) || 0;
+    const minPrice = Number(url.searchParams.get('min_price')) || 0;
+    const maxPrice = Number(url.searchParams.get('max_price')) || 0;
+    let whereClauses = ['1=1'];
+    let params = [];
 
     if (search) {
-      query = query.ilike('name', `%${search}%`);
+      if (/^[0-9a-f-]{36}$/i.test(search)) {
+        whereClauses.push('p.id = ?');
+        params.push(search);
+      } else {
+        whereClauses.push('p.name LIKE ?');
+        params.push(`%${search}%`);
+      }
     }
 
-    const { data, error } = await query;
-    if (error) throw error;
-    const exactTotal = await exactCountPromise;
+    if (platform) {
+      whereClauses.push('p.platform = ?');
+      params.push(platform);
+    }
+
+    if (isTrending) {
+      whereClauses.push('s.trend_score >= 2');
+    }
+
+    if (minScore > 0) {
+      whereClauses.push('s.score >= ?');
+      params.push(minScore);
+    }
+
+    if (minPrice > 0) {
+      whereClauses.push('p.price >= ?');
+      params.push(minPrice);
+    }
+
+    if (maxPrice > 0) {
+      whereClauses.push('p.price <= ?');
+      params.push(maxPrice);
+    }
+    const baseWhereSql = whereClauses.join(' AND ');
+    const baseParams = [...params];
+    if (cursor) {
+      whereClauses.push('(p.created_at < ? OR (p.created_at = ? AND p.id < ?))');
+      params.push(cursor.createdAt, cursor.createdAt, cursor.id);
+    }
+
+    const whereSql = whereClauses.join(' AND ');
+
+    // 1. Fetch page from D1 with stats + total via window function (single heavy query instead of two)
+    let querySql = `
+      SELECT 
+        p.*,
+        s.views, s.clicks, s.ctr, s.score, s.trend_score, s.last_click_at
+      FROM products p
+      LEFT JOIN products_stats s ON p.id = s.product_id
+      WHERE ${whereSql}
+      ORDER BY p.created_at DESC, p.id DESC
+      LIMIT ?
+    `;
+    
+    const queryParams = [...params, limit + 1];
+    const { results: data } = await db.prepare(querySql).bind(...queryParams).all();
+
+    const hasMore = (data || []).length > limit;
+    const pageRows = hasMore ? (data || []).slice(0, limit) : (data || []);
+    const nextCursor = hasMore
+      ? `${String(pageRows[pageRows.length - 1]?.created_at || '')}|${String(pageRows[pageRows.length - 1]?.id || '')}`
+      : null;
+
+    // 2. Get Summary for KPIs
+    const { results: summaryRaw } = await db.prepare(`
+      SELECT 
+        COUNT(*) as total,
+        COUNT(CASE WHEN s.clicks > 0 THEN 1 END) as with_clicks,
+        AVG(s.ctr) as avg_ctr,
+        COUNT(CASE WHEN s.trend_score >= 2 THEN 1 END) as trending
+      FROM products p
+      LEFT JOIN products_stats s ON p.id = s.product_id
+      WHERE ${baseWhereSql}
+    `).bind(...baseParams).all();
+    const summary = summaryRaw?.[0] || { total: 0, with_clicks: 0, avg_ctr: 0, trending: 0 };
+    const total = Number(summary?.total || 0);
 
     return new Response(JSON.stringify({
-      data: data || [],
-      total: exactTotal ?? 0,
-      has_more: Number(exactTotal || 0) > offset + limit,
-      source: 'supabase',
-      degraded: exactTotal == null,
+      data: pageRows || [],
+      total: total,
+      next_cursor: nextCursor,
+      summary: {
+        total: summary.total,
+        with_clicks: summary.with_clicks,
+        avg_ctr: summary.avg_ctr || 0,
+        trending: summary.trending
+      },
+      has_more: hasMore,
+      source: 'd1-smart-query-cursor'
     }), {
+
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'private, max-age=10, stale-while-revalidate=20',
+        'Cache-Control': 'no-store',
       },
     });
+
   } catch (error) {
-    const snapshot = await getProductsSnapshot(env);
-    const url = new URL(request.url);
-    const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
-    const limit = Math.min(60, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '30', 10) || 30));
-    const search = String(url.searchParams.get('search') || '').trim();
-    const offset = (page - 1) * limit;
-
-    if (snapshot.length) {
-      const filteredSnapshot = (snapshot || []).filter((item) => matchesSearch(item, search));
-      const snapshotPage = filteredSnapshot.slice(offset, offset + limit);
-      return new Response(JSON.stringify({
-        data: snapshotPage,
-        total: filteredSnapshot.length,
-        has_more: filteredSnapshot.length > offset + limit,
-        source: 'kv-snapshot-fallback',
-        degraded: true,
-      }), {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Cache-Control': 'private, max-age=10, stale-while-revalidate=20',
-        },
-      });
-    }
-
-    return new Response(JSON.stringify({ error: error.message || 'Falha ao carregar produtos do admin.' }), {
+    console.error('[Admin Products Error]', error);
+    return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     });

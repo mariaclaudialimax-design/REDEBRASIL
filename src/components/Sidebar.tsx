@@ -1,8 +1,8 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Copy, ExternalLink, Flame, MessageCircle, Store, Ticket, TrendingUp, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BannerRenderer } from './BannerRenderer';
-import { useWhatsAppGroupsModal } from './WhatsAppGroupsModal';
+import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
 
 type CouponItem = {
   id: string;
@@ -23,7 +23,6 @@ const PARTNER_STORES = [
 ];
 
 export const Sidebar = React.memo(function Sidebar() {
-  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [selectedCoupon, setSelectedCoupon] = useState<CouponItem | null>(null);
   const [copied, setCopied] = useState(false);
@@ -74,7 +73,7 @@ export const Sidebar = React.memo(function Sidebar() {
   return (
     <>
       <aside className="hidden w-full lg:flex lg:flex-col lg:gap-4">
-        <section className="rounded-3xl border border-emerald-200 bg-emerald-500 p-5 text-white shadow-[0_14px_30px_rgba(16,185,129,0.24)]">
+        <section className="rounded-xl border border-emerald-200 bg-emerald-500 p-5 text-white shadow-[0_8px_18px_rgba(16,185,129,0.18)]">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em]">
             <MessageCircle size={12} />
             Comunidade
@@ -83,15 +82,17 @@ export const Sidebar = React.memo(function Sidebar() {
           <p className="mt-2 text-sm text-white/90">Alertas de promo e cupom antes de esfriarem.</p>
           <button
             type="button"
-            onClick={openWhatsAppGroupsModal}
-            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-extrabold text-emerald-600 transition-colors hover:bg-emerald-50"
+            onClick={() => {
+              void openWhatsappGroupDirect();
+            }}
+            className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-white text-[15px] font-extrabold text-emerald-600 transition-colors hover:bg-emerald-50"
           >
             Entrar no grupo
             <ArrowRight size={16} />
           </button>
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Ticket size={15} className="text-blue-600" />
@@ -109,7 +110,7 @@ export const Sidebar = React.memo(function Sidebar() {
                   key={coupon.id}
                   type="button"
                   onClick={() => setSelectedCoupon(coupon)}
-                  className="block w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition-colors hover:border-blue-200 hover:bg-blue-50"
+                  className="block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-left transition-colors hover:border-blue-200 hover:bg-blue-50"
                 >
                   <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
                     {coupon.store || coupon.platform || 'Loja'}
@@ -138,7 +139,7 @@ export const Sidebar = React.memo(function Sidebar() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-center gap-2">
             <Store size={15} className="text-blue-600" />
             <h3 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-slate-800">Lojas rápidas</h3>
@@ -153,7 +154,7 @@ export const Sidebar = React.memo(function Sidebar() {
                 to="/"
                 state={{ platform: store.name }}
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 transition-colors hover:border-blue-200 hover:bg-blue-50"
+                className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 transition-colors hover:border-blue-200 hover:bg-blue-50"
               >
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-2">
                   <img
@@ -172,7 +173,7 @@ export const Sidebar = React.memo(function Sidebar() {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-center gap-2">
             <TrendingUp size={15} className="text-red-500" />
             <h3 className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-slate-800">Radar de cliques</h3>
@@ -193,8 +194,8 @@ export const Sidebar = React.memo(function Sidebar() {
         </section>
 
         <div className="space-y-3">
-          <BannerRenderer position="sidebar" className="aspect-square rounded-3xl" index={0} />
-          <BannerRenderer position="sidebar" className="aspect-video rounded-3xl" index={1} />
+          <BannerRenderer position="sidebar" className="aspect-square rounded-xl border border-gray-100 shadow-sm" index={0} />
+          <BannerRenderer position="sidebar" className="aspect-video rounded-xl border border-gray-100 shadow-sm" index={1} />
         </div>
       </aside>
 
@@ -268,5 +269,3 @@ function formatBenefit(rawValue: string | undefined) {
   if (moneyMatch) return `R$ ${moneyMatch[1]}`;
   return clean;
 }
-
-

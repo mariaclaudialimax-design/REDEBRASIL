@@ -1,33 +1,35 @@
 export const BOT_IMPORT_LIMITS = {
   shopee: {
-    importPerRun: 36,
-    maxPerCategoryPerRun: 4,
+    importPerRun: 150,
+    maxPerCategoryPerRun: 25,
   },
   amazon: {
-    importPerRun: 18,
-    maxCategoriesPerRun: 4,
-    maxPerCategoryPerRun: 9,
-    maxCandidatesPerCategory: 36,
-    maxPagesPerCategory: 3,
+    importPerRun: 150,
+    maxCategoriesPerRun: 10,
+    maxPerCategoryPerRun: 25,
+    maxCandidatesPerCategory: 100,
+    maxPagesPerCategory: 5,
   },
   magalu: {
-    importPerRun: 18,
-    maxCategoriesPerRun: 4,
-    maxPerCategoryPerRun: 9,
-    maxCandidatesPerCategory: 36,
-    maxPagesPerCategory: 4,
+    importPerRun: 150,
+    maxCategoriesPerRun: 10,
+    maxPerCategoryPerRun: 25,
+    maxCandidatesPerCategory: 100,
+    maxPagesPerCategory: 8,
   },
   awin: {
-    importBatchSize: 24,
-    maxProductsPerAdvertiser: 24,
+    importBatchSize: 80,
+    maxProductsPerAdvertiser: 60,
   },
 };
 
+
+
 export const DISPATCH_QUALITY_PROFILE = {
-  targetPostsPerDay: 24,
-  minimumDelayMinutes: 60,
-  premiumThreshold: 85,
-  okThreshold: 55,
+  targetPostsPerDay: 480,
+  minimumDelayMinutes: 2,
+  premiumThreshold: 75,
+  okThreshold: 45,
 };
 
 const BRAND_PATTERNS = [

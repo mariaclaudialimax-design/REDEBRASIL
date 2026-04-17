@@ -16,7 +16,6 @@ const PREVIEW_BOTS = [
   'linkedinbot',
   'slackbot',
   'telegrambot',
-  'whatsapp',
   'discordbot',
 ];
 

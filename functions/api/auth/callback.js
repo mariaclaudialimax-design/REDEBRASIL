@@ -1,110 +1,70 @@
-import { createClient } from '@supabase/supabase-js';
+
 import { upsertEmailAudience } from '../_email-audience.js';
 import { markOnboardingEmailSent, sendOnboardingEmail } from '../_email-delivery.js';
+import { createJWT } from '../_auth.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
+  const db = env.DB;
   const code = url.searchParams.get('code');
   const error = url.searchParams.get('error');
 
-  if (error) {
-    return Response.redirect(`${url.origin}/?auth_error=${error}`, 302);
-  }
-
-  if (!code) {
-    return Response.redirect(`${url.origin}/`, 302);
-  }
+  if (error) return Response.redirect(`${url.origin}/?auth_error=${error}`, 302);
+  if (!code || !db) return Response.redirect(`${url.origin}/`, 302);
 
   try {
     const googleClientId = env.VITE_GOOGLE_CLIENT_ID;
     const googleClientSecret = env.GOOGLE_CLIENT_SECRET;
-    const supabaseUrl = env.VITE_SUPABASE_URL;
-    const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY;
 
-    // 1. Trocar o código do Google por Tokens
-    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+    // 1. Trocar código por tokens do Google
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code,
-        client_id: googleClientId,
-        client_secret: googleClientSecret,
-        redirect_uri: `${url.origin}/api/auth/callback`,
-        grant_type: 'authorization_code',
-      }),
+      body: new URLSearchParams({ code, client_id: googleClientId, client_secret: googleClientSecret, redirect_uri: `${url.origin}/api/auth/callback`, grant_type: 'authorization_code' }),
     });
+    const tokens = await tokenRes.json();
+    if (!tokens.id_token) throw new Error('Falha Google OAuth');
 
-    const tokens = await tokenResponse.json();
+    // 2. Decodificar ID Token (simplificado, apenas extração de dados)
+    const base64Payload = tokens.id_token.split('.')[1];
+    const googleUser = JSON.parse(atob(base64Payload.replace(/-/g, '+').replace(/_/g, '/')));
 
-    if (!tokens.id_token) {
-      throw new Error('Falha ao obter ID Token do Google');
+    // 3. Upsert Perfil no D1
+    const userId = googleUser.sub;
+    const email = googleUser.email;
+    const fullName = googleUser.name || email.split('@')[0];
+    const avatarUrl = googleUser.picture;
+
+    await db.prepare(`
+        INSERT INTO profiles (id, email, full_name, avatar_url, updated_at)
+        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(id) DO UPDATE SET email=excluded.email, full_name=excluded.full_name, avatar_url=excluded.avatar_url, updated_at=CURRENT_TIMESTAMP
+    `).bind(userId, email, fullName, avatarUrl).run();
+
+    // 4. Sync com Audience
+    const audience = await upsertEmailAudience(env, {
+        email, user_id: userId, full_name: fullName, source: 'google_oauth',
+        metadata: { avatar_url: avatarUrl }
+    }).catch(() => null);
+
+    if (audience && !audience.onboarding_email_sent_at) {
+        await sendOnboardingEmail(env, audience, 'welcome').catch(() => null);
+        await markOnboardingEmailSent(env, email).catch(() => null);
     }
 
-    // 2. Autenticar no Supabase usando o ID Token do Google
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
-    const supabaseAdmin = env.SUPABASE_SERVICE_KEY
-      ? createClient(supabaseUrl, env.SUPABASE_SERVICE_KEY, {
-          auth: { autoRefreshToken: false, persistSession: false },
-        })
-      : supabase;
-    const { data: { session, user }, error: sbError } = await supabase.auth.signInWithIdToken({
-      provider: 'google',
-      token: tokens.id_token,
-      access_token: tokens.access_token,
-    });
+    // 5. Criar JWT da nossa aplicação
+    const profile = await db.prepare("SELECT role FROM profiles WHERE id = ?").bind(userId).first();
+    const role = profile?.role || 'user';
+    const jwt = await createJWT({ id: userId, email, role, user_metadata: { full_name: fullName, avatar_url: avatarUrl } }, env.API_SECRET);
 
-    if (sbError) throw sbError;
-
-    // 2.1 Garantir que o perfil existe no banco de dados
-    if (user) {
-      await supabaseAdmin.from('profiles').upsert({
-        id: user.id,
-        email: user.email,
-        full_name: user.user_metadata?.full_name || user.email?.split('@')[0],
-        avatar_url: user.user_metadata?.avatar_url,
-        updated_at: new Date().toISOString(),
-      });
-
-      const audience = await upsertEmailAudience(env, {
-        email: user.email,
-        user_id: user.id,
-        full_name: user.user_metadata?.full_name || user.email?.split('@')[0],
-        source: 'google_oauth',
-        account_status: 'registered',
-        newsletter_status: 'not_subscribed',
-        marketing_consent: false,
-        confirmed_account_at: new Date().toISOString(),
-        metadata: {
-          login_method: 'google',
-          avatar_url: user.user_metadata?.avatar_url || null,
-        },
-      }).catch((audienceError) => {
-        console.error('Audience sync error:', audienceError);
-      });
-
-      if (audience && !audience.onboarding_email_sent_at) {
-        await sendOnboardingEmail(env, audience, 'welcome').catch((emailError) => {
-          console.error('Onboarding email error:', emailError);
-        });
-
-        await markOnboardingEmailSent(env, user.email).catch((markError) => {
-          console.error('Mark onboarding email error:', markError);
-        });
-      }
-    }
-
-    // 3. Redirecionamento Inteligente com Persistência
-    // Devolvemos os tokens no hash (#) da URL para o Supabase Client pescar no navegador
-    const isAdmin = user?.app_metadata?.role === 'admin' || user?.user_metadata?.role === 'admin';
-    const redirectPath = isAdmin ? '/admin' : '/';
-    
-    const fragment = `access_token=${session.access_token}&refresh_token=${session.refresh_token}&expires_in=${session.expires_in}&token_type=bearer&type=signup`;
+    // 6. Redirecionar injetando o token no fragmento (compatibilidade com frontend)
+    const redirectPath = role === 'admin' ? '/admin' : '/';
+    const fragment = `access_token=${jwt}&expires_in=3600&token_type=bearer&type=signup`;
     
     return Response.redirect(`${url.origin}${redirectPath}#${fragment}`, 302);
-
   } catch (err) {
-    console.error('Auth Error:', err);
-    return Response.redirect(`${url.origin}/?auth_error=auth_failed`, 302);
+    console.error('Auth Callback Error:', err);
+    return Response.redirect(`${url.origin}/?auth_error=failed`, 302);
   }
 }

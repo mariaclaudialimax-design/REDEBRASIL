@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+
 import { load as loadHtml } from 'cheerio';
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { CATEGORY_DEFAULT } from './category-utils.js';
@@ -58,9 +58,7 @@ const CATEGORY_MAP = {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  const db = env.DB;
 
   if (!verifyCronSecret(request, env)) {
     return jsonResponse({ error: 'Nao autorizado.' }, 401);
@@ -69,13 +67,13 @@ export async function onRequestPost(context) {
   try {
     const urlObj = new URL(request.url);
     const shouldDispatch = urlObj.searchParams.get('dispatch') !== '0';
-    const { data: config, error: configError } = await supabase
-      .from('automation_settings')
-      .select('*')
-      .eq('id', 'amazon_bot')
-      .single();
+    const config = await db.prepare("SELECT * FROM automation_settings WHERE id = 'amazon_bot'").first();
+    const dispatchOptions = {
+      postWhatsapp: Boolean(config?.post_whatsapp),
+      postTelegram: Boolean(config?.post_telegram),
+    };
 
-    if (configError || !config || !config.is_active) {
+    if (!config || !config.is_active) {
       return jsonResponse({ message: 'Automacao Amazon desativada ou nao configurada.' }, 200);
     }
 
@@ -88,7 +86,7 @@ export async function onRequestPost(context) {
 
     const startingPage = resolveAmazonStartingPage(config.current_page);
     const nextPage = resolveNextAmazonPage(startingPage);
-    await persistAmazonProgress(supabase, {
+    await persistAmazonProgress(db, {
       currentPage: nextPage,
       lastRunIso: now.toISOString(),
     });
@@ -103,12 +101,13 @@ export async function onRequestPost(context) {
       const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
       const categoryImports = await processAmazonCategory({
         env,
+        db,
         category,
         searchUrl: resolveAmazonCategorySearchUrl(category, now),
-        supabase,
         maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
         pageBudget: MAX_PAGES_PER_CATEGORY,
         startingPage,
+        dispatchOptions,
       });
 
       importedCount += categoryImports.length;
@@ -128,12 +127,13 @@ export async function onRequestPost(context) {
         const remainingSlots = MAX_PRODUCTS_PER_RUN - importedCount;
         const rescueImports = await processAmazonCategory({
           env,
+          db,
           category: rescueCategory,
           searchUrl: resolveAmazonCategorySearchUrl(rescueCategory, new Date(now.getTime() + rescueCategories.length * 60000)),
-          supabase,
           maxItems: Math.min(MAX_PER_CATEGORY_PER_RUN, remainingSlots),
           pageBudget: 1,
           startingPage: 1,
+          dispatchOptions,
         });
 
         importedCount += rescueImports.length;
@@ -172,10 +172,11 @@ async function processAmazonCategory({
   env,
   category,
   searchUrl,
-  supabase,
+  db,
   maxItems = MAX_PER_CATEGORY_PER_RUN,
   pageBudget = MAX_PAGES_PER_CATEGORY,
   startingPage = 1,
+  dispatchOptions = {},
 }) {
   if (!searchUrl || maxItems <= 0) return [];
 
@@ -251,7 +252,7 @@ async function processAmazonCategory({
   }
 
   const existingLinks = await loadExistingAmazonLinks(
-    supabase,
+    db,
     parsedProducts.map((product) => product.product_link),
   );
 
@@ -262,9 +263,12 @@ async function processAmazonCategory({
     selectedProducts.push(productData);
   }
 
-  const insertedProducts = await insertAutomationProducts(supabase, selectedProducts, {
+  let dispatchSummary = { queued_whatsapp: 0, queued_telegram: 0, queued_total: 0 };
+  const insertedProducts = await insertAutomationProducts(db, selectedProducts, {
     batchSize: 9,
     env,
+    dispatch: dispatchOptions,
+    onDispatchQueued: (summary) => { dispatchSummary = summary; },
   });
   const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
 
@@ -273,26 +277,19 @@ async function processAmazonCategory({
     .map((productData) => ({
       name: productData.name,
       category,
-      queued_whatsapp: 0,
-      queued_telegram: 0,
+      queued_whatsapp: dispatchSummary.queued_whatsapp,
+      queued_telegram: dispatchSummary.queued_telegram,
     }));
 }
 
-async function loadExistingAmazonLinks(supabase, productLinks) {
+async function loadExistingAmazonLinks(db, productLinks) {
   const uniqueLinks = [...new Set((productLinks || []).filter(Boolean))];
   if (!uniqueLinks.length) return new Set();
 
-  const { data, error } = await supabase
-    .from('products')
-    .select('product_link')
-    .in('product_link', uniqueLinks);
+  const placeholders = uniqueLinks.map(() => '?').join(',');
+  const { results } = await db.prepare(`SELECT product_link FROM products WHERE product_link IN (${placeholders})`).bind(...uniqueLinks).all();
 
-  if (error) {
-    console.warn('[Amazon AutoBot] Falha ao consultar links existentes:', error.message);
-    return new Set();
-  }
-
-  return new Set((data || []).map((item) => item.product_link).filter(Boolean));
+  return new Set((results || []).map((item) => item.product_link).filter(Boolean));
 }
 
 function resolveConfiguredCategories() {
@@ -569,34 +566,18 @@ function generateSlug(text) {
   ) + `-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-async function persistAmazonProgress(supabase, { currentPage, lastRunIso }) {
+async function persistAmazonProgress(db, { currentPage, lastRunIso }) {
   const payload = {
     current_page: resolveNextAmazonPage(currentPage),
     last_run: lastRunIso,
   };
 
-  const updateResult = await supabase
-    .from('automation_settings')
-    .update(payload)
-    .eq('id', 'amazon_bot')
-    .select('id,current_page,last_run')
-    .maybeSingle();
-
-  if (!updateResult.error && updateResult.data) {
-    return updateResult.data;
+  try {
+     await db.prepare("UPDATE automation_settings SET current_page = ?, last_run = ? WHERE id = 'amazon_bot'").bind(payload.current_page, payload.last_run).run();
+     return payload;
+  } catch (err) {
+      throw new Error('Falha ao persistir progresso da Amazon.');
   }
-
-  const upsertResult = await supabase
-    .from('automation_settings')
-    .upsert([{ id: 'amazon_bot', ...payload }], { onConflict: 'id' })
-    .select('id,current_page,last_run')
-    .maybeSingle();
-
-  if (!upsertResult.error && upsertResult.data) {
-    return upsertResult.data;
-  }
-
-  throw updateResult.error || upsertResult.error || new Error('Falha ao persistir progresso da Amazon.');
 }
 
 function verifyCronSecret(request, env) {
@@ -613,3 +594,5 @@ function jsonResponse(data, status = 200) {
     headers: { 'Content-Type': 'application/json' },
   });
 }
+
+

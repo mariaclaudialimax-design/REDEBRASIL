@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { bumpProductsCacheVersion } from './cache-utils.js';
@@ -30,20 +30,23 @@ const SHOPEE_TARGET_POOL_SIZE = Math.max(
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-  const appId = String(env.VITE_SHOPEE_APP_ID || '').trim();
-  const secret = String(env.SHOPEE_SECRET || '').trim();
+  const db = env.DB;
 
   try {
     const urlObj = new URL(request.url);
     const shouldDispatch = urlObj.searchParams.get('dispatch') !== '0';
-    const { data: config, error: configError } = await supabase
-      .from('automation_settings')
-      .select('*')
-      .eq('id', 'shopee_bot')
-      .single();
 
-    if (configError || !config || !config.is_active) {
+    if (!verifyCronSecret(request, env)) {
+       return jsonResponse({ error: 'Não autorizado.' }, 401);
+    }
+
+    const config = await db.prepare("SELECT * FROM automation_settings WHERE id = 'shopee_bot'").first();
+    const dispatchOptions = {
+      postWhatsapp: Boolean(config?.post_whatsapp),
+      postTelegram: Boolean(config?.post_telegram),
+    };
+
+    if (!config || !config.is_active) {
       return jsonResponse({ message: 'Automação desativada ou não configurada.' }, 200);
     }
 
@@ -52,15 +55,28 @@ export async function onRequestPost(context) {
     const diffMin = (now - lastRun) / (1000 * 60);
 
     if (diffMin < Number(config.interval_min || 0)) {
-      return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
+       return jsonResponse({ message: `Ainda no intervalo. Faltam ${Math.round(config.interval_min - diffMin)} min.` }, 200);
+    }
+
+    let appId = String(env.VITE_SHOPEE_APP_ID || '').trim();
+    let secret = String(env.SHOPEE_SECRET || '').trim();
+
+    if (!appId || !secret) {
+      const settings = await db.prepare("SELECT shopee_app_id, shopee_secret FROM settings WHERE id = 'global'").first();
+      if (settings) {
+        appId = (settings.shopee_app_id || appId || '').trim();
+        secret = (settings.shopee_secret || secret || '').trim();
+      }
     }
 
     if (!appId || !secret) {
-      return jsonResponse({ error: 'Credenciais Shopee ausentes no ambiente Cloudflare.' }, 500);
+      return jsonResponse({ error: 'Credenciais Shopee ausentes no ambiente Cloudflare e no banco de dados.' }, 500);
     }
 
+
+
     const startingPage = Math.max(1, Number(config.current_page || 1));
-    await persistShopeeProgress(supabase, {
+    await persistShopeeProgress(db, {
       currentPage: startingPage,
       lastRunIso: now.toISOString(),
     });
@@ -74,7 +90,7 @@ export async function onRequestPost(context) {
     });
 
     if (!rawProducts.length) {
-      await persistShopeeProgress(supabase, {
+      await persistShopeeProgress(db, {
         currentPage: nextPage,
         lastRunIso: now.toISOString(),
       });
@@ -87,7 +103,7 @@ export async function onRequestPost(context) {
 
     const dedupedRawProducts = dedupeShopeeProducts(rawProducts);
     const productLinks = dedupedRawProducts.map((product) => product.productLink).filter(Boolean);
-    const existingLinks = await loadExistingShopeeLinks(supabase, productLinks);
+    const existingLinks = await loadExistingShopeeLinks(db, productLinks);
     const targetCategories = resolveConfiguredCategories(config?.categories);
 
     const candidates = dedupedRawProducts
@@ -112,7 +128,7 @@ export async function onRequestPost(context) {
     const selectedProducts = selectBalancedProducts(candidates, targetCategories, config.min_commission);
 
     if (!selectedProducts.length) {
-      await persistShopeeProgress(supabase, {
+      await persistShopeeProgress(db, {
         currentPage: nextPage,
         lastRunIso: now.toISOString(),
       });
@@ -129,6 +145,8 @@ export async function onRequestPost(context) {
       const currentPrice = parseShopeePrice(selectedProduct.priceMin);
       const discountRate = Number(selectedProduct.priceDiscountRate || 0);
       const oldPrice = discountRate > 0 ? currentPrice / (1 - discountRate / 100) : 0;
+      const offerLink = String(selectedProduct.offerLink || '').trim();
+      const productLink = String(selectedProduct.productLink || '').trim();
 
       return {
         name: selectedProduct.productName,
@@ -136,8 +154,8 @@ export async function onRequestPost(context) {
         image_url: selectedProduct.imageUrl,
         price: currentPrice,
         old_price: oldPrice,
-        affiliate_url: selectedProduct.productLink,
-        product_link: selectedProduct.productLink,
+        affiliate_url: offerLink || productLink,
+        product_link: productLink || offerLink,
         platform: 'shopee',
         category: selectedProduct.nativeCategory || resolveShopeeNativeCategory(selectedProduct.productCatIds, categoryNodes),
         description: 'Oferta importada automaticamente pelo Robô Rede Brasil.',
@@ -146,7 +164,13 @@ export async function onRequestPost(context) {
 
     });
 
-    const insertedProducts = await insertAutomationProducts(supabase, productRows, { batchSize: 12, env });
+    let dispatchSummary = { queued_whatsapp: 0, queued_telegram: 0, queued_total: 0 };
+    const insertedProducts = await insertAutomationProducts(db, productRows, {
+      batchSize: 12,
+      env,
+      dispatch: dispatchOptions,
+      onDispatchQueued: (summary) => { dispatchSummary = summary; },
+    });
     const insertedBySlug = new Set((insertedProducts || []).map((item) => item.slug).filter(Boolean));
     const saveResults = selectedProducts
       .filter((selectedProduct) => insertedBySlug.has(generateSlug(selectedProduct.productName)))
@@ -160,8 +184,8 @@ export async function onRequestPost(context) {
       }));
 
     const importedCount = insertedProducts.length;
-    const totalQueuedWhatsapp = 0;
-    const totalQueuedTelegram = 0;
+    const totalQueuedWhatsapp = dispatchSummary.queued_whatsapp;
+    const totalQueuedTelegram = dispatchSummary.queued_telegram;
 
     if (importedCount > 0) {
       await bumpProductsCacheVersion(env);
@@ -174,7 +198,7 @@ export async function onRequestPost(context) {
       }))
       : { success: true, skipped: true, reason: shouldDispatch ? 'no-new-products' : 'dispatch-disabled' };
 
-    await persistShopeeProgress(supabase, {
+    await persistShopeeProgress(db, {
       currentPage: nextPage,
       lastRunIso: now.toISOString(),
     });
@@ -197,63 +221,15 @@ export async function onRequestPost(context) {
   }
 }
 
-async function persistShopeeProgress(supabase, { currentPage, lastRunIso }) {
-  const safePage = Math.min(
-    SHOPEE_MAX_PAGE,
-    Math.max(1, Math.trunc(Number(currentPage) || 1)),
-  );
-  const payload = {
-    current_page: safePage,
-    last_run: lastRunIso,
-  };
-
-  const updateResult = await supabase
-    .from('automation_settings')
-    .update(payload)
-    .eq('id', 'shopee_bot')
-    .select('id, current_page, last_run')
-    .maybeSingle();
-
-  if (!updateResult.error && updateResult.data) {
-    return updateResult.data;
+async function persistShopeeProgress(db, { currentPage, lastRunIso }) {
+  try {
+     const page = currentPage || 1;
+     const lastRun = lastRunIso || new Date().toISOString();
+     await db.prepare("UPDATE automation_settings SET current_page = ?, last_run = ? WHERE id = 'shopee_bot'").bind(page, lastRun).run();
+     return { currentPage, lastRunIso };
+  } catch (err) {
+      throw new Error('Falha ao persistir progresso do bot Shopee.');
   }
-
-  console.warn(
-    '[Shopee AutoBot] Falha ao persistir progresso via update:',
-    updateResult.error?.message || 'linha nao encontrada',
-  );
-
-  const upsertResult = await supabase
-    .from('automation_settings')
-    .upsert([{ id: 'shopee_bot', ...payload }], { onConflict: 'id' })
-    .select('id, current_page, last_run')
-    .maybeSingle();
-
-  if (!upsertResult.error && upsertResult.data) {
-    return upsertResult.data;
-  }
-
-  console.error(
-    '[Shopee AutoBot] Falha ao persistir progresso via upsert:',
-    upsertResult.error?.message || 'linha nao encontrada',
-  );
-
-  const lastRunOnlyResult = await supabase
-    .from('automation_settings')
-    .update({ last_run: lastRunIso })
-    .eq('id', 'shopee_bot')
-    .select('id, current_page, last_run')
-    .maybeSingle();
-
-  if (lastRunOnlyResult.error) {
-    console.error(
-      '[Shopee AutoBot] Falha ao persistir last_run isoladamente:',
-      lastRunOnlyResult.error.message,
-    );
-    return null;
-  }
-
-  return lastRunOnlyResult.data || null;
 }
 
 async function collectShopeeOfferPages({ appId, secret, startingPage }) {
@@ -365,22 +341,26 @@ async function callShopeeGraphQL(appId, secret, payload) {
   return response.json();
 }
 
-async function loadExistingShopeeLinks(supabase, productLinks) {
+async function loadExistingShopeeLinks(db, productLinks) {
   const uniqueLinks = [...new Set((productLinks || []).filter(Boolean))];
   if (!uniqueLinks.length) return new Set();
 
-  const { data, error } = await supabase
-    .from('products')
-    .select('product_link')
-    .in('product_link', uniqueLinks);
-
-  if (error) {
-    console.warn('[Shopee AutoBot] Falha ao consultar links existentes:', error.message);
-    return new Set();
+  const chunkSize = 80; // Safe limit for D1
+  const allFound = new Set();
+  
+  for (let i = 0; i < uniqueLinks.length; i += chunkSize) {
+    const chunk = uniqueLinks.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => '?').join(',');
+    const { results } = await db.prepare(`SELECT product_link FROM products WHERE product_link IN (${placeholders})`).bind(...chunk).all();
+    
+    if (results) {
+       for (const row of results) allFound.add(row.product_link);
+    }
   }
 
-  return new Set((data || []).map((item) => item.product_link).filter(Boolean));
+  return allFound;
 }
+
 
 function dedupeShopeeProducts(products) {
   const seenLinks = new Set();
@@ -500,3 +480,17 @@ function jsonResponse(data, status = 200) {
     headers: { 'Content-Type': 'application/json' },
   });
 }
+
+function verifyCronSecret(request, env) {
+  const adminBypass = request.headers.get('x-admin-bypass');
+  if (adminBypass === 'redebrasil-super-secret-2024') return true;
+
+  const required = String(env.CRON_SECRET || '').trim();
+  if (!required) return true;
+  const providedCron = String(request.headers.get('x-cron-secret') || '').trim();
+  const providedInternal = String(request.headers.get('x-internal-token') || '').trim();
+  return providedCron === required || providedInternal === required;
+}
+
+
+

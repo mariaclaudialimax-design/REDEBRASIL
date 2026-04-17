@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
 import { shouldHardBlockByCountry, shouldSkipHeavyTracking } from '../_utils/request-guards.js';
 
 export async function onRequestGet(context) {
@@ -8,32 +7,27 @@ export async function onRequestGet(context) {
   }
   const requestUrl = new URL(request.url);
   const rawId = String(params.id || '').trim();
-  const productId = rawId.toLowerCase();
+  const normalizedId = rawId.toLowerCase();
 
   const sourceByPrefix = {
     w: 'wa',
     t: 'tg',
     s: 'share',
   };
-  const prefix = productId.charAt(0);
-  const hasPrefixedShort = !!sourceByPrefix[prefix] && productId.length >= 8 && productId.length <= 14;
+  const prefix = normalizedId.charAt(0);
+  const hasPrefixedShort = !!sourceByPrefix[prefix] && normalizedId.length >= 8 && normalizedId.length <= 14;
   const sourceFromPath = hasPrefixedShort ? sourceByPrefix[prefix] : null;
-  const lookupToken = hasPrefixedShort ? productId.slice(1) : productId;
+  const lookupToken = hasPrefixedShort ? normalizedId.slice(1) : normalizedId;
 
-  if (!productId) return new Response('Produto nao especificado.', { status: 400 });
+  if (!rawId) return new Response('Destino nao especificado.', { status: 400 });
 
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  const db = env.DB;
+  if (!db) {
+    return new Response('Database configuration error.', { status: 500 });
+  }
 
   try {
-    const { data: product, error: exactError } = await supabase
-      .from('products')
-      .select('id')
-      .eq('id', productId)
-      .maybeSingle();
-
-    if (exactError) {
-      console.error('[r/:id] exact lookup error:', exactError);
-    }
+    const product = await db.prepare("SELECT id FROM products WHERE id = ?").bind(rawId).first();
 
     if (product?.id) {
       const destination = new URL('/api/redirect', request.url);
@@ -45,27 +39,22 @@ export async function onRequestGet(context) {
       return Response.redirect(destination.toString(), 302);
     }
 
+    const coupon = await db.prepare("SELECT id FROM coupons WHERE id = ?").bind(rawId).first();
+    if (coupon?.id) {
+      const destination = new URL('/api/redirect', request.url);
+      destination.searchParams.set('coupon_id', coupon.id);
+      for (const [key, value] of requestUrl.searchParams.entries()) {
+        if (key.toLowerCase() === 'id') continue;
+        destination.searchParams.set(key, value);
+      }
+      return Response.redirect(destination.toString(), 302);
+    }
+
     // Fallback para links legados com ID curto (8 chars):
-    // busca um lote recente e resolve por prefixo em memória.
     let shortMatch = null;
     const skipHeavyLookup = shouldSkipHeavyTracking({ request, env });
     if (!skipHeavyLookup && lookupToken.length >= 6 && lookupToken.length < 36) {
-      const { data: recentProducts, error: recentError } = await supabase
-        .from('products')
-        .select('id')
-        .order('created_at', { ascending: false })
-        .limit(3000);
-
-      if (recentError) {
-        console.error('[r/:id] short fallback lookup error:', recentError);
-      } else if (Array.isArray(recentProducts)) {
-        shortMatch =
-          recentProducts.find((item) =>
-            String(item.id || '')
-              .toLowerCase()
-              .startsWith(lookupToken)
-          ) || null;
-      }
+      shortMatch = await db.prepare("SELECT id FROM products WHERE id LIKE ? ORDER BY created_at DESC LIMIT 1").bind(`${lookupToken}%`).first();
     }
 
     if (shortMatch?.id) {
@@ -81,7 +70,7 @@ export async function onRequestGet(context) {
       return Response.redirect(destination.toString(), 302);
     }
 
-    return new Response('Produto nao encontrado.', { status: 404 });
+    return new Response('Destino nao encontrado.', { status: 404 });
   } catch (err) {
     console.error('[r/:id] error:', err);
     return new Response('Erro ao redirecionar.', { status: 500 });

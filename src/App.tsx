@@ -12,10 +12,11 @@ import { Footer } from './components/Footer';
 import { MainLayout } from './components/MainLayout';
 import { BannerRenderer } from './components/BannerRenderer';
 import { HeroSlider } from './components/HeroSlider';
-import { WhatsAppGroupsModalProvider, useWhatsAppGroupsModal } from './components/WhatsAppGroupsModal';
+import { MobileNav } from './components/MobileNav';
 import { useState, useEffect } from 'react';
 import { getSettings, initAdvancedTracking, trackPageView } from './lib/tracking';
 import { GroupsHub } from './pages/GroupsHub';
+import { openWhatsappGroupDirect } from './lib/whatsappEntry';
 
 function lazyWithReload<T extends ComponentType<any>>(
   importer: () => Promise<{ default: T }>,
@@ -74,6 +75,7 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 }
 
 const Coupons = lazyWithReload(() => import('./pages/Coupons').then((module) => ({ default: module.Coupons })), 'coupons');
+const CouponDetail = lazyWithReload(() => import('./pages/CouponDetail').then((module) => ({ default: module.CouponDetail })), 'coupon-detail');
 const Profile = lazyWithReload(() => import('./pages/Profile'), 'profile');
 const AdminLogin = lazyWithReload(() => import('./pages/AdminLogin').then((module) => ({ default: module.AdminLogin })), 'admin-login');
 const AdminDashboard = lazyWithReload(() => import('./pages/AdminDashboard').then((module) => ({ default: module.AdminDashboard })), 'admin-dashboard');
@@ -92,7 +94,6 @@ function ScrollToTop() {
 
 function AppContent() {
   useTrackingParams();
-  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -127,12 +128,9 @@ function AppContent() {
         const settings = await getSettings();
         const pixelId = settings?.meta_pixel_id || import.meta.env.VITE_META_PIXEL_ID;
         const gaId = settings?.ga_id || import.meta.env.VITE_GA4_MEASUREMENT_ID;
+        const googleAdsId = settings?.gads_id || import.meta.env.VITE_GOOGLE_ADS_ID;
+        const googleAdsLabel = settings?.gads_label || import.meta.env.VITE_GOOGLE_ADS_LABEL;
 
-        if (window.fbq && pixelId) {
-          initAdvancedTracking(pixelId);
-          console.log('Pixel Initialized:', pixelId);
-        }
-        
         if (gaId) {
           const scriptId = 'ga4-loader';
           const hasScript = document.getElementById(scriptId);
@@ -143,12 +141,14 @@ function AppContent() {
             script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
             document.head.appendChild(script);
           }
-          if (window.gtag) {
-            window.gtag('js', new Date());
-            window.gtag('config', gaId, { send_page_view: false });
-            console.log('GA4 Initialized:', gaId);
-          }
         }
+
+        await initAdvancedTracking({
+          metaPixelId: pixelId,
+          ga4MeasurementId: gaId,
+          googleAdsId,
+          googleAdsLabel,
+        });
       } catch (err) {
         console.error('Tracking init error:', err);
       }
@@ -170,14 +170,16 @@ function AppContent() {
           {/* 📣 Barra Global WhatsApp (Pelando Style) */}
           <button
             type="button"
-            onClick={openWhatsAppGroupsModal}
-            className="w-full overflow-hidden bg-[#0B1B4D] text-white py-3 md:py-3.5 px-4 flex items-center justify-center gap-3 md:gap-4 border-b border-white/10 relative z-[60] hover:bg-[#0A1740] transition-colors"
+            onClick={() => {
+              void openWhatsappGroupDirect();
+            }}
+            className="w-full overflow-hidden bg-[#0B1B4D] text-white py-2.5 px-4 flex items-center justify-center gap-3 border-b border-white/10 relative z-[60] hover:bg-[#0A1740] transition-colors"
           >
-             <div className="flex items-center gap-2 bg-[#25D366] px-2.5 py-1 rounded-lg text-[11px] md:text-xs font-black uppercase shrink-0">
+             <div className="flex items-center gap-2 bg-[#00bf63] px-2.5 py-1 rounded-lg text-[11px] md:text-xs font-black uppercase shrink-0">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> WhatsApp
              </div>
              <span className="min-w-0 text-xs md:text-sm font-bold text-white tracking-tight truncate">Ofertas e cupons no seu celular!</span>
-             <span className="text-xs font-black text-[#60A5FA] hover:underline shrink-0 hidden sm:block uppercase tracking-widest ml-1">Entrar no Grupo</span>
+             <span className="text-xs font-black text-[#00bf63] hover:underline shrink-0 hidden sm:block uppercase tracking-widest ml-1">Entrar no Grupo</span>
           </button>
           <Navbar 
             onSearch={handleSearch}
@@ -188,7 +190,7 @@ function AppContent() {
         </>
       )}
 
-      <main className="flex-grow bg-[#F5F5F5]">
+      <main className="flex-grow bg-[#f5f5f5] pb-20 lg:pb-0">
         <RouteErrorBoundary>
           <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center text-slate-400 font-bold">Carregando...</div>}>
             <Routes>
@@ -204,6 +206,7 @@ function AppContent() {
                 </MainLayout>
               } />
               <Route path="/cupons" element={<MainLayout showSidebar={false}><Coupons /></MainLayout>} />
+              <Route path="/cupons/:slug" element={<MainLayout showSidebar={false}><CouponDetail /></MainLayout>} />
               <Route path="/perfil" element={<Profile />} />
               <Route path="/admin" element={<AdminLogin />} />
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
@@ -223,12 +226,13 @@ function AppContent() {
       {!isAdminRoute && !isGroupsRoute && (
         <div className="fixed bottom-0 left-0 right-0 z-[45] lg:hidden mb-2 px-4 pointer-events-none">
            <div className="pointer-events-auto shadow-2xl rounded-2xl overflow-hidden bg-white/50 backdrop-blur-md">
-             <BannerRenderer position="mobile_bottom" className="aspect-[21/5] w-full" />
+             <BannerRenderer position="mobile_bottom" className="aspect-[21/5] w-full rounded-xl border border-gray-100 shadow-sm" />
            </div>
         </div>
       )}
 
       {!isAdminRoute && !isGroupsRoute && <Footer />}
+      {!isAdminRoute && !isGroupsRoute && <MobileNav />}
     </div>
   );
 }
@@ -237,10 +241,8 @@ export default function App() {
   return (
     <HelmetProvider>
       <Router>
-        <WhatsAppGroupsModalProvider>
-          <ScrollToTop />
-          <AppContent />
-        </WhatsAppGroupsModalProvider>
+        <ScrollToTop />
+        <AppContent />
       </Router>
     </HelmetProvider>
   );

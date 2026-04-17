@@ -1,23 +1,29 @@
-import { createClient } from '@supabase/supabase-js';
 import { resolveCategory } from './category-utils.js';
 import { normalizeAbsoluteUrl } from './_image-url.js';
+import { getProductsCacheVersion } from './cache-utils.js';
 
 const DEFAULT_BASE_URL = 'https://redebrasilofertas.com.br';
-const MAX_PRODUCTS = 10000;
+const MAX_PRODUCTS = 50000;
 
-// Mapeamento de categorias internas para taxonomia (path) amplamente aceito
-// por Google Merchant e também útil para catálogo no Meta.
 const GOOGLE_CATEGORY_PATH_BY_INTERNAL = {
-  'Eletrônicos': 'Electronics',
-  'Casa e Decoração': 'Home & Garden',
-  'Moda e Acessórios': 'Apparel & Accessories',
-  'Beleza e Saúde': 'Health & Beauty',
-  'Brinquedos e Hobbies': 'Toys & Games',
-  'Esportes e Lazer': 'Sporting Goods',
-  Automotivo: 'Vehicles & Parts',
-  'Bebês': 'Baby & Toddler',
-  'Alimentos e Bebidas': 'Food, Beverages & Tobacco',
+  eletronicos: 'Electronics',
+  'casa e decoracao': 'Home & Garden',
+  'moda e acessorios': 'Apparel & Accessories',
+  'beleza e saude': 'Health & Beauty',
+  'brinquedos e hobbies': 'Toys & Games',
+  'esportes e lazer': 'Sporting Goods',
+  automotivo: 'Vehicles & Parts',
+  bebes: 'Baby & Toddler',
+  'alimentos e bebidas': 'Food, Beverages & Tobacco',
 };
+
+function normalizeCategoryKey(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 function xmlEscape(value) {
   return String(value ?? '')
@@ -71,10 +77,10 @@ function buildDescription(product) {
   const parts = [
     name,
     category ? `Categoria: ${category}.` : '',
-    platform ? `Loja parceira: ${platform}.` : '',
-    priceText ? `Preço atual: ${priceText}.` : '',
-    product.coupon_code ? `Cupom disponível: ${product.coupon_code}.` : '',
-    'Oferta publicada na Rede Brasil Ofertas.',
+    platform ? `Loja: ${platform}.` : '',
+    priceText ? `Preco: ${priceText}.` : '',
+    product.coupon_code ? `Cupom: ${product.coupon_code}.` : '',
+    'Rede Brasil Ofertas.',
   ].filter(Boolean);
 
   return parts.join(' ');
@@ -82,28 +88,17 @@ function buildDescription(product) {
 
 function buildItem(product, baseUrl) {
   const resolvedCategory = resolveCategory(product);
-  const googleCategory = GOOGLE_CATEGORY_PATH_BY_INTERNAL[resolvedCategory] || 'Electronics';
-
-  const id = String(product.id || '').trim().toLowerCase();
+  const googleCategory = GOOGLE_CATEGORY_PATH_BY_INTERNAL[normalizeCategoryKey(resolvedCategory)] || 'Electronics';
+  const id = String(product.id || '').toLowerCase();
   const title = String(product.name || '').trim();
   const description = buildDescription(product);
-  const linkPath = product.slug ? `/${product.slug}` : `/${id}`;
-  const link = toAbsoluteUrl(linkPath, baseUrl);
+  const link = toAbsoluteUrl(product.slug ? `/${product.slug}` : `/${id}`, baseUrl);
   const imageLink = toAbsoluteUrl(product.image_url, baseUrl);
   const platform = String(product.platform || 'loja').trim().toLowerCase();
-
   const price = toMoneyBRL(product.price);
   const oldPrice = toMoneyBRL(product.old_price);
   const hasSale = oldPrice && price && Number(product.old_price) > Number(product.price);
-
-  const productType = `${resolvedCategory} > ${platform}`;
-  const brand = platform ? platform.charAt(0).toUpperCase() + platform.slice(1) : 'Rede Brasil Ofertas';
-
-  const customLabel0 = platform || 'sem_plataforma';
-  const customLabel1 = resolvedCategory.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_');
-  const customLabel2 = getDiscountBucket(product.price, product.old_price);
-  const customLabel3 = getPriceBucket(product.price);
-  const customLabel4 = product.coupon_code ? 'cupom_sim' : 'cupom_nao';
+  const brand = platform ? platform.charAt(0).toUpperCase() + platform.slice(1) : 'Rede Brasil';
 
   if (!id || !title || !price || !link || !imageLink) return null;
 
@@ -113,69 +108,77 @@ function buildItem(product, baseUrl) {
       <g:title>${xmlEscape(title)}</g:title>
       <g:description>${xmlEscape(description)}</g:description>
       <g:link>${xmlEscape(link)}</g:link>
-      <g:mobile_link>${xmlEscape(link)}</g:mobile_link>
       <g:image_link>${xmlEscape(imageLink)}</g:image_link>
       <g:availability>in stock</g:availability>
       <g:condition>new</g:condition>
       <g:price>${xmlEscape(hasSale ? oldPrice : price)}</g:price>
       ${hasSale ? `<g:sale_price>${xmlEscape(price)}</g:sale_price>` : ''}
       <g:google_product_category>${xmlEscape(googleCategory)}</g:google_product_category>
-      <g:product_type>${xmlEscape(productType)}</g:product_type>
       <g:brand>${xmlEscape(brand)}</g:brand>
-      <g:mpn>${xmlEscape(id)}</g:mpn>
       <g:identifier_exists>no</g:identifier_exists>
-      <g:custom_label_0>${xmlEscape(customLabel0)}</g:custom_label_0>
-      <g:custom_label_1>${xmlEscape(customLabel1)}</g:custom_label_1>
-      <g:custom_label_2>${xmlEscape(customLabel2)}</g:custom_label_2>
-      <g:custom_label_3>${xmlEscape(customLabel3)}</g:custom_label_3>
-      <g:custom_label_4>${xmlEscape(customLabel4)}</g:custom_label_4>
+      <g:custom_label_0>${xmlEscape(platform)}</g:custom_label_0>
+      <g:custom_label_1>${xmlEscape(resolvedCategory)}</g:custom_label_1>
+      <g:custom_label_2>${xmlEscape(getDiscountBucket(product.price, product.old_price))}</g:custom_label_2>
+      <g:custom_label_3>${xmlEscape(getPriceBucket(product.price))}</g:custom_label_3>
+      <g:custom_label_4>${xmlEscape(product.coupon_code ? 'com_cupom' : 'sem_cupom')}</g:custom_label_4>
     </item>`;
 }
 
 export async function onRequestGet(context) {
   const { env, request } = context;
+  const db = env.DB;
+  if (!db) return new Response('DB missing', { status: 500 });
+
+  const kv = env.CACHE_KV;
   const url = new URL(request.url);
-
   const baseUrl = String(env.APP_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
-  const requestedLimit = parseInt(url.searchParams.get('limit') || '5000', 10);
-  const limit = Math.min(Math.max(Number.isFinite(requestedLimit) ? requestedLimit : 5000, 1), MAX_PRODUCTS);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '5000', 10), 1), MAX_PRODUCTS);
 
-  const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
-  const supabase = createClient(supabaseUrl, env.SUPABASE_SERVICE_KEY);
+  try {
+    const cacheVersion = await getProductsCacheVersion(env);
+    const cacheKey = `catalog:xml:v2:${cacheVersion}:${limit}`;
 
-  const { data: products, error } = await supabase
-    .from('products')
-    .select('id,name,slug,image_url,price,old_price,platform,category,coupon_code,description,created_at')
-    .order('created_at', { ascending: false })
-    .limit(limit);
+    if (kv) {
+      const cached = await kv.get(cacheKey);
+      if (cached) {
+        return new Response(cached, {
+          headers: {
+            'Content-Type': 'application/xml; charset=utf-8',
+            'Cache-Control': 'public, max-age=600, s-maxage=3600, stale-while-revalidate=7200',
+            'X-Cache': 'KV-HIT',
+          },
+        });
+      }
+    }
 
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
+    const { results: products } = await db.prepare(`
+      SELECT id, slug, name, image_url, price, old_price, platform, category, coupon_code, created_at, updated_at
+      FROM products
+      WHERE is_public = 1
+        AND is_archived = 0
+        AND slug IS NOT NULL
+        AND TRIM(slug) <> ''
+        AND image_url IS NOT NULL
+        AND TRIM(image_url) <> ''
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT ?
+    `).bind(limit).all();
+
+    const items = (products || []).map((p) => buildItem(p, baseUrl)).filter(Boolean).join('');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><rss xmlns:g="http://base.google.com/ns/1.0" version="2.0"><channel><title>Rede Brasil Ofertas</title><link>${xmlEscape(baseUrl)}</link><description>Catalogo de Ofertas</description>${items}</channel></rss>`;
+
+    if (kv) {
+      await kv.put(cacheKey, xml, { expirationTtl: 3600 });
+    }
+
+    return new Response(xml, {
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=600, s-maxage=3600, stale-while-revalidate=7200',
+        'X-Cache': 'KV-MISS',
+      },
     });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: e.message }), { status: 500 });
   }
-
-  const items = (products || [])
-    .map((product) => buildItem(product, baseUrl))
-    .filter(Boolean)
-    .join('');
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
-  <channel>
-    <title>Rede Brasil Ofertas - Catalogo de Produtos</title>
-    <link>${xmlEscape(baseUrl)}</link>
-    <description>Ofertas e cupons para Google Free Listings e Meta Catalog Ads.</description>
-    ${items}
-  </channel>
-</rss>`;
-
-  return new Response(xml, {
-    headers: {
-      'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=900, s-maxage=900',
-    },
-  });
 }
-

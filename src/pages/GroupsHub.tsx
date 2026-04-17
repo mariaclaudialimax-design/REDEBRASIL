@@ -211,13 +211,6 @@ export function GroupsHub() {
 
 function buildFallbackGroups(): PublicWhatsappGroup[] {
   return [
-    { group_jid: 'geral', public_title: 'Grupo de Ofertas Geral', category_slug: 'geral', invite_link: 'https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq', member_count: 0 },
-    { group_jid: 'fitness', public_title: 'Grupo de Ofertas Fitness', category_slug: 'esportes-e-lazer', invite_link: '#', member_count: 0 },
-    { group_jid: 'casa', public_title: 'Grupo de Ofertas Casa', category_slug: 'casa-e-decoracao', invite_link: '#', member_count: 0 },
-    { group_jid: 'eletro', public_title: 'Grupo de Ofertas Eletro', category_slug: 'eletronicos', invite_link: '#', member_count: 0 },
-    { group_jid: 'auto', public_title: 'Grupo de Ofertas Auto', category_slug: 'automotivo', invite_link: '#', member_count: 0 },
-    { group_jid: 'baby', public_title: 'Grupo de Ofertas Baby', category_slug: 'bebes', invite_link: '#', member_count: 0 },
-    { group_jid: 'pet', public_title: 'Grupo de Ofertas Pet', category_slug: 'pet', invite_link: '#', member_count: 0 },
-    { group_jid: 'pesca', public_title: 'Grupo de Ofertas Pesca', category_slug: 'pesca', invite_link: '#', member_count: 0 },
+    { group_jid: 'geral', public_title: 'Ofertas RedeBrasil #1', category_slug: 'geral', invite_link: 'https://chat.whatsapp.com/HHPnQno4O251QjqNKf3Zsq', member_count: 0 },
   ];
 }

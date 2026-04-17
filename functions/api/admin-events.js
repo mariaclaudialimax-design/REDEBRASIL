@@ -1,60 +1,51 @@
-import { createClient } from '@supabase/supabase-js';
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store',
-    },
-  });
-}
+import { requireAdmin, json } from './_email-audience.js';
+import { queryAll } from './_db.js';
 
 export async function onRequestGet(context) {
+  const { request, env } = context;
+  const db = env.DB;
+  if (!db) return json({ error: 'DB connection missing' }, 500);
+
   try {
-    const { env, request } = context;
+    await requireAdmin(request, env);
     const url = new URL(request.url);
     const from = url.searchParams.get('from');
     const to = url.searchParams.get('to');
-    const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit') || 1000)));
-    const countOnly = String(url.searchParams.get('count_only') || '0') === '1';
+    const limit = Math.max(1, Math.min(5000, Number(url.searchParams.get('limit') || 20)));
     const eventType = url.searchParams.get('event_type');
 
-    if (!from || !to) {
-      return json({ success: false, error: 'Parâmetros from e to são obrigatórios.' }, 400);
-    }
+    let sql = `
+      SELECT id, event_type, product_id, event_source_url, visitor_id, city, country, user_agent, gclid, fbp, fbc, value, created_at
+      FROM events
+      WHERE 1=1
+    `;
+    let params = [];
 
-    const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
-    if (countOnly) {
-      let countQuery = supabase
-        .from('events')
-        .select('event_type', { count: 'exact', head: true })
-        .gte('created_at', from)
-        .lte('created_at', to);
-      if (eventType) {
-        countQuery = countQuery.eq('event_type', eventType);
-      }
-      const { count, error } = await countQuery;
-      if (error) return json({ success: false, error: error.message }, 500);
-      return json({ success: true, count: Number(count || 0) });
-    }
 
-    let dataQuery = supabase
-      .from('events')
-      .select('event_type,product_id,event_source_url,gclid,fbp,fbc,value,created_at')
-      .gte('created_at', from)
-      .lte('created_at', to)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+    if (from) {
+      sql += ' AND created_at >= ?';
+      params.push(from.replace('T', ' ').replace('Z', ''));
+    }
+    if (to) {
+      sql += ' AND created_at <= ?';
+      params.push(to.replace('T', ' ').replace('Z', ''));
+    }
     if (eventType) {
-      dataQuery = dataQuery.eq('event_type', eventType);
+      sql += ' AND event_type = ?';
+      params.push(eventType);
     }
 
-    const { data, error } = await dataQuery;
+    sql += ' ORDER BY created_at DESC LIMIT ?';
+    params.push(limit);
 
-    if (error) return json({ success: false, error: error.message }, 500);
-    return json({ success: true, data: data || [] });
+    const { results } = await db.prepare(sql).bind(...params).all();
+
+    return json({ success: true, data: results || [] });
+
+
   } catch (error) {
+    console.error('[Admin Events Error]', error);
     return json({ success: false, error: String(error?.message || error) }, 500);
   }
 }

@@ -1,84 +1,68 @@
-import { getSupabaseAdmin, json, requireAdmin } from './_email-audience.js';
+
+import { json, requireAdmin } from './_email-audience.js';
 import { generateConfirmToken, sendNewsletterConfirmationEmail } from './_email-delivery.js';
 
 export async function onRequestPost(context) {
+  const { request, env } = context;
+  const db = env.DB;
+
   try {
-    await requireAdmin(context.request, context.env);
-    const body = await context.request.json().catch(() => ({}));
+    await requireAdmin(request, env);
+    if (!db) return json({ error: 'DB connection missing' }, 500);
+
+    const body = await request.json().catch(() => ({}));
     const { id, action } = body || {};
 
     if (!id || !action) {
       return json({ error: 'id e action são obrigatórios.' }, 400);
     }
 
-    const supabase = getSupabaseAdmin(context.env);
-    const { data: record, error: fetchError } = await supabase
-      .from('email_audience')
-      .select('*')
-      .eq('id', id)
-      .single();
+    const record = await db.prepare('SELECT * FROM email_audience WHERE id = ?').bind(id).first();
 
-    if (fetchError || !record) {
+    if (!record) {
       return json({ error: 'Contato não encontrado.' }, 404);
     }
 
+    const now = new Date().toISOString();
+
     if (action === 'resend_confirmation') {
       const token = generateConfirmToken();
-      const { data: updated, error: updateError } = await supabase
-        .from('email_audience')
-        .update({
-          newsletter_status: 'pending',
-          marketing_consent: true,
-          newsletter_confirm_token: token,
-          newsletter_confirm_sent_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-        .select('*')
-        .single();
+      await db.prepare(`
+        UPDATE email_audience 
+        SET newsletter_status = 'pending', marketing_consent = 1, newsletter_confirm_token = ?, newsletter_confirm_sent_at = ?, updated_at = ?
+        WHERE id = ?
+      `).bind(token, now, now, id).run();
 
-      if (updateError) throw updateError;
-
-      await sendNewsletterConfirmationEmail(context.env, context.request, updated);
+      const updated = await db.prepare('SELECT * FROM email_audience WHERE id = ?').bind(id).first();
+      await sendNewsletterConfirmationEmail(env, request, updated);
       return json({ ok: true, record: updated });
     }
 
     if (action === 'mark_subscribed') {
-      const now = new Date().toISOString();
-      const { data: updated, error: updateError } = await supabase
-        .from('email_audience')
-        .update({
-          newsletter_status: 'subscribed',
-          marketing_consent: true,
-          newsletter_confirm_token: null,
-          newsletter_subscribed_at: now,
-        })
-        .eq('id', id)
-        .select('*')
-        .single();
+      await db.prepare(`
+        UPDATE email_audience 
+        SET newsletter_status = 'subscribed', marketing_consent = 1, newsletter_confirm_token = NULL, newsletter_subscribed_at = ?, updated_at = ?
+        WHERE id = ?
+      `).bind(now, now, id).run();
 
-      if (updateError) throw updateError;
+      const updated = await db.prepare('SELECT * FROM email_audience WHERE id = ?').bind(id).first();
       return json({ ok: true, record: updated });
     }
 
     if (action === 'unsubscribe') {
-      const { data: updated, error: updateError } = await supabase
-        .from('email_audience')
-        .update({
-          newsletter_status: 'unsubscribed',
-          marketing_consent: false,
-          newsletter_confirm_token: null,
-        })
-        .eq('id', id)
-        .select('*')
-        .single();
+      await db.prepare(`
+        UPDATE email_audience 
+        SET newsletter_status = 'unsubscribed', marketing_consent = 0, newsletter_confirm_token = NULL, updated_at = ?
+        WHERE id = ?
+      `).bind(now, id).run();
 
-      if (updateError) throw updateError;
+      const updated = await db.prepare('SELECT * FROM email_audience WHERE id = ?').bind(id).first();
       return json({ ok: true, record: updated });
     }
 
     return json({ error: 'Ação inválida.' }, 400);
   } catch (err) {
     const status = ['Não autenticado.', 'Sessão inválida.', 'Acesso negado.'].includes(err.message) ? 401 : 500;
-    return json({ error: err.message || 'Erro ao executar ação.' }, status);
+    return json({ error: err.message || 'Erro ao executar ação no D1.' }, status);
   }
 }

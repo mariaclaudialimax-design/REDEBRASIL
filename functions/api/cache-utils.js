@@ -1,8 +1,8 @@
 const CACHE_VERSION_KEY = 'products_cache_version';
 const PRODUCTS_SNAPSHOT_KEY = 'products_recent_snapshot_v1';
-const PRODUCTS_SNAPSHOT_MAX_ITEMS = 2000;
+const PRODUCTS_SNAPSHOT_MAX_ITEMS = 6000;
 
-export const PRODUCT_LIST_SELECT_FIELDS = 'id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,source_network,created_at';
+export const PRODUCT_LIST_SELECT_FIELDS = 'id,name,slug,image_url,price,old_price,affiliate_url,platform,category,coupon_code,source_network,seo_title,seo_description,created_at';
 
 export function getCacheBinding(env) {
   return env?.PRODUCT_CACHE || env?.CACHE_KV || env?.KV || null;
@@ -66,6 +66,8 @@ function normalizeCachedProduct(product = {}) {
     category: String(product.category || '').trim(),
     coupon_code: product.coupon_code ? String(product.coupon_code).trim() : null,
     source_network: product.source_network ? String(product.source_network).trim() : null,
+    seo_title: product.seo_title ? String(product.seo_title).trim() : null,
+    seo_description: product.seo_description ? String(product.seo_description).trim() : null,
     created_at: product.created_at ? new Date(product.created_at).toISOString() : new Date(0).toISOString(),
   };
 }

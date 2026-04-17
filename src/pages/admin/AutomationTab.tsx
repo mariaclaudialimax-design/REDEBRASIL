@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/src/lib/supabase';
+import { fetchAdminApi } from '@/src/lib/api';
 import {
   Activity,
   Check,
@@ -69,6 +69,24 @@ type AwinAdvertiserHealth = {
     feed_id: string | null;
     feed_name: string | null;
   } | null;
+};
+
+type AutomationRunsData = {
+  generated_at: string;
+  window_start: string;
+  bots: Array<{
+    id: string;
+    is_active: number;
+    interval_min: number;
+    last_run: string | null;
+    current_page: number | null;
+    post_whatsapp: number;
+    post_telegram: number;
+    updated_at: string | null;
+  }>;
+  products_24h: Array<{ bot: string; qty: number | string }>;
+  products_by_hour: Array<{ hour_slot: string; bot: string; qty: number | string }>;
+  queue_24h: Array<{ channel: string; status: string; qty: number | string }>;
 };
 
 const DEFAULT_BOT_SETTINGS: BotSettings = {
@@ -156,6 +174,7 @@ export function AutomationTab() {
     productCount24h: 0,
   });
   const [awinFeedHealth, setAwinFeedHealth] = useState<AwinAdvertiserHealth[]>([]);
+  const [runsData, setRunsData] = useState<AutomationRunsData | null>(null);
 
   useEffect(() => {
     void fetchSettings();
@@ -171,13 +190,14 @@ export function AutomationTab() {
     setErrorMessage(null);
 
     try {
-      const [shopeeRes, amazonRes, magaluRes, awinRes, awinStatusRes, awinFeedRes] = await Promise.all([
+      const [shopeeRes, amazonRes, magaluRes, awinRes, awinStatusRes, awinFeedRes, runsRes] = await Promise.all([
         fetchBotSettings('shopee_bot'),
         fetchBotSettings('amazon_bot'),
         fetchBotSettings('magalu_bot'),
         fetchBotSettings('awin_bot'),
         fetchAwinStatus(),
         fetchAwinFeedHealth(),
+        fetchAutomationRuns(),
       ]);
 
       setBotSettings({
@@ -188,6 +208,7 @@ export function AutomationTab() {
       });
       setAwinStatus(awinStatusRes);
       setAwinFeedHealth(awinFeedRes);
+      setRunsData(runsRes);
     } catch (error: any) {
       setErrorMessage(error?.message || 'Falha ao carregar automação.');
     } finally {
@@ -196,61 +217,24 @@ export function AutomationTab() {
   }
 
   async function fetchBotSettings(id: string) {
-    const { data, error } = await supabase.from('automation_settings').select('*').eq('id', id).maybeSingle();
-    if (error && error.code !== 'PGRST116') throw error;
-    if (!data) return null;
+    const data = await fetchAdminApi('/admin-automation');
+    const botData = (data as any[]).find(b => b.id === id);
+    if (!botData) return null;
 
     return {
-      active: data.is_active,
-      interval: data.interval_min,
-      categories: Array.isArray(data.categories) ? data.categories : [],
-      post_whatsapp: data.post_whatsapp,
-      post_telegram: data.post_telegram,
-      last_run: data.last_run || null,
-      min_commission: data.min_commission ?? undefined,
+      active: botData.is_active,
+      interval: botData.interval_min,
+      categories: Array.isArray(botData.categories) ? botData.categories : (typeof botData.categories === 'string' ? JSON.parse(botData.categories) : []),
+      post_whatsapp: botData.post_whatsapp,
+      post_telegram: botData.post_telegram,
+      last_run: botData.last_run || null,
+      min_commission: botData.min_commission ?? undefined,
     } satisfies BotSettings;
   }
 
   async function fetchAwinStatus(): Promise<AwinStatus> {
-    const awinPlatforms = ['C&A', "Sam's Club"];
-    const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-    const [latestCouponsRes, latestProductsRes, coupons24hRes, products24hRes] = await Promise.all([
-      supabase
-        .from('coupons')
-        .select('created_at')
-        .in('platform', awinPlatforms)
-        .order('created_at', { ascending: false })
-        .limit(1),
-      supabase
-        .from('products')
-        .select('created_at')
-        .in('platform', awinPlatforms)
-        .order('created_at', { ascending: false })
-        .limit(1),
-      supabase
-        .from('coupons')
-        .select('id', { count: 'exact', head: true })
-        .in('platform', awinPlatforms)
-        .gte('created_at', sinceIso),
-      supabase
-        .from('products')
-        .select('id', { count: 'exact', head: true })
-        .in('platform', awinPlatforms)
-        .gte('created_at', sinceIso),
-    ]);
-
-    if (latestCouponsRes.error) throw latestCouponsRes.error;
-    if (latestProductsRes.error) throw latestProductsRes.error;
-    if (coupons24hRes.error) throw coupons24hRes.error;
-    if (products24hRes.error) throw products24hRes.error;
-
-    return {
-      latestCouponAt: latestCouponsRes.data?.[0]?.created_at || null,
-      latestProductAt: latestProductsRes.data?.[0]?.created_at || null,
-      couponCount24h: coupons24hRes.count || 0,
-      productCount24h: products24hRes.count || 0,
-    };
+    const data = await fetchAdminApi('/admin-awin-status');
+    return data as AwinStatus;
   }
 
   async function fetchAwinFeedHealth(): Promise<AwinAdvertiserHealth[]> {
@@ -260,6 +244,11 @@ export function AutomationTab() {
       throw new Error(payload?.error || 'Falha ao carregar diagnóstico AWIN.');
     }
     return Array.isArray(payload?.advertisers) ? payload.advertisers : [];
+  }
+
+  async function fetchAutomationRuns(): Promise<AutomationRunsData> {
+    const payload = await fetchAdminApi('/admin-automation-runs');
+    return payload as AutomationRunsData;
   }
 
   async function handleSaveBot(botKey: BotKey) {
@@ -279,11 +268,10 @@ export function AutomationTab() {
         ...(botKey === 'shopee' ? { min_commission: settings.min_commission || 10 } : {}),
       };
 
-      const { error } = await supabase
-        .from('automation_settings')
-        .upsert(payload, { onConflict: 'id' });
-
-      if (error) throw error;
+      await fetchAdminApi('/admin-automation', {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, categories: JSON.stringify(payload.categories) })
+      });
 
       await fetchSettings();
       alert(`Configurações de ${BOT_META[botKey].title} salvas.`);
@@ -317,7 +305,7 @@ export function AutomationTab() {
   }
 
   const activeCount = useMemo(
-    () => (Object.values(botSettings).filter((bot) => bot.active).length),
+    () => (Object.values(botSettings).filter((bot: any) => bot.active).length),
     [botSettings],
   );
 
@@ -325,6 +313,10 @@ export function AutomationTab() {
   const currentMeta = BOT_META[selectedBot];
   const CurrentBotIcon = currentMeta.icon;
   const currentStatus = getBotRunStatus(currentBot, nowTick);
+  const importedByBot = useMemo(() => mapQtyByKey(runsData?.products_24h, 'bot'), [runsData]);
+  const queueByStatus = useMemo(() => mapQtyByKey(runsData?.queue_24h, 'status'), [runsData]);
+  const queueByChannel = useMemo(() => mapQtyByKey(runsData?.queue_24h, 'channel'), [runsData]);
+  const totalImported24h = Object.values(importedByBot).reduce((sum, qty) => sum + qty, 0);
 
   if (loading) {
     return (
@@ -406,6 +398,41 @@ export function AutomationTab() {
               </button>
             );
           })}
+        </div>
+      </section>
+
+      <section className="ui-card p-4 md:p-5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Janela operacional 24h</div>
+            <h3 className="mt-1 text-lg font-semibold text-slate-900">Importacao e fila por bot</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Atualizado em {formatDateTime(runsData?.generated_at || null)}.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Total importado</div>
+            <div className="text-lg font-semibold text-slate-900">{totalImported24h} produtos</div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <DataPoint label="Shopee 24h" value={String(importedByBot.shopee || 0)} />
+          <DataPoint label="Amazon 24h" value={String(importedByBot.amazon || 0)} />
+          <DataPoint label="Magalu 24h" value={String(importedByBot.magalu || 0)} />
+          <DataPoint label="AWIN 24h" value={String(importedByBot.awin || 0)} />
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <DataPoint label="Fila pendente" value={String(queueByStatus.pending || 0)} />
+          <DataPoint label="Fila processando" value={String(queueByStatus.processing || 0)} />
+          <DataPoint label="Fila falhou" value={String(queueByStatus.failed || 0)} />
+          <DataPoint label="Fila enviada" value={String(queueByStatus.sent || 0)} />
+        </div>
+
+        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <DataPoint label="WhatsApp fila (24h)" value={String(queueByChannel.whatsapp || 0)} />
+          <DataPoint label="Telegram fila (24h)" value={String(queueByChannel.telegram || 0)} />
         </div>
       </section>
 
@@ -772,6 +799,15 @@ function Recommendation({ text }: { text: string }) {
   );
 }
 
+function mapQtyByKey<T extends Record<string, any>>(rows: T[] | undefined | null, key: keyof T) {
+  return (rows || []).reduce<Record<string, number>>((acc, row) => {
+    const bucket = String(row?.[key] || '').toLowerCase();
+    if (!bucket) return acc;
+    acc[bucket] = (acc[bucket] || 0) + Number(row?.qty || 0);
+    return acc;
+  }, {});
+}
+
 function resolveDestinationLabel(settings: BotSettings) {
   if (settings.post_whatsapp && settings.post_telegram) return 'WhatsApp + Telegram';
   if (settings.post_whatsapp) return 'WhatsApp';
@@ -838,7 +874,7 @@ function formatDateTime(raw: string | null) {
   const dt = new Date(raw);
   if (Number.isNaN(dt.getTime())) return 'Sem dados';
   return dt.toLocaleString('pt-BR', {
-    timeZone: 'America/Fortaleza',
+    timeZone: 'America/Sao_Paulo',
     dateStyle: 'short',
     timeStyle: 'short',
   });

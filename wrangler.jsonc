@@ -3,13 +3,36 @@
   "name": "redebrasil-local",
   "compatibility_date": "2026-04-01",
   "compatibility_flags": ["nodejs_compat"],
+  "pages_build_output_dir": "./dist",
   "kv_namespaces": [
     { "binding": "CACHE_KV", "id": "464da20c48e54337ba7cf2459550d4a5" }
   ],
   "r2_buckets": [
     { "binding": "IMAGES_BUCKET", "bucket_name": "redebrasil-images-prod", "preview_bucket_name": "redebrasil-images-dev" }
   ],
+  "queues": {
+    "producers": [
+      { "binding": "DISPATCH_QUEUE", "queue": "redebrasil-dispatch" }
+    ]
+  },
+  "analytics_engine_datasets": [
+    { "binding": "OPS_ANALYTICS", "dataset": "redebrasil_ops" }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
   "vars": {
-    "R2_PUBLIC_DOMAIN": "https://i.redebrasilofertas.com.br"
-  }
+    "R2_PUBLIC_DOMAIN": "https://img.redebrasilofertas.com.br",
+    "DISPATCH_LOCK_URL": "https://redebrasil-dispatch-lock.kikasso60-c21.workers.dev",
+    "OPS_WORKFLOW_URL": "https://redebrasil-ops-workflow.kikasso60-c21.workers.dev",
+    "DISPATCH_CONSUMER_URL": "https://redebrasil-dispatch-consumer.kikasso60-c21.workers.dev",
+    "MAGALU_BROWSER_RENDER_URL": "https://redebrasil-magalu-browser.kikasso60-c21.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "redebrasil-db",
+      "database_id": "16da5f57-0409-4bf9-abbd-e0d582f36efe"
+    }
+  ]
 }

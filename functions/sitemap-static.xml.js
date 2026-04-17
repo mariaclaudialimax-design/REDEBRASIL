@@ -1,11 +1,13 @@
 import { CATEGORY_OPTIONS } from './api/category-utils.js';
 
-function xmlResponse(body) {
+function xmlResponse(body, xCache = null) {
+  const headers = {
+    'Content-Type': 'application/xml; charset=utf-8',
+    'Cache-Control': 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400',
+  };
+  if (xCache) headers['X-Cache'] = xCache;
   return new Response(body, {
-    headers: {
-      'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300, s-maxage=300',
-    },
+    headers,
   });
 }
 
@@ -32,15 +34,24 @@ function categorySlug(category) {
 
 export async function onRequestGet(context) {
   const { env } = context;
+  const kv = env.CACHE_KV;
   const siteUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
+  const cacheKey = 'sitemap:static:v2';
 
   try {
+    if (kv) {
+      const cached = await kv.get(cacheKey);
+      if (cached) return xmlResponse(cached, 'KV-HIT');
+    }
+
     const staticUrls = [
       { loc: `${siteUrl}/`, changefreq: 'always', priority: '1.0' },
       { loc: `${siteUrl}/cupons`, changefreq: 'daily', priority: '0.8' },
+      { loc: `${siteUrl}/grupos`, changefreq: 'weekly', priority: '0.6' },
       { loc: `${siteUrl}/contato`, changefreq: 'weekly', priority: '0.5' },
       { loc: `${siteUrl}/termos-de-uso`, changefreq: 'monthly', priority: '0.2' },
       { loc: `${siteUrl}/politica-de-privacidade`, changefreq: 'monthly', priority: '0.2' },
+      { loc: `${siteUrl}/aviso-legal`, changefreq: 'monthly', priority: '0.2' },
     ];
 
     let xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -67,7 +78,10 @@ export async function onRequestGet(context) {
     xml += `
 </urlset>`;
 
-    return xmlResponse(xml);
+    if (kv) {
+      await kv.put(cacheKey, xml, { expirationTtl: 86400 });
+    }
+    return xmlResponse(xml, 'KV-MISS');
   } catch (error) {
     console.error('Error generating static sitemap:', error);
     return new Response('Error generating static sitemap', { status: 500 });

@@ -1,55 +1,36 @@
-import { createClient } from '@supabase/supabase-js';
+
+import { json } from './_email-audience.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const db = env.DB;
   
   try {
-    const { id, email, password, full_name, role, username } = await request.json();
+    const { id, email, full_name, role, username, avatar_url } = await request.json();
 
-    if (!id) return new Response(JSON.stringify({ error: 'ID do usuário ausente.' }), { status: 400 });
+    if (!id) return json({ error: 'ID do usuário ausente.' }, 400);
+    if (!db) return json({ error: 'DB connection missing' }, 500);
 
-    const supabaseAdmin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
-      auth: { autoRefreshToken: false, persistSession: false }
-    });
-
-    // 1. Update Auth (Email/Password)
-    const updateData = {};
-    if (email) updateData.email = email;
-    if (password) updateData.password = password;
-    if (full_name || role || username) {
-      updateData.user_metadata = { full_name, role, username };
-    }
-
-    if (Object.keys(updateData).length > 0) {
-      const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, updateData);
-      if (authError) return new Response(JSON.stringify({ error: authError.message }), { status: 400 });
-    }
-
-    // 2. Update Profile Table
     const profileUpdate = {};
     if (full_name !== undefined) profileUpdate.full_name = full_name;
     if (role !== undefined) profileUpdate.role = role;
     if (username !== undefined) profileUpdate.username = username;
-    
-    // We already have email in profiles usually, but let's be careful
-    if (email) profileUpdate.email = email;
+    if (email !== undefined) profileUpdate.email = String(email).toLowerCase().trim();
+    if (avatar_url !== undefined) profileUpdate.avatar_url = avatar_url;
 
     if (Object.keys(profileUpdate).length > 0) {
-      const { error: profileError } = await supabaseAdmin
-        .from('profiles')
-        .update(profileUpdate)
-        .eq('id', id);
-        
-      if (profileError) console.error('Profile Update Error:', profileError);
+      const keys = Object.keys(profileUpdate);
+      const setClause = keys.map(k => `${k} = ?`).join(', ');
+      const values = keys.map(k => profileUpdate[k]);
+      
+      const sql = `UPDATE profiles SET ${setClause}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
+      await db.prepare(sql).bind(...values, id).run();
     }
 
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return json({ success: true });
 
   } catch (err) {
     console.error('Update User Error:', err);
-    return new Response(JSON.stringify({ error: 'Erro inesperado.' }), { status: 500 });
+    return json({ error: err.message || 'Erro ao atualizar usuário no D1.' }, 500);
   }
 }

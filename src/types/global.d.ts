@@ -1,4 +1,4 @@
 interface Window {
-  fbq?: (command: string, eventName: string, params?: any) => void;
-  gtag?: (command: string, eventName: string, params?: any) => void;
+  fbq?: (...args: any[]) => void;
+  gtag?: (...args: any[]) => void;
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { supabase } from '@/src/lib/supabase';
+import { auth } from '@/src/lib/auth';
 import { PRODUCT_CATEGORIES, getCategorySlug } from '@/src/lib/categories';
 import {
   Bell,
@@ -20,8 +20,8 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useWhatsAppGroupsModal } from '@/src/components/WhatsAppGroupsModal';
 import { AuthModal } from '@/src/components/AuthModal';
+import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
 
 interface NavbarProps {
   onSearch?: (query: string) => void;
@@ -77,7 +77,6 @@ const MenuLink = ({
 );
 
 export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarProps) {
-  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalInitialStep, setAuthModalInitialStep] = useState<'initial' | 'email-entry'>('initial');
@@ -129,10 +128,10 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
   }, [searchValue, onSearch, location.pathname, navigate]);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => setUser(user));
+    auth.getUser().then(({ data: { user } }) => setUser(user));
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
     });
     return () => subscription.unsubscribe();
@@ -207,7 +206,7 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await auth.signOut();
     setIsMenuOpen(false);
     navigate('/');
   };
@@ -219,8 +218,8 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full overflow-x-clip bg-white backdrop-blur-xl border-b border-gray-200 shadow-[0_4px_15px_-3px_rgba(0,0,0,0.05)] font-sans">
-      <div className="max-w-[1400px] mx-auto w-full min-w-0 px-4 md:px-8 h-18 flex items-center justify-between gap-2 md:gap-4">
+    <header className="sticky top-0 z-50 w-full overflow-x-clip bg-white backdrop-blur-xl border-b border-gray-100 shadow-[0_4px_15px_-3px_rgba(0,0,0,0.05)] font-sans">
+      <div className="max-w-[1440px] mx-auto w-full min-w-0 px-4 md:px-8 h-18 flex items-center justify-between gap-2 md:gap-4">
         <Link to="/" onClick={() => handlePlatformClick(null)} className="flex min-w-0 items-center group shrink">
           <div className="min-w-0 flex flex-col justify-center">
             <span className="brand-wordmark-title truncate">
@@ -238,14 +237,14 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                 placeholder="O que você está procurando hoje?"
                 value={searchValue}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="w-full h-11 pl-12 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-400/50 focus:border-blue-400 transition-all group-hover:bg-white"
+                className="w-full h-11 pl-12 pr-6 bg-white border border-slate-100 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-400/50 focus:border-blue-400 transition-all shadow-sm"
               />
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-amber-500 transition-colors" size={18} />
             </form>
           </div>
 
           <div className="relative shrink-0">
-            <div className="inline-flex h-11 items-center gap-1 rounded-full border border-slate-200 bg-slate-50/90 px-1.5 shadow-[0_3px_10px_rgba(15,23,42,0.03)]">
+            <div className="inline-flex h-11 items-center gap-1 rounded-full border border-slate-100 bg-white px-1.5 shadow-[0_3px_10px_rgba(15,23,42,0.03)]">
               <button
                 onClick={() => setIsCategoriesOpen((value) => !value)}
                 className="inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-semibold text-slate-700 transition-all hover:bg-white hover:text-slate-900"
@@ -372,7 +371,7 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                       <button
                         onClick={() => {
                           setIsNotificationsOpen(false);
-                          openWhatsAppGroupsModal();
+                          void openWhatsappGroupDirect();
                         }}
                         className="w-full text-left rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
                       >
@@ -537,7 +536,7 @@ export function Navbar({ onSearch, onPlatformSelect, searchQuery = '' }: NavbarP
                     badge="VIP"
                     onClick={() => {
                       setIsMenuOpen(false);
-                      openWhatsAppGroupsModal();
+                      void openWhatsappGroupDirect();
                     }}
                   />
                   <MenuLink icon={<ShieldCheck size={20} />} label="Segurança" onClick={() => navigate('/politica-de-privacidade')} />

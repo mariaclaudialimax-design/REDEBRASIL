@@ -7,19 +7,19 @@ const apiBase = 'https://open-api.affiliate.shopee.com.br/graphql';
 async function testShopee() {
     const timestamp = Math.floor(Date.now() / 1000);
     const query = `
-        query($keyword: String, $limit: Int, $page: Int) {
-            shopeeOfferV2(keyword: $keyword, limit: $limit, page: $page, sortType: 1) {
+        query($limit: Int, $page: Int, $listType: Int, $isAMSOffer: Boolean) {
+            productOfferV2(limit: $limit, page: $page, listType: $listType, isAMSOffer: $isAMSOffer) {
                 nodes {
-                    offerName
-                    offerLink
+                    productName
+                    productLink
                     imageUrl
-                    price
+                    priceMin
                     commissionRate
                 }
             }
         }
     `;
-    const variables = { keyword: 'fone', limit: 5, page: 1 };
+    const variables = { limit: 5, page: 1, listType: 2, isAMSOffer: true };
     const body = JSON.stringify({ query, variables });
     
     // Shopee Signature: SHA256(AppId + Timestamp + Body + AppSecret)

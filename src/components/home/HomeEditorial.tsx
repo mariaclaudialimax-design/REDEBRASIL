@@ -5,8 +5,8 @@ import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { BannerRenderer } from '@/src/components/BannerRenderer';
 import { CouponCard } from '@/src/components/CouponCard';
-import { useWhatsAppGroupsModal } from '@/src/components/WhatsAppGroupsModal';
 import { resolveImageUrl } from '@/src/lib/imageUrl';
+import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
 interface HomeEditorialProps {
   products: Product[];
   loading: boolean;
@@ -27,6 +27,148 @@ const money = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 2,
 });
 
+function formatPrice(price: number | null | undefined) {
+  return money.format(price || 0);
+}
+
+function getProductPath(product: Product) {
+  const basePath = `/${product.slug || product.id}`;
+  return product.slug ? `${basePath}?pid=${encodeURIComponent(product.id)}` : basePath;
+}
+
+function normalizeKey(value: string | null | undefined) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function platformMatches(selectedPlatform: string | null | undefined, storeName: string | null | undefined) {
+  const selected = normalizeKey(selectedPlatform);
+  const store = normalizeKey(storeName);
+  if (!selected) return true;
+  if (!store) return false;
+  if (selected === store) return true;
+
+  const aliasMap: Record<string, string[]> = {
+    amazon: ['amazon'],
+    shopee: ['shopee'],
+    magalu: ['magalu', 'magazine luiza', 'magazineluiza'],
+    'mercado livre': ['mercado livre', 'mercadolivre'],
+    'c&a': ['c&a', 'cea', 'c e a'],
+    kabum: ['kabum', 'ka bum'],
+    aliexpress: ['aliexpress', 'ali express'],
+  };
+
+  const selectedAliases = aliasMap[selected] || [selected];
+  const storeAliases = aliasMap[store] || [store];
+  return selectedAliases.some((alias) => storeAliases.includes(alias));
+}
+
+function getSafePrice(value: number | null | undefined) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function isCodeCoupon(code: string) {
+  const normalized = String(code || '').trim().toUpperCase();
+  return normalized.length > 0 && normalized !== 'ATIVAR OFERTA';
+}
+
+function formatCouponBenefit(rawBenefit: string, hasCopyableCode: boolean) {
+  const clean = String(rawBenefit || '').replace(/\s+/g, ' ').trim();
+  const percentMatch = clean.match(/(\d{1,3})\s*%/);
+  if (percentMatch) return `${percentMatch[1]}% OFF`;
+  const currencyMatch = clean.match(/R\$\s*([\d.,]+)/i);
+  if (currencyMatch) return `R$ ${currencyMatch[1]}`;
+  return hasCopyableCode ? 'CUPOM' : 'OFERTA';
+}
+
+const SpotlightDealCard = memo(function SpotlightDealCard({ product, showBadge = true }: { product: Product; showBadge?: boolean }) {
+  return (
+    <Link to={getProductPath(product)} className="ui-card block min-h-[18.5rem] overflow-hidden rounded-none md:rounded-[14px] border border-slate-200 transition-all hover:shadow-md">
+      <div className="p-3.5 md:grid md:min-h-[18.5rem] md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
+        <div className="bg-white mb-3 flex h-[180px] md:h-[240px] items-center justify-center overflow-hidden p-2 md:mb-0 md:p-3">
+          <img
+            src={resolveImageUrl(product.image_url)}
+            alt={product.name}
+            className="h-full w-full object-contain max-h-full"
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+          />
+        </div>
+
+        <div className="min-w-0 space-y-2.5 text-center md:flex md:min-h-[186px] md:flex-col md:text-left">
+          {showBadge && (
+            <div className="inline-flex w-fit items-center gap-2 rounded-md bg-orange-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-orange-600 border border-orange-100">
+              <Sparkles size={12} fill="currentColor" />
+              Seleção Especial
+            </div>
+          )}
+          <h3 className="font-display line-clamp-3 capitalize text-[1.16rem] md:min-h-[5.5rem] md:text-[1.7rem] leading-[1.05] font-semibold tracking-tight text-slate-900">
+            {product.name}
+          </h3>
+          <div className="flex items-end justify-center gap-0.5 md:mt-auto md:justify-start">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
+            <span className="text-[1.9rem] md:text-[2.2rem] leading-none font-semibold tracking-tight text-slate-900">
+              {formatPrice(product.price)}
+            </span>
+          </div>
+          <div className="flex items-baseline justify-center gap-1.5 md:justify-start">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] leading-none text-slate-400">Vendido por</div>
+            <div className="text-sm font-semibold leading-none capitalize text-slate-900">{product.platform}</div>
+          </div>
+          <div className="flex justify-center md:justify-start">
+            <div className="ui-btn-primary w-fit flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]">
+              <span className="leading-none">Ver oferta</span>
+              <ArrowRight size={14} className="block shrink-0" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+});
+
+const QuickDealCard = memo(function QuickDealCard({ product }: { product: Product }) {
+  return (
+    <Link
+      to={getProductPath(product)}
+      className="ui-card group flex h-full min-h-[88px] items-center gap-2.5 p-2.5 rounded-none md:rounded-[12px] transition-all"
+    >
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white p-0.5">
+        <img src={resolveImageUrl(product.image_url)} alt={product.name} className="h-full w-full object-contain" loading="eager" decoding="async" fetchPriority="high" sizes="56px" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="line-clamp-2 capitalize text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-slate-700">
+          {product.name}
+        </h3>
+        <div className="mt-2 grid grid-cols-[1fr_auto] items-end gap-2">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-0.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
+              <span className="text-[1.3rem] leading-none font-semibold tracking-tight text-slate-900">
+                {formatPrice(product.price)}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400 shrink-0">Vendido por</span>
+              <span className="text-[12px] font-semibold leading-none capitalize text-slate-900 truncate">{product.platform}</span>
+            </div>
+          </div>
+          <span className="ui-btn-primary inline-flex flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]">
+            Ver oferta
+            <ArrowRight size={14} className="block shrink-0" />
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+});
+
+
 export const HomeEditorial = memo(function HomeEditorial({
   products,
   loading,
@@ -41,7 +183,6 @@ export const HomeEditorial = memo(function HomeEditorial({
   loadMoreRef,
   renderMode = 'full',
 }: HomeEditorialProps) {
-  const { openWhatsAppGroupsModal } = useWhatsAppGroupsModal();
   const [selectedFeaturedCoupon, setSelectedFeaturedCoupon] = useState<any | null>(null);
   const [featuredCouponCopied, setFeaturedCouponCopied] = useState(false);
   const [feedMode, setFeedMode] = useState<'offers' | 'coupons'>('offers');
@@ -62,8 +203,30 @@ export const HomeEditorial = memo(function HomeEditorial({
     });
   }, [products, searchQuery]);
 
-  const spotlight = visibleProducts[0];
-  const quickPicks = visibleProducts.slice(1, 3);
+  const spotlight = useMemo(() => {
+    const HERO_MAX_PRICE = 3999;
+    const preferred = visibleProducts.find((product) => {
+      const price = getSafePrice(product?.price);
+      return price > 0 && price <= HERO_MAX_PRICE;
+    });
+    return preferred || visibleProducts[0];
+  }, [visibleProducts]);
+
+  const quickPicks = useMemo(() => {
+    const HERO_MAX_PRICE = 3999;
+    const spotlightId = spotlight?.id;
+
+    const affordable = visibleProducts.filter((product) => {
+      if (!product || product.id === spotlightId) return false;
+      const price = getSafePrice(product?.price);
+      return price > 0 && price <= HERO_MAX_PRICE;
+    });
+
+    if (affordable.length >= 2) return affordable.slice(0, 2);
+
+    const fallback = visibleProducts.filter((product) => product?.id !== spotlightId);
+    return fallback.slice(0, 2);
+  }, [spotlight?.id, visibleProducts]);
   const heroUsedIds = useMemo(() => {
     return new Set([spotlight, ...quickPicks].filter(Boolean).map((item) => item.id));
   }, [quickPicks, spotlight]);
@@ -94,10 +257,31 @@ export const HomeEditorial = memo(function HomeEditorial({
   const showFeed = renderMode !== 'hero';
   const showMobileSections = renderMode === 'full';
   const showCouponsInFeed = feedMode === 'coupons' && !isSearchMode;
+  const feedCoupons = useMemo(() => {
+    const normalizedSearch = normalizeKey(searchQuery);
+    const base = Array.isArray(coupons) ? coupons : [];
+
+    return base.filter((coupon) => {
+      const storeName = coupon?.store || coupon?.platform || '';
+      const couponType = normalizeKey(coupon?.coupon_type || (isCodeCoupon(coupon?.code || '') ? 'coupon' : 'offer'));
+      if (couponType !== 'coupon') return false;
+      if (!platformMatches(selectedPlatform, storeName)) return false;
+      if (!normalizedSearch) return true;
+
+      const haystack = normalizeKey([
+        coupon?.title,
+        coupon?.description,
+        coupon?.code,
+        coupon?.discount_value,
+        storeName,
+      ].filter(Boolean).join(' '));
+      return haystack.includes(normalizedSearch);
+    });
+  }, [coupons, searchQuery, selectedPlatform]);
 
   const openFeaturedCouponStore = () => {
     if (!selectedFeaturedCoupon?.id) return;
-    window.open(`/api/redirect?coupon_id=${selectedFeaturedCoupon.id}`, '_blank', 'noopener,noreferrer');
+    window.open(`/r/${selectedFeaturedCoupon.id}`, '_blank', 'noopener,noreferrer');
   };
 
   const copyFeaturedCouponAndOpen = async () => {
@@ -116,11 +300,11 @@ export const HomeEditorial = memo(function HomeEditorial({
 
   return (
     <>
-    <div className="w-full space-y-6 md:space-y-8">
+    <div className="w-full space-y-0 md:space-y-8">
       {showHero && !isSearchMode && (
-        <section className="ui-card ui-hero-hybrid overflow-hidden">
-          <div className="md:hidden space-y-4 px-3 py-4">
-            <div className="space-y-3 rounded-xl border border-[#ece7dc] bg-white/90 p-3.5 shadow-[0_12px_30px_rgba(16,33,63,0.06)]">
+        <section className="ui-card ui-hero-hybrid overflow-hidden rounded-none md:rounded-[32px]">
+          <div className="md:hidden space-y-4 px-0 py-0">
+            <div className="space-y-3 bg-white p-6">
               <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em]">
                 <Sparkles size={14} className="text-[var(--color-promo)]" />
                 Achados em alta
@@ -144,24 +328,27 @@ export const HomeEditorial = memo(function HomeEditorial({
 
             <BannerRenderer
               position="hero_feature"
-              className="aspect-[16/7] rounded-[1.35rem] border border-[#ece7dc] shadow-[0_14px_32px_rgba(16,33,63,0.08)]"
+              className="w-full h-auto rounded-none border-none shadow-none"
             />
 
             {loading ? (
               <div className="h-[18rem] animate-pulse rounded-lg border border-[#ececec] bg-[#f1f1f1]" />
             ) : spotlight ? (
-              <div className="space-y-3" id="quentes-agora">
-                <div className="flex items-center justify-between">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-promo)]">
-                    Destaques agora
+              <div className="space-y-5" id="quentes-agora">
+                <div className="flex items-center justify-between px-5 md:px-0">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-600">
+                      O que há de melhor
+                    </div>
+                    <div className="display-section text-[1.2rem] font-black text-slate-950">Bombando agora</div>
                   </div>
-                  <div className="ui-badge-accent rounded-md p-2 text-[var(--color-promo)]">
-                    <Flame size={16} />
+                  <div className="rounded-md bg-orange-50 p-2 text-orange-500 shadow-sm border border-orange-100">
+                    <Flame size={18} fill="currentColor" />
                   </div>
                 </div>
                 <SpotlightDealCard product={spotlight} />
                 {quickPicks.length > 0 && (
-                  <div className="grid grid-cols-1 gap-2.5">
+                  <div className="grid grid-cols-1 gap-4">
                     {quickPicks.map((product) => (
                       <QuickDealCard key={product.id} product={product} />
                     ))}
@@ -175,15 +362,15 @@ export const HomeEditorial = memo(function HomeEditorial({
             )}
           </div>
 
-          <div className="hidden md:grid items-start gap-4 px-5 py-4 xl:grid-cols-[0.98fr_1.02fr]">
-            <div className="order-1 flex h-full min-h-[34rem] flex-col gap-5 rounded-[2rem] border border-[#ebe4d7] bg-[linear-gradient(160deg,#fffefb_0%,#ffffff_70%,#f7fbff_100%)] px-5 py-5 shadow-[0_14px_34px_rgba(15,23,42,0.04)]">
+          <div className="hidden md:grid items-stretch gap-8 md:gap-12 px-0 py-4 md:grid-cols-2">
+            <div className="order-1 flex h-full min-h-[34rem] flex-col gap-5 rounded-[14px] border border-slate-200 bg-white px-5 py-5 shadow-[0_4px_14px_rgba(15,23,42,0.05)]">
               <div className="relative">
                 <div className="pointer-events-none absolute inset-x-8 -bottom-3 h-24 rounded-full bg-[rgba(37,99,235,0.10)] blur-3xl" />
-                <div className="relative max-w-[34rem] overflow-hidden rounded-[1.9rem]">
+                <div className="relative w-full max-w-[32rem] mx-auto overflow-hidden rounded-none md:rounded-[12px]">
                   <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-32 bg-[linear-gradient(90deg,rgba(255,255,255,0)_0%,rgba(248,251,255,0.9)_100%)]" />
                   <BannerRenderer
                     position="hero_feature"
-                    className="aspect-[16/6.8] rounded-[1.9rem] border border-[#e7ecef] shadow-[0_18px_46px_rgba(18,34,65,0.10)]"
+                    className="aspect-[16/6.8] rounded-none md:rounded-[12px] border border-slate-200 shadow-[0_6px_18px_rgba(18,34,65,0.08)]"
                   />
                 </div>
               </div>
@@ -206,7 +393,7 @@ export const HomeEditorial = memo(function HomeEditorial({
                 </div>
               </div>
 
-              <div className="mt-auto flex items-center justify-between gap-4 rounded-[1.3rem] border border-[#e8eef5] bg-white/75 px-4 py-3 backdrop-blur-sm">
+              <div className="mt-auto flex items-center justify-between gap-4 rounded-[10px] border border-[#e8eef5] bg-white/75 px-4 py-3 backdrop-blur-sm">
                 <div>
                   <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Vitrine em destaque</div>
                   <div className="mt-1 text-sm font-semibold text-slate-900">Espaço pronto para receber mais promoções em sequência</div>
@@ -219,32 +406,32 @@ export const HomeEditorial = memo(function HomeEditorial({
               </div>
             </div>
 
-            <div className="order-2 flex h-full flex-col space-y-2.5 self-start" id="quentes-agora">
-              <div className="flex items-center justify-between">
+            <div className="order-2 flex h-full min-h-[34rem] flex-col px-0" id="quentes-agora">
+              <div className="mb-2.5 flex items-center justify-between">
                 <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-promo)]">
-                    Em alta
+                  <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-600">
+                    O que há de melhor
                   </div>
-                  <div className="display-section text-[1.15rem] text-slate-950">Destaques agora</div>
+                  <div className="display-section text-[1.15rem] font-black text-slate-950">Bombando agora</div>
                 </div>
-                <div className="ui-badge-accent rounded-md p-2 text-[var(--color-promo)]">
-                  <Flame size={18} />
+                <div className="rounded-md bg-orange-50 p-2 text-orange-500 shadow-sm border border-orange-100">
+                  <Flame size={18} fill="currentColor" />
                 </div>
               </div>
 
               {loading ? (
-                <div className="space-y-3">
+                <div className="flex h-full flex-col space-y-3">
                   <div className="h-[18rem] animate-pulse rounded-lg border border-[#ececec] bg-[#f1f1f1]" />
-                  <div className="grid gap-3">
+                  <div className="mt-auto grid gap-3">
                     {[0, 1].map((item) => (
                       <div key={item} className="h-24 animate-pulse rounded-lg border border-[#ececec] bg-[#f1f1f1]" />
                     ))}
                   </div>
                 </div>
               ) : spotlight ? (
-                <div className="flex h-full flex-col space-y-3">
+                <div className="flex h-full flex-1 flex-col space-y-3">
                   <SpotlightDealCard product={spotlight} />
-                  <div className="hidden md:grid gap-2.5">
+                  <div className="mt-auto hidden md:grid gap-2.5">
                     {quickPicks.map((product) => (
                       <div key={product.id}>
                         <QuickDealCard product={product} />
@@ -291,7 +478,9 @@ export const HomeEditorial = memo(function HomeEditorial({
 
               <button
                 type="button"
-                onClick={openWhatsAppGroupsModal}
+                onClick={() => {
+                  void openWhatsappGroupDirect();
+                }}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[var(--color-primary-deep)] shadow-[0_12px_30px_rgba(10,26,68,0.24)]"
               >
                 Entrar no grupo
@@ -303,8 +492,8 @@ export const HomeEditorial = memo(function HomeEditorial({
       )}
 
       {showFeed && (
-      <section className="min-w-0 space-y-5" id="feed-ofertas">
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <section className="min-w-0 space-y-2 md:space-y-5 pt-8 md:pt-0" id="feed-ofertas">
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between px-5 md:px-0">
             <div className="space-y-3">
               <h2 className="display-section text-[1.28rem] md:text-[1.7rem] text-slate-950">
                 {isSearchMode
@@ -338,7 +527,7 @@ export const HomeEditorial = memo(function HomeEditorial({
                     >
                       Todas
                     </button>
-                    {availablePlatforms.slice(0, 4).map((platform) => (
+                    {availablePlatforms.map((platform) => (
                       <button
                         key={platform.name}
                         type="button"
@@ -370,7 +559,7 @@ export const HomeEditorial = memo(function HomeEditorial({
                     >
                       Todas
                     </button>
-                    {availablePlatforms.slice(0, 5).map((platform) => (
+                    {availablePlatforms.map((platform) => (
                       <button
                         key={platform.name}
                         type="button"
@@ -401,9 +590,9 @@ export const HomeEditorial = memo(function HomeEditorial({
           </div>
 
           {showCouponsInFeed ? (
-            coupons.length > 0 ? (
+            feedCoupons.length > 0 ? (
               <div className="space-y-3">
-                {coupons.map((coupon) => (
+                {feedCoupons.map((coupon) => (
                   <CouponCard key={coupon.id} coupon={coupon} />
                 ))}
               </div>
@@ -420,8 +609,13 @@ export const HomeEditorial = memo(function HomeEditorial({
             </div>
           ) : (
             <div className="grid gap-4" style={{ contentVisibility: 'auto', containIntrinsicSize: '1200px' }}>
-              {visibleFeedProducts.map((product) => (
-                <ProductListCard key={product.id} product={product} ctaLabel="Ver oferta" />
+              {visibleFeedProducts.map((product, index) => (
+                <ProductListCard
+                  key={product.id}
+                  product={product}
+                  ctaLabel="Ver oferta"
+                  prioritizeImage={index < 4}
+                />
               ))}
             </div>
           )}
@@ -512,115 +706,3 @@ export const HomeEditorial = memo(function HomeEditorial({
     </>
   );
 });
-
-function formatPrice(price: number | null | undefined) {
-  return money.format(price || 0);
-}
-
-function getProductPath(product: Product) {
-  return `/${product.slug || product.id}`;
-}
-
-const SpotlightDealCard = memo(function SpotlightDealCard({ product, showBadge = true }: { product: Product; showBadge?: boolean }) {
-  return (
-    <Link to={getProductPath(product)} className="ui-card block min-h-[18.5rem] overflow-hidden transition-colors hover:border-[#d8d8d8]">
-      <div className="p-3.5 md:grid md:min-h-[18.5rem] md:grid-cols-[0.92fr_1.08fr] md:gap-4 md:p-3.5">
-        <div className="ui-media-surface mb-3 flex min-h-[176px] items-center justify-center overflow-hidden p-2 md:mb-0 md:min-h-[186px] md:p-3">
-          <img
-            src={resolveImageUrl(product.image_url)}
-            alt={product.name}
-            className="h-full w-full object-contain"
-            loading="eager"
-            decoding="async"
-            fetchPriority="high"
-          />
-        </div>
-
-        <div className="min-w-0 space-y-2.5 text-center md:flex md:min-h-[186px] md:flex-col md:text-left">
-          {showBadge && (
-            <div className="ui-badge-accent inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]">
-              <Flame size={12} className="text-[var(--color-promo)]" />
-              Destaque do momento
-            </div>
-          )}
-          <h3 className="font-display line-clamp-3 capitalize text-[1.16rem] md:min-h-[5.5rem] md:text-[1.7rem] leading-[1.05] font-semibold tracking-tight text-slate-900">
-            {product.name}
-          </h3>
-          <div className="flex items-end justify-center gap-0.5 md:mt-auto md:justify-start">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
-            <span className="text-[1.9rem] md:text-[2.2rem] leading-none font-semibold tracking-tight text-slate-900">
-              {formatPrice(product.price)}
-            </span>
-          </div>
-          <div className="flex items-baseline justify-center gap-1.5 md:justify-start">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] leading-none text-slate-400">Vendido por</div>
-            <div className="text-sm font-semibold leading-none capitalize text-slate-900">{product.platform}</div>
-          </div>
-          <div className="flex justify-center md:justify-start">
-            <div className="ui-btn-primary w-fit flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]">
-              <span className="leading-none">Ver oferta</span>
-              <ArrowRight size={14} className="block shrink-0" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </Link>
-  );
-});
-
-const QuickDealCard = memo(function QuickDealCard({ product }: { product: Product }) {
-  return (
-    <Link
-      to={getProductPath(product)}
-      className="ui-card group flex h-full min-h-[88px] items-center gap-2.5 p-2.5 transition-colors hover:border-[#d9d9d9] hover:bg-[#fafafa]"
-    >
-      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white p-0.5">
-        <img src={resolveImageUrl(product.image_url)} alt={product.name} className="h-full w-full object-contain" loading="eager" decoding="async" fetchPriority="high" sizes="56px" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <h3 className="line-clamp-2 capitalize text-[12px] font-semibold leading-snug text-slate-900 group-hover:text-slate-700">
-          {product.name}
-        </h3>
-        <div className="mt-1.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-0.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">R$</span>
-            <span className="text-[1.3rem] leading-none font-semibold tracking-tight text-slate-900">
-              {formatPrice(product.price)}
-            </span>
-          </div>
-          <span className="ui-btn-primary inline-flex flex-nowrap whitespace-nowrap px-4 py-2 text-[12px]">
-            Ver oferta
-            <ArrowRight size={14} className="block shrink-0" />
-          </span>
-        </div>
-        <div className="mt-1 flex items-baseline gap-1.5">
-          <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400">Vendido por</span>
-          <span className="text-[12px] font-semibold leading-none capitalize text-slate-900">{product.platform}</span>
-        </div>
-      </div>
-    </Link>
-  );
-});
-
-function isCodeCoupon(code: string) {
-  const normalized = String(code || '').trim().toUpperCase();
-  return normalized.length > 0 && normalized !== 'ATIVAR OFERTA';
-}
-
-function formatCouponBenefit(rawBenefit: string, hasCopyableCode: boolean) {
-  const clean = String(rawBenefit || '').replace(/\s+/g, ' ').trim();
-  const percentMatch = clean.match(/(\d{1,3})\s*%/);
-  if (percentMatch) return `${percentMatch[1]}% OFF`;
-  const currencyMatch = clean.match(/R\$\s*([\d.,]+)/i);
-  if (currencyMatch) return `R$ ${currencyMatch[1]}`;
-  return hasCopyableCode ? 'CUPOM' : 'OFERTA';
-}
-
-
-
-
-
-
-
-
-

@@ -1,0 +1,34 @@
+name = "redebrasil"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "8f4e3e30e091409991f8c0e1434cd68d"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "redebrasil-db"
+database_id = "16da5f57-0409-4bf9-abbd-e0d582f36efe"
+
+[[r2_buckets]]
+binding = "IMAGES_BUCKET"
+bucket_name = "redebrasil-images-prod"
+
+[[queues.producers]]
+binding = "DISPATCH_QUEUE"
+queue = "redebrasil-dispatch"
+
+[[analytics_engine_datasets]]
+binding = "OPS_ANALYTICS"
+dataset = "redebrasil_ops"
+
+[ai]
+binding = "AI"
+
+[vars]
+R2_PUBLIC_DOMAIN = "https://img.redebrasilofertas.com.br"
+DISPATCH_LOCK_URL = "https://redebrasil-dispatch-lock.kikasso60-c21.workers.dev"
+OPS_WORKFLOW_URL = "https://redebrasil-ops-workflow.kikasso60-c21.workers.dev"
+DISPATCH_CONSUMER_URL = "https://redebrasil-dispatch-consumer.kikasso60-c21.workers.dev"
+MAGALU_BROWSER_RENDER_URL = "https://redebrasil-magalu-browser.kikasso60-c21.workers.dev"

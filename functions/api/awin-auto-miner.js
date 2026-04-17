@@ -1,4 +1,4 @@
-﻿import { createClient } from '@supabase/supabase-js';
+
 import { runDispatchQueue } from './_dispatch-queue.js';
 import { normalizeCategory, inferCategoryFromText } from './category-utils.js';
 import { parseAllowedAwinAdvertisers } from './_awin.js';
@@ -14,7 +14,7 @@ const DEFAULT_AWIN_MAX_FEED_ROWS = 1200;
 const DEFAULT_AWIN_MAX_FETCH_MS = 15000;
 const DEFAULT_BLOCKED_KEYWORDS = [
   'cartao presente',
-  'cartão presente',
+  'cart�o presente',
   'gift card',
   'vale presente',
   'vale-compra',
@@ -23,10 +23,10 @@ const DEFAULT_BLOCKED_KEYWORDS = [
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY);
+  const db = env.DB;
 
   if (!verifyCronSecret(request, env)) {
-    return jsonResponse({ error: 'Não autorizado.' }, 401);
+    return jsonResponse({ error: 'N�o autorizado.' }, 401);
   }
 
   const awinToken = String(env.AWIN_API_TOKEN || '').trim();
@@ -35,7 +35,7 @@ export async function onRequestPost(context) {
 
   if (!awinToken || !publisherId || !masterFeedListUrl) {
     return jsonResponse({
-      error: 'Variáveis AWIN ausentes. Configure AWIN_API_TOKEN, AWIN_PUBLISHER_ID e AWIN_MASTER_FEED_LIST_URL.',
+      error: 'Vari�veis AWIN ausentes. Configure AWIN_API_TOKEN, AWIN_PUBLISHER_ID e AWIN_MASTER_FEED_LIST_URL.',
     }, 500);
   }
 
@@ -43,11 +43,8 @@ export async function onRequestPost(context) {
     const urlObj = new URL(request.url);
     const baseUrl = (env.APP_URL || `${urlObj.protocol}//${urlObj.host}`).replace(/\/$/, '');
     const shouldDispatch = urlObj.searchParams.get('dispatch') !== '0';
-    const { data: config, error: configError } = await supabase
-      .from('automation_settings')
-      .select('*')
-      .eq('id', 'awin_bot')
-      .maybeSingle();
+    const config = await db.prepare("SELECT * FROM automation_settings WHERE id = 'awin_bot'").first();
+    const configError = null;
 
     if (configError) {
       throw configError;
@@ -63,7 +60,7 @@ export async function onRequestPost(context) {
     };
 
     if (!awinConfig.is_active) {
-      return jsonResponse({ message: 'Automação AWIN desativada no painel.' }, 200);
+      return jsonResponse({ message: 'Automa��o AWIN desativada no painel.' }, 200);
     }
 
     const now = new Date();
@@ -92,7 +89,7 @@ export async function onRequestPost(context) {
     });
 
     if (!progRes.ok) {
-      return jsonResponse({ error: 'Erro ao conectar à Awin API para buscar anunciantes.' }, 500);
+      return jsonResponse({ error: 'Erro ao conectar � Awin API para buscar anunciantes.' }, 500);
     }
 
     const programmes = await progRes.json();
@@ -106,12 +103,12 @@ export async function onRequestPost(context) {
       .filter((entry) => joinedAdvertiserIds.has(entry.id));
 
     if (!selectableAdvertisers.length) {
-      return jsonResponse({ message: 'Nenhum anunciante-alvo da Awin está aprovado na conta.' });
+      return jsonResponse({ message: 'Nenhum anunciante-alvo da Awin est� aprovado na conta.' });
     }
 
     const selectableAdvertiserIds = selectableAdvertisers.map((entry) => entry.id);
     const advertiserById = new Map(selectableAdvertisers.map((entry) => [entry.id, entry]));
-    const advertiserGuards = await loadAwinAdvertiserGuards(supabase, selectableAdvertiserIds, quarantineMinutes);
+    const advertiserGuards = await loadAwinAdvertiserGuards(db, selectableAdvertiserIds, quarantineMinutes);
 
     const promotions = await fetchAwinPromotions({
       awinToken,
@@ -120,7 +117,7 @@ export async function onRequestPost(context) {
       updatedSinceHours: clampNumber(env.AWIN_PROMOTIONS_LOOKBACK_HOURS, 1, 720, 72),
     });
     const importedCoupons = await saveAwinCoupons({
-      supabase,
+      db,
       promotions,
       advertiserById,
       blockedKeywords,
@@ -165,7 +162,7 @@ export async function onRequestPost(context) {
           maxFeedRows,
           maxFetchMs,
         }).catch(async (error) => {
-          await markAwinAdvertiserFailure(supabase, advertiser.id, quarantineMinutes, error?.message || 'feed-failure');
+          await markAwinAdvertiserFailure(db, advertiser.id, quarantineMinutes, error?.message || 'feed-failure');
           return null;
         });
         if (!parsedFeed) continue;
@@ -220,7 +217,7 @@ export async function onRequestPost(context) {
 
         const uniqueCandidates = dedupeByProductLink(candidates).slice(0, maxPerAdvertiser);
         const importedForAdvertiser = await saveAwinProducts({
-          supabase,
+          db,
           baseUrl,
           batchSize,
           products: uniqueCandidates,
@@ -229,7 +226,7 @@ export async function onRequestPost(context) {
         });
 
         importedCount += importedForAdvertiser.length;
-        await clearAwinAdvertiserFailure(supabase, advertiser.id);
+        await clearAwinAdvertiserFailure(db, advertiser.id);
         saveResults.push({
           advertiser_id: advertiser.id,
           advertiser_name: advertiser.name,
@@ -243,15 +240,8 @@ export async function onRequestPost(context) {
       }
     }
 
-    if (config?.id) {
-      await supabase
-        .from('automation_settings')
-        .update({
-          last_run: now.toISOString(),
-          current_page: Number(config?.current_page || 0) + 1,
-          updated_at: now.toISOString(),
-        })
-        .eq('id', 'awin_bot');
+        if (config?.id) {
+      await db.prepare("UPDATE automation_settings SET last_run = ?, current_page = ?, updated_at = ? WHERE id = 'awin_bot'").bind(now.toISOString(), Number(config?.current_page || 0) + 1, now.toISOString()).run();
     }
 
     if (!importedCount && !importedCoupons.length) {
@@ -587,15 +577,11 @@ function buildAwinAdvertiserGuardId(advertiserId) {
   return `awin_adv_${advertiserId}`;
 }
 
-async function loadAwinAdvertiserGuards(supabase, advertiserIds, quarantineMinutes) {
+async function loadAwinAdvertiserGuards(db, advertiserIds, quarantineMinutes) {
   if (!advertiserIds.length) return new Map();
   const ids = advertiserIds.map(buildAwinAdvertiserGuardId);
-  const { data, error } = await supabase
-    .from('automation_settings')
-    .select('*')
-    .in('id', ids);
-
-  if (error) throw error;
+  const placeholders = ids.map(() => '?').join(',');
+  const { results: data } = await db.prepare(`SELECT * FROM automation_settings WHERE id IN (${placeholders})`).bind(...ids).all();
   const map = new Map();
   for (const advertiserId of advertiserIds) {
     const row = (data || []).find((entry) => entry.id === buildAwinAdvertiserGuardId(advertiserId)) || null;
@@ -624,41 +610,28 @@ function computeQuarantineUntil(guard) {
   return new Date(new Date(guard.last_run).getTime() + Number(guard?.interval_min || 0) * 60 * 1000).toISOString();
 }
 
-async function markAwinAdvertiserFailure(supabase, advertiserId, quarantineMinutes, reason) {
+async function markAwinAdvertiserFailure(db, advertiserId, quarantineMinutes, reason) {
   const id = buildAwinAdvertiserGuardId(advertiserId);
-  const { data: existing } = await supabase
-    .from('automation_settings')
-    .select('id,current_page')
-    .eq('id', id)
-    .maybeSingle();
+  const existing = await db.prepare("SELECT id, current_page FROM automation_settings WHERE id = ?").bind(id).first();
 
   const failures = Number(existing?.current_page || 0) + 1;
-  await supabase
-    .from('automation_settings')
-    .upsert({
-      id,
-      is_active: true,
-      interval_min: quarantineMinutes,
-      current_page: failures,
-      last_run: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      categories: reason ? [String(reason).slice(0, 120)] : [],
-    }, { onConflict: 'id' });
+  const cats = reason ? JSON.stringify([String(reason).slice(0, 120)]) : "[]";
+  const now = new Date().toISOString();
+  await db.prepare(`
+    INSERT INTO automation_settings (id, is_active, interval_min, current_page, last_run, updated_at, categories)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET is_active=excluded.is_active, interval_min=excluded.interval_min, current_page=excluded.current_page, last_run=excluded.last_run, updated_at=excluded.updated_at, categories=excluded.categories
+  `).bind(id, 1, quarantineMinutes, failures, now, now, cats).run();
 }
 
-async function clearAwinAdvertiserFailure(supabase, advertiserId) {
+async function clearAwinAdvertiserFailure(db, advertiserId) {
   const id = buildAwinAdvertiserGuardId(advertiserId);
-  await supabase
-    .from('automation_settings')
-    .upsert({
-      id,
-      is_active: true,
-      interval_min: DEFAULT_AWIN_QUARANTINE_MINUTES,
-      current_page: 0,
-      last_run: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      categories: [],
-    }, { onConflict: 'id' });
+  const now = new Date().toISOString();
+  await db.prepare(`
+    INSERT INTO automation_settings (id, is_active, interval_min, current_page, last_run, updated_at, categories)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET is_active=excluded.is_active, interval_min=excluded.interval_min, current_page=excluded.current_page, last_run=excluded.last_run, updated_at=excluded.updated_at, categories=excluded.categories
+  `).bind(id, 1, DEFAULT_AWIN_QUARANTINE_MINUTES, 0, now, now, "[]").run();
 }
 
 async function fetchAwinPromotions({ awinToken, publisherId, advertiserIds, updatedSinceHours = 72 }) {
@@ -687,7 +660,7 @@ async function fetchAwinPromotions({ awinToken, publisherId, advertiserIds, upda
     });
 
     if (!response.ok) {
-      throw new Error(`Falha ao buscar promoções Awin (${response.status})`);
+      throw new Error(`Falha ao buscar promo��es Awin (${response.status})`);
     }
 
     const payload = await response.json();
@@ -708,7 +681,7 @@ function buildCouponCode(rawPromotion) {
   return 'ATIVAR OFERTA';
 }
 
-async function saveAwinCoupons({ supabase, promotions, advertiserById, blockedKeywords }) {
+async function saveAwinCoupons({ db, promotions, advertiserById, blockedKeywords }) {
   if (!promotions.length) return [];
 
   const mapped = promotions
@@ -759,10 +732,7 @@ async function saveAwinCoupons({ supabase, promotions, advertiserById, blockedKe
 
   if (!deduped.length) return [];
 
-  const { data: existing, error: existingError } = await supabase
-    .from('coupons')
-    .select('affiliate_url,awin_promotion_id');
-  if (existingError) throw existingError;
+  const { results: existing } = await db.prepare("SELECT affiliate_url, awin_promotion_id FROM coupons").all();
 
   const existingSet = new Set(
     (existing || []).map((row) => String(row.awin_promotion_id || row.affiliate_url || '').trim()).filter(Boolean),
@@ -770,13 +740,14 @@ async function saveAwinCoupons({ supabase, promotions, advertiserById, blockedKe
   const toInsert = deduped.filter((coupon) => !existingSet.has(String(coupon.awin_promotion_id || coupon.affiliate_url || '').trim()));
   if (!toInsert.length) return [];
 
-  const { data: inserted, error: insertError } = await supabase
-    .from('coupons')
-    .insert(toInsert)
-    .select('id,title,platform,store,code,affiliate_url,expiry_date,awin_promotion_id');
-
-  if (insertError) throw insertError;
-  return inserted || [];
+    for (const coupon of toInsert) {
+      const id = coupon.id || crypto.randomUUID();
+      try {
+          await db.prepare(`INSERT INTO coupons (id, title, store, platform, affiliate_url, source_network, awin_advertiser_id, awin_promotion_id, awin_destination_url, awin_tracking_url, awin_type, expiry_date, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+          .bind(id, coupon.title, coupon.store, coupon.platform, coupon.affiliate_url, coupon.source_network, coupon.awin_advertiser_id, coupon.awin_promotion_id, coupon.awin_destination_url, coupon.awin_tracking_url, coupon.awin_type, coupon.expiry_date, coupon.code).run();
+      } catch(e){}
+  }
+  return toInsert;
 }
 
 function buildCouponDescription(description, terms) {
@@ -789,7 +760,7 @@ function buildCouponDescription(description, terms) {
 function buildCouponBenefit(title, description, type) {
   const text = `${sanitizeAwinText(title || '')} ${sanitizeAwinText(description || '')}`.toLowerCase();
   const percentMatch = text.match(/(\d{1,2}|\d{1,3})\s?%/);
-  if (percentMatch) return `Até ${percentMatch[1]}% OFF`;
+  if (percentMatch) return `At� ${percentMatch[1]}% OFF`;
   const moneyMatch = text.match(/r\$\s?(\d+[.,]?\d{0,2})/i);
   if (moneyMatch) return `Economize R$ ${moneyMatch[1]}`;
   return String(type || '').toLowerCase() === 'voucher' ? 'Cupom aplicado no checkout' : 'Oferta ativa';
@@ -801,27 +772,31 @@ async function fetchTextWithGzipSupport(url, headers = {}) {
     throw new Error(`Falha no download AWIN (${response.status})`);
   }
 
-  const encoding = String(response.headers.get('content-encoding') || '').toLowerCase();
-  const contentType = String(response.headers.get('content-type') || '').toLowerCase();
-  const isGzip =
-    encoding.includes('gzip') ||
-    contentType.includes('application/gzip') ||
-    contentType.includes('application/x-gzip');
+  // Ler como ArrayBuffer para poder detectar gzip magic bytes
+  const buffer = await response.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+
+  // Verificar magic bytes do gzip: 0x1f 0x8b
+  const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+
   if (!isGzip) {
-    return response.text();
+    // N�o est� comprimido, decodificar como UTF-8
+    return new TextDecoder('utf-8').decode(bytes);
   }
 
-  if (typeof DecompressionStream === 'undefined' || !response.body) {
-    return response.text();
+  // Est� comprimido: usar DecompressionStream (Cloudflare Workers)
+  if (typeof DecompressionStream !== 'undefined') {
+    try {
+      const decompressed = new DecompressionStream('gzip');
+      const stream = new Response(bytes).body.pipeThrough(decompressed);
+      return await new Response(stream).text();
+    } catch (e) {
+      console.warn('[AWIN] DecompressionStream falhou, usando fallback:', e.message);
+    }
   }
 
-  const fallbackResponse = response.clone();
-  try {
-    const decompressed = response.body.pipeThrough(new DecompressionStream('gzip'));
-    return await new Response(decompressed).text();
-  } catch (_error) {
-    return fallbackResponse.text();
-  }
+  // Fallback: tentar ler como texto mesmo assim (pode corromper)
+  return new TextDecoder('utf-8').decode(bytes);
 }
 
 function parseCsvRows(rawCsv) {
@@ -944,11 +919,11 @@ function decodeHtmlEntities(value) {
 
 function fixMojibake(value) {
   const input = String(value || '');
-  if (!/[ÃÂ]/.test(input)) return input;
+  if (!/[��]/.test(input)) return input;
   try {
     const bytes = Uint8Array.from(Array.from(input).map((ch) => ch.charCodeAt(0) & 0xff));
     const decoded = new TextDecoder('utf-8').decode(bytes);
-    if (decoded && !decoded.includes('�')) return decoded;
+    if (decoded && !decoded.includes('?')) return decoded;
     return decoded || input;
   } catch (_error) {
     return input;
@@ -1047,7 +1022,7 @@ function dedupeByCanonicalKey(products) {
   return deduped;
 }
 
-async function saveAwinProducts({ supabase, baseUrl, batchSize, products, whatsappNotify, telegramNotify }) {
+async function saveAwinProducts({ db, baseUrl, batchSize, products, whatsappNotify, telegramNotify }) {
   const saved = [];
   if (!products.length) return saved;
 
@@ -1057,14 +1032,8 @@ async function saveAwinProducts({ supabase, baseUrl, batchSize, products, whatsa
   for (let i = 0; i < filteredProducts.length; i += batchSize) {
     const batch = filteredProducts.slice(i, i + batchSize);
     const links = batch.map((product) => product.product_link);
-    const { data: existing, error: existingError } = await supabase
-      .from('products')
-      .select('product_link')
-      .in('product_link', links);
-
-    if (existingError) {
-      throw existingError;
-    }
+        const placeholders = links.map(() => '?').join(',');
+    const { results: existing } = await db.prepare(`SELECT product_link FROM products WHERE product_link IN (${placeholders})`).bind(...links).all();
 
     const existingSet = new Set((existing || []).map((row) => row.product_link));
     for (const productData of batch) {
@@ -1112,3 +1081,5 @@ function jsonResponse(data, status = 200) {
     headers: { 'Content-Type': 'application/json' },
   });
 }
+
+

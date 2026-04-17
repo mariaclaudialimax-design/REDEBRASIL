@@ -1,14 +1,13 @@
-import { createClient } from '@supabase/supabase-js';
 
 function verifyInternalToken(request, env) {
-  const requiredToken = env.INTERNAL_CRON_TOKEN || '';
-  if (!requiredToken) return true;
-  const provided = request.headers.get('x-internal-token') || '';
-  return provided && provided === requiredToken;
+  const req = env.INTERNAL_CRON_TOKEN || env.CRON_SECRET || '';
+  if (!req) return true;
+  const prov = request.headers.get('x-internal-token') || '';
+  return prov === req;
 }
 
-function toNumber(value) {
-  const n = Number(value || 0);
+function toNumber(v) {
+  const n = Number(v || 0);
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -22,89 +21,47 @@ async function sendWebhook(env, alert) {
 }
 
 export async function onRequestGet(context) {
+  const { request, env } = context;
+  const db = env.DB;
+  if (!db) return new Response('DB missing', { status: 500 });
+
   try {
-    if (!verifyInternalToken(context.request, context.env)) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
-    }
+    if (!verifyInternalToken(request, env)) return new Response('Unauthorized', { status: 401 });
 
-    const supabase = createClient(context.env.SUPABASE_URL, context.env.SUPABASE_SERVICE_KEY);
-    const { data: dailyRows, error } = await supabase
-      .from('analytics_daily')
-      .select('day,cta_clicks,redirect_clicks,purchases')
-      .order('day', { ascending: false })
-      .limit(10);
+    const { results: rows } = await db.prepare("SELECT day, cta_clicks, redirect_clicks, purchases FROM analytics_daily ORDER BY day DESC LIMIT 10").all();
 
-    if (error) throw error;
-
-    const rows = dailyRows || [];
-    if (rows.length < 2) {
-      return new Response(JSON.stringify({ ok: true, alerts_created: 0, reason: 'insufficient_data' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+    if (!rows || rows.length < 2) return new Response(JSON.stringify({ ok: true, reason: 'insufficient_data' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
     const target = rows[1];
-    const baselineRows = rows.slice(2, 6);
-    const baselineCtaAvg =
-      baselineRows.length > 0
-        ? baselineRows.reduce((sum, row) => sum + toNumber(row.cta_clicks), 0) / baselineRows.length
-        : toNumber(rows[0]?.cta_clicks || 0);
+    const baseline = rows.slice(2, 6);
+    const baselineAvg = baseline.length > 0 ? baseline.reduce((s, r) => s + toNumber(r.cta_clicks), 0) / baseline.length : toNumber(rows[0]?.cta_clicks);
 
     const alerts = [];
-    const targetDay = target.day;
-    const targetCta = toNumber(target.cta_clicks);
-    const targetRedirect = toNumber(target.redirect_clicks);
-    const targetPurchases = toNumber(target.purchases);
+    const tCta = toNumber(target.cta_clicks);
+    const tRedir = toNumber(target.redirect_clicks);
 
-    if (baselineCtaAvg >= 20 && targetCta <= baselineCtaAvg * 0.5) {
-      alerts.push({
-        alert_day: targetDay,
-        alert_key: 'cta_drop_50',
-        severity: 'critical',
-        title: 'Queda forte de cliques CTA',
-        description: `CTA caiu para ${targetCta} vs media recente ${baselineCtaAvg.toFixed(0)}.`,
-        meta: { targetCta, baselineCtaAvg },
-      });
+    if (baselineAvg >= 20 && tCta <= baselineAvg * 0.5) {
+      alerts.push({ alert_day: target.day, alert_key: 'cta_drop_50', severity: 'critical', title: 'Queda de cliques CTA', description: `Caiu para ${tCta} vs media ${baselineAvg.toFixed(0)}`, meta: JSON.stringify({ tCta, baselineAvg }) });
     }
-
-    if (targetRedirect >= 30 && targetPurchases === 0) {
-      alerts.push({
-        alert_day: targetDay,
-        alert_key: 'zero_purchase_with_redirect',
-        severity: 'warning',
-        title: 'Redirect sem compras atribuídas',
-        description: `${targetRedirect} redirects com 0 compras no dia ${targetDay}.`,
-        meta: { targetRedirect, targetPurchases },
-      });
+    if (tRedir >= 30 && toNumber(target.purchases) === 0) {
+      alerts.push({ alert_day: target.day, alert_key: 'zero_purchases', severity: 'warning', title: 'Redirect sem compras', description: `${tRedir} redirects com 0 compras em ${target.day}`, meta: JSON.stringify({ tRedir }) });
     }
 
     let created = 0;
-    for (const alert of alerts) {
-      const { error: insertError, data } = await supabase
-        .from('analytics_alerts')
-        .upsert(alert, { onConflict: 'alert_day,alert_key' })
-        .select('id')
-        .limit(1);
-      if (!insertError && data?.length) {
-        created += 1;
-        await sendWebhook(context.env, alert);
+    for (const a of alerts) {
+      const res = await db.prepare("INSERT INTO analytics_alerts (id, alert_day, alert_key, severity, title, description, meta) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(alert_day, alert_key) DO UPDATE SET severity=excluded.severity, title=excluded.title, description=excluded.description, meta=excluded.meta").bind(crypto.randomUUID(), a.alert_day, a.alert_key, a.severity, a.title, a.description, a.meta).run();
+      if (res.success) {
+        created++;
+        await sendWebhook(env, a);
       }
     }
 
-    await supabase
-      .from('settings')
-      .upsert({ id: 'global', analytics_alert_last_run: new Date().toISOString() }, { onConflict: 'id' });
+    await db.prepare("UPDATE settings SET analytics_alert_last_run = ? WHERE id = 'global'").bind(new Date().toISOString()).run();
 
-    return new Response(JSON.stringify({ ok: true, alerts_created: created, checked_day: targetDay }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ ok: true, created, day: target.day }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: { 'Content-Type': 'application/json' } });
   }
 }
 
-export async function onRequestPost(context) {
-  return onRequestGet(context);
-}
+export async function onRequestPost(context) { return onRequestGet(context); }

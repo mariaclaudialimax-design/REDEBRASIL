@@ -1,4 +1,3 @@
-import { getSupabaseAdmin } from './_email-audience.js';
 
 function escapeHtml(value) {
   return String(value || '')
@@ -13,9 +12,7 @@ export async function sendResendEmail(env, payload) {
   const resendApiKey = env.RESEND_API_KEY;
   const fromEmail = env.EMAIL_FROM || env.CONTACT_FROM_EMAIL || 'Rede Brasil <onboarding@resend.dev>';
 
-  if (!resendApiKey) {
-    throw new Error('RESEND_API_KEY não configurada.');
-  }
+  if (!resendApiKey) throw new Error('RESEND_API_KEY não configurada.');
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -34,10 +31,7 @@ export async function sendResendEmail(env, payload) {
   });
 
   const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(data?.message || 'Falha ao enviar email com Resend.');
-  }
-
+  if (!response.ok) throw new Error(data?.message || 'Falha ao enviar email com Resend.');
   return data;
 }
 
@@ -94,7 +88,7 @@ export async function sendOnboardingEmail(env, audience, variant = 'welcome') {
     welcome: {
       subject: 'Bem-vindo(a) à Rede Brasil Ofertas',
       intro: `Olá, ${fullName}. Sua conta já está conectada conosco.`,
-      body: 'A partir de agora vamos conseguir personalizar melhor sua experiência, favoritos e futuras comunicações.',
+      body: 'A partir de agora vamos conseguir personalizar melhor sua experiêcia, favoritos e futuras comunicações.',
     },
   };
 
@@ -115,15 +109,7 @@ export async function sendOnboardingEmail(env, audience, variant = 'welcome') {
 }
 
 export async function markOnboardingEmailSent(env, email) {
-  const supabase = getSupabaseAdmin(env);
-  const { error } = await supabase
-    .from('email_audience')
-    .update({
-      onboarding_email_sent_at: new Date().toISOString(),
-    })
-    .eq('email', email);
-
-  if (error) {
-    throw error;
-  }
+  const db = env.DB;
+  if (!db) return;
+  await db.prepare("UPDATE email_audience SET onboarding_email_sent_at = CURRENT_TIMESTAMP WHERE email = ?").bind(email).run();
 }

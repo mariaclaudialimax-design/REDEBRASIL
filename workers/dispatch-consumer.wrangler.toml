@@ -1,0 +1,12 @@
+name = "redebrasil-dispatch-consumer"
+main = "dispatch-queue-consumer.js"
+compatibility_date = "2026-04-10"
+
+[[queues.consumers]]
+queue = "redebrasil-dispatch"
+max_batch_size = 50
+max_batch_timeout = 10
+max_retries = 5
+
+[vars]
+APP_URL = "https://redebrasilofertas.com.br"

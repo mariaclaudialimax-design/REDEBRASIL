@@ -11,9 +11,16 @@ interface SyncEmailAudienceInput {
 }
 
 async function getAuthHeaders() {
-  const { supabase } = await import('@/src/lib/supabase');
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+  let token = null;
+  if (typeof localStorage !== 'undefined') {
+    const sessionStr = localStorage.getItem('cf-worker-auth');
+    if (sessionStr) {
+      try {
+        const session = JSON.parse(sessionStr);
+        token = session?.access_token;
+      } catch {}
+    }
+  }
 
   return {
     'Content-Type': 'application/json',
@@ -75,10 +82,12 @@ export async function saveMyEmailPreferences(marketing_consent: boolean) {
   return parseApiResponse(response, 'Falha ao salvar preferências.');
 }
 
-export async function getAdminEmailAudience(params?: { search?: string; newsletter_status?: string }) {
+export async function getAdminEmailAudience(params?: { search?: string; newsletter_status?: string; cursor?: string; limit?: number }) {
   const searchParams = new URLSearchParams();
   if (params?.search) searchParams.set('search', params.search);
   if (params?.newsletter_status) searchParams.set('newsletter_status', params.newsletter_status);
+  if (params?.cursor) searchParams.set('cursor', params.cursor);
+  if (params?.limit) searchParams.set('limit', String(params.limit));
 
   const response = await fetch(`/api/admin-email-audience${searchParams.toString() ? `?${searchParams.toString()}` : ''}`, {
     headers: await getAuthHeaders(),

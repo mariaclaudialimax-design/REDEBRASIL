@@ -106,9 +106,22 @@ export function WhatsAppGroupsTab() {
   const [groups, setGroups] = useState<GroupRecord[]>([]);
   const [participants, setParticipants] = useState<ParticipantRecord[]>([]);
   const [actions, setActions] = useState<ActionRecord[]>([]);
+  const [groupsHasMore, setGroupsHasMore] = useState(false);
+  const [groupsCursor, setGroupsCursor] = useState<string | null>(null);
+  const [groupsCursorStack, setGroupsCursorStack] = useState<(string | null)[]>([]);
+  const [groupsNextCursor, setGroupsNextCursor] = useState<string | null>(null);
+  const [participantsHasMore, setParticipantsHasMore] = useState(false);
+  const [participantsCursor, setParticipantsCursor] = useState<string | null>(null);
+  const [participantsCursorStack, setParticipantsCursorStack] = useState<(string | null)[]>([]);
+  const [participantsNextCursor, setParticipantsNextCursor] = useState<string | null>(null);
+  const [actionsHasMore, setActionsHasMore] = useState(false);
+  const [actionsCursor, setActionsCursor] = useState<string | null>(null);
+  const [actionsCursorStack, setActionsCursorStack] = useState<(string | null)[]>([]);
+  const [actionsNextCursor, setActionsNextCursor] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthPayload | null>(null);
   const [selectedGroupJid, setSelectedGroupJid] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,18 +138,6 @@ export function WhatsAppGroupsTab() {
     [groups, selectedGroupJid],
   );
 
-  const filteredGroups = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return groups;
-    return groups.filter((group) =>
-      [group.subject, group.public_title, group.category_slug, group.group_jid]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(term),
-    );
-  }, [groups, search]);
-
   const stats = useMemo(() => {
     return {
       total: groups.length,
@@ -147,20 +148,52 @@ export function WhatsAppGroupsTab() {
   }, [groups]);
 
   useEffect(() => {
-    void fetchData(selectedGroupJid);
-  }, [selectedGroupJid]);
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  async function fetchData(groupJid = selectedGroupJid, nextSearch = search) {
+  useEffect(() => {
+    setGroupsCursor(null);
+    setGroupsCursorStack([]);
+    setGroupsNextCursor(null);
+    setSelectedGroupJid('');
+    setParticipants([]);
+    setActions([]);
+    setParticipantsCursor(null);
+    setParticipantsCursorStack([]);
+    setParticipantsNextCursor(null);
+    setActionsCursor(null);
+    setActionsCursorStack([]);
+    setActionsNextCursor(null);
+  }, [debouncedSearch]);
+
+  useEffect(() => {
+    void fetchData(selectedGroupJid);
+  }, [selectedGroupJid, groupsCursor, participantsCursor, actionsCursor, debouncedSearch]);
+
+  async function fetchData(groupJid = selectedGroupJid, nextSearch = debouncedSearch) {
     try {
       setLoading(true);
       const payload = await getAdminWhatsappGroups({
         search: nextSearch || undefined,
         group_jid: groupJid || undefined,
+        group_cursor: groupsCursor || undefined,
+        groups_limit: 60,
+        participants_cursor: participantsCursor || undefined,
+        participants_limit: 80,
+        actions_cursor: actionsCursor || undefined,
+        actions_limit: 20,
       });
       const nextGroups = payload?.groups || [];
       setGroups(nextGroups);
       setParticipants(payload?.participants || []);
       setActions(payload?.actions || []);
+      setGroupsHasMore(Boolean(payload?.groups_has_more));
+      setGroupsNextCursor(typeof payload?.groups_next_cursor === 'string' && payload.groups_next_cursor.trim() ? payload.groups_next_cursor : null);
+      setParticipantsHasMore(Boolean(payload?.participants_has_more));
+      setParticipantsNextCursor(typeof payload?.participants_next_cursor === 'string' && payload.participants_next_cursor.trim() ? payload.participants_next_cursor : null);
+      setActionsHasMore(Boolean(payload?.actions_has_more));
+      setActionsNextCursor(typeof payload?.actions_next_cursor === 'string' && payload.actions_next_cursor.trim() ? payload.actions_next_cursor : null);
       setHealth(payload?.health || null);
       setError(null);
 
@@ -212,12 +245,27 @@ export function WhatsAppGroupsTab() {
 
   function selectGroup(group: GroupRecord, keepCreateMode = true) {
     if (!keepCreateMode) setIsCreateMode(false);
+    setParticipantsCursor(null);
+    setParticipantsCursorStack([]);
+    setParticipantsNextCursor(null);
+    setActionsCursor(null);
+    setActionsCursorStack([]);
+    setActionsNextCursor(null);
     setSelectedGroupJid(group.group_jid);
     hydrateEditor(group);
   }
 
   function startCreateMode() {
     setIsCreateMode(true);
+    setGroupsCursor(null);
+    setGroupsCursorStack([]);
+    setGroupsNextCursor(null);
+    setParticipantsCursor(null);
+    setParticipantsCursorStack([]);
+    setParticipantsNextCursor(null);
+    setActionsCursor(null);
+    setActionsCursorStack([]);
+    setActionsNextCursor(null);
     setSelectedGroupJid('');
     setParticipants([]);
     setActions([]);
@@ -435,8 +483,8 @@ export function WhatsAppGroupsTab() {
               <div className="flex items-center justify-center py-16">
                 <Loader2 size={28} className="animate-spin text-emerald-600" />
               </div>
-            ) : filteredGroups.length ? (
-              filteredGroups.map((group) => (
+            ) : groups.length ? (
+              groups.map((group) => (
                 <button
                   key={group.group_jid}
                   onClick={() => selectGroup(group, false)}
@@ -464,6 +512,33 @@ export function WhatsAppGroupsTab() {
             ) : (
               <div className="px-4 py-10 text-sm text-slate-500">Nenhum grupo encontrado.</div>
             )}
+          </div>
+          <div className="border-t border-[#ececec] p-2 flex items-center justify-between gap-2">
+            <button
+              onClick={() => {
+                setGroupsCursorStack((prev) => {
+                  const next = [...prev];
+                  const previousCursor = next.pop() ?? null;
+                  setGroupsCursor(previousCursor);
+                  return next;
+                });
+              }}
+              disabled={groupsCursorStack.length === 0}
+              className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 disabled:opacity-40"
+            >
+              Voltar
+            </button>
+            <button
+              onClick={() => {
+                if (!groupsNextCursor) return;
+                setGroupsCursorStack((prev) => [...prev, groupsCursor]);
+                setGroupsCursor(groupsNextCursor);
+              }}
+              disabled={!groupsHasMore || !groupsNextCursor}
+              className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 disabled:opacity-40"
+            >
+              Próximo
+            </button>
           </div>
         </aside>
 
@@ -718,6 +793,33 @@ export function WhatsAppGroupsTab() {
                 <div className="text-sm text-slate-500">Sem participantes sincronizados.</div>
               )}
             </div>
+            <div className="mt-3 flex items-center justify-end gap-2">
+              <button
+                onClick={() => {
+                  setParticipantsCursorStack((prev) => {
+                    const next = [...prev];
+                    const previousCursor = next.pop() ?? null;
+                    setParticipantsCursor(previousCursor);
+                    return next;
+                  });
+                }}
+                disabled={participantsCursorStack.length === 0}
+                className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 disabled:opacity-40"
+              >
+                Voltar
+              </button>
+              <button
+                onClick={() => {
+                  if (!participantsNextCursor) return;
+                  setParticipantsCursorStack((prev) => [...prev, participantsCursor]);
+                  setParticipantsCursor(participantsNextCursor);
+                }}
+                disabled={!participantsHasMore || !participantsNextCursor}
+                className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 disabled:opacity-40"
+              >
+                Próximo
+              </button>
+            </div>
           </section>
 
           <section className="ui-card p-4">
@@ -734,6 +836,33 @@ export function WhatsAppGroupsTab() {
               ) : (
                 <div className="text-sm text-slate-500">Sem ações registradas.</div>
               )}
+            </div>
+            <div className="mt-3 flex items-center justify-end gap-2">
+              <button
+                onClick={() => {
+                  setActionsCursorStack((prev) => {
+                    const next = [...prev];
+                    const previousCursor = next.pop() ?? null;
+                    setActionsCursor(previousCursor);
+                    return next;
+                  });
+                }}
+                disabled={actionsCursorStack.length === 0}
+                className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 disabled:opacity-40"
+              >
+                Voltar
+              </button>
+              <button
+                onClick={() => {
+                  if (!actionsNextCursor) return;
+                  setActionsCursorStack((prev) => [...prev, actionsCursor]);
+                  setActionsCursor(actionsNextCursor);
+                }}
+                disabled={!actionsHasMore || !actionsNextCursor}
+                className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 disabled:opacity-40"
+              >
+                Próximo
+              </button>
             </div>
           </section>
         </aside>

@@ -8,6 +8,7 @@ create table if not exists public.whatsapp_dispatch_logs (
   product_id text not null,
   product_slug text null,
   category_slug text null,
+  product_signature text null,
   status text not null default 'sent',
   sent_at timestamptz not null default timezone('utc', now()),
   available_after timestamptz null,
@@ -22,6 +23,9 @@ create index if not exists whatsapp_dispatch_logs_group_channel_sent_idx
 
 create index if not exists whatsapp_dispatch_logs_product_channel_idx
   on public.whatsapp_dispatch_logs (product_id, channel, created_at desc);
+
+create index if not exists whatsapp_dispatch_logs_signature_group_idx
+  on public.whatsapp_dispatch_logs (group_jid, channel, product_signature, sent_at desc);
 
 create index if not exists whatsapp_groups_telegram_chat_id_idx
   on public.whatsapp_groups (telegram_chat_id);

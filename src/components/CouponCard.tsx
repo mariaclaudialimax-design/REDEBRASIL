@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 interface CouponCardProps {
   coupon: {
     id: string;
+    slug?: string;
     code: string;
     title?: string;
     description?: string;
@@ -26,9 +27,10 @@ export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
   const code = String(coupon.code || '').trim();
   const hasCode = isCodeCoupon(code);
   const benefit = formatBenefit(coupon.discount_value || '', hasCode);
+  const detailsUrl = `/cupons/${encodeURIComponent(String(coupon.slug || coupon.id || '').trim())}`;
 
   const openStore = () => {
-    window.open(`/api/redirect?coupon_id=${coupon.id}`, '_blank', 'noopener,noreferrer');
+    window.open(`/r/${coupon.id}`, '_blank', 'noopener,noreferrer');
   };
 
   const copyAndOpen = async () => {
@@ -47,7 +49,7 @@ export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
     <>
       <motion.article
         whileTap={{ scale: 0.97 }}
-        className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_22px_rgba(8,36,60,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(8,36,60,0.12)]"
+        className="group overflow-hidden border border-slate-200 bg-white shadow-[0_8px_22px_rgba(8,36,60,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(8,36,60,0.1)]"
       >
         <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between md:gap-5">
           <div className="min-w-0 flex-1">
@@ -57,6 +59,12 @@ export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
             <h3 className="mt-1 line-clamp-2 text-[16px] font-semibold leading-[1.25] text-slate-900 md:text-[18px]">
               {title}
             </h3>
+            <a
+              href={detailsUrl}
+              className="mt-2 inline-flex text-[12px] font-semibold text-[#0a2942] underline-offset-2 hover:underline"
+            >
+              Ver detalhes do cupom
+            </a>
           </div>
 
           <button
@@ -75,10 +83,10 @@ export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/45 p-3 md:items-center">
           <button className="absolute inset-0" aria-label="Fechar" onClick={() => setOpen(false)} />
 
-          <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+          <div className="relative w-full max-w-md border border-slate-200 bg-white p-4 shadow-2xl">
             <button
               onClick={() => setOpen(false)}
-              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500"
+              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center border border-slate-200 text-slate-500"
               aria-label="Fechar popup"
             >
               <X size={16} />
@@ -89,14 +97,14 @@ export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
               <h4 className="mt-1 text-lg font-semibold leading-tight text-slate-900">{title}</h4>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="mt-4 border border-slate-200 bg-slate-50 p-3">
               <div className="text-xs text-slate-500">Beneficio</div>
               <div className="mt-1 inline-flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Ticket size={14} />
                 {benefit}
               </div>
               {hasCode && (
-                <div className="mt-2 rounded-lg border border-[#cfe4ff] bg-[#edf5ff] px-3 py-2 font-mono text-base font-bold text-[#0a2942]">
+                <div className="mt-2 border border-[#cfe4ff] bg-[#edf5ff] px-3 py-2 font-mono text-base font-bold text-[#0a2942]">
                   {code}
                 </div>
               )}

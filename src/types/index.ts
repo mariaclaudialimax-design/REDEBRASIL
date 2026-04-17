@@ -15,6 +15,11 @@ export interface Product {
   whatsapp_notify?: boolean; // Flag to trigger WA broadcast
   coupon_code?: string; // Optional coupon code for the product
   source_network?: string;
+  seo_title?: string;
+  seo_description?: string;
+  seo_template_version?: string;
+  seo_priority_score?: number;
+  seo_updated_at?: string;
   awin_advertiser_id?: number;
   awin_product_id?: string;
   awin_merchant_product_id?: string;

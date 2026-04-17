@@ -1,6 +1,7 @@
 const DEFAULT_ALLOWED_ADVERTISERS = {
   17648: { name: 'C&A', platform: 'C&A', defaultCategory: 'Moda e Acessórios' },
   124204: { name: "Sam's Club", platform: "Sam's Club", defaultCategory: 'Alimentos e Bebidas' },
+  17729: { name: 'Kabum BR', platform: 'Kabum', defaultCategory: 'Eletrônicos e Tecnologia' },
 };
 
 export function parseAllowedAwinAdvertisers(rawValue) {

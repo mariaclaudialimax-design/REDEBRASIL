@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '@/src/lib/supabase';
+import { fetchAdminApi } from '@/src/lib/api';
 import { AnimatePresence, motion } from 'motion/react';
 import { Brain, CheckCircle2, Key, Loader2, Plus, RefreshCcw, Search, Trash2, X, Zap } from 'lucide-react';
 
@@ -41,13 +41,16 @@ export function AIKeysTab() {
   }, []);
 
   async function fetchAISettings() {
-    const { data } = await supabase.from('settings').select('*').eq('id', 'global').single();
-    if (data) {
+    const data = await fetchAdminApi('/admin-settings');
+    const globalData = Array.isArray(data)
+      ? (data as any[]).find((d) => d.id === 'global')
+      : (data as any);
+    if (globalData) {
       const next = {
-        ai_correct_titles: data.ai_correct_titles ?? true,
-        ai_auto_category: data.ai_auto_category ?? true,
-        ai_caption_jokes: data.ai_caption_jokes ?? false,
-        ai_eco_mode: data.ai_eco_mode ?? true,
+        ai_correct_titles: globalData.ai_correct_titles ?? true,
+        ai_auto_category: globalData.ai_auto_category ?? true,
+        ai_caption_jokes: globalData.ai_caption_jokes ?? false,
+        ai_eco_mode: globalData.ai_eco_mode ?? true,
       };
       setAiSettings(next);
       setSavedAiSettings(next);
@@ -79,9 +82,6 @@ export function AIKeysTab() {
   async function handleSaveAISettings() {
     setSavingAISettings(true);
     try {
-      // Garante registro base
-      await supabase.from('settings').upsert({ id: 'global' });
-
       const fieldsToSave = {
         ai_correct_titles: !!aiSettings.ai_correct_titles,
         ai_auto_category: !!aiSettings.ai_auto_category,
@@ -89,11 +89,9 @@ export function AIKeysTab() {
         ai_eco_mode: !!aiSettings.ai_eco_mode,
       };
 
-      const { error: directError } = await supabase
-        .from('settings')
-        .upsert({ id: 'global', ...fieldsToSave }, { onConflict: 'id' });
-
-      if (directError) {
+      try {
+          await fetchAdminApi('/admin-settings', { method: 'POST', body: JSON.stringify({ id: 'global', ...fieldsToSave }) });
+      } catch (directError: any) {
         const missingColumns = extractMissingColumns(String(directError.message || ''));
         if (missingColumns.length > 0) {
           const sql = missingColumns
@@ -102,7 +100,7 @@ export function AIKeysTab() {
           alert(
             `Faltam colunas no Banco de Dados para salvar a automação IA:\n- ${missingColumns.join(
               '\n- ',
-            )}\n\nRode este SQL no Supabase:\n${sql}`,
+            )}\n\nRode este SQL nativamente:\n${sql}`,
           );
           return;
         }
@@ -111,78 +109,6 @@ export function AIKeysTab() {
 
       applySavedAISettings(fieldsToSave);
       return;
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      const response = await fetch('/api/ai-settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fieldsToSave),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-
-      const result = await response.json().catch(() => ({} as any));
-      if (!response.ok) {
-        throw new Error(result?.error || 'Falha ao salvar automação IA.');
-      }
-
-      const nextSavedFromApi = {
-        ai_correct_titles: fieldsToSave.ai_correct_titles,
-        ai_auto_category: fieldsToSave.ai_auto_category,
-        ai_caption_jokes: fieldsToSave.ai_caption_jokes,
-        ai_eco_mode: fieldsToSave.ai_eco_mode,
-      };
-      setSavedAiSettings(nextSavedFromApi);
-      setAiSettings(nextSavedFromApi);
-
-      const missingColumnsFromApi = Array.isArray(result?.missing_columns) ? result.missing_columns : [];
-      if (missingColumnsFromApi.length > 0) {
-        const uniqueCols = Array.from(new Set(missingColumnsFromApi.map((v: string) => String(v))));
-        const sql = uniqueCols
-          .map((col) => `alter table public.settings add column if not exists ${col} boolean default false;`)
-          .join('\n');
-        alert(
-          `Algumas colunas ainda não existem no Supabase e não puderam ser salvas:\n- ${uniqueCols.join(
-            '\n- ',
-          )}\n\nRode este SQL no Supabase:\n${sql}`,
-        );
-      }
-      return;
-
-      const nextSaved = { ...savedAiSettings };
-      const missingColumns: string[] = [];
-
-      for (const [field, value] of Object.entries(fieldsToSave)) {
-        const { error } = await supabase.from('settings').update({ [field]: value }).eq('id', 'global');
-
-        if (error) {
-          const message = String(error.message || '');
-          const missingMatch = message.match(/Could not find the '([^']+)' column/);
-          if (missingMatch?.[1]) {
-            missingColumns.push(missingMatch[1]);
-            continue;
-          }
-          throw error;
-        }
-
-        (nextSaved as any)[field] = value;
-      }
-
-      setSavedAiSettings(nextSaved);
-      setAiSettings(nextSaved);
-
-      if (missingColumns.length > 0) {
-        const uniqueCols = Array.from(new Set(missingColumns));
-        const sql = uniqueCols
-          .map((col) => `alter table public.settings add column if not exists ${col} boolean default false;`)
-          .join('\n');
-        alert(
-          `Algumas colunas ainda não existem no Supabase e não puderam ser salvas:\n- ${uniqueCols.join(
-            '\n- ',
-          )}\n\nRode este SQL no Supabase:\n${sql}`,
-        );
-      }
     } catch (error: any) {
       const message =
         String(error?.name || '') === 'AbortError'
@@ -198,8 +124,7 @@ export function AIKeysTab() {
     setLoading(true);
     setKeysError(null);
     try {
-      const { data, error } = await supabase.from('ai_keys').select('*').order('created_at', { ascending: false });
-      if (error) throw error;
+      const data = await fetchAdminApi('/admin-ai-keys');
       if (data) setKeys(data as AIKey[]);
     } catch (error: any) {
       setKeysError(error?.message || 'Falha ao carregar chaves de IA.');
@@ -266,13 +191,13 @@ export function AIKeysTab() {
 
   async function toggleStatus(id: string, currentStatus: string) {
     const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
-    await supabase.from('ai_keys').update({ status: newStatus }).eq('id', id);
+    await fetchAdminApi('/admin-ai-keys', { method: 'POST', body: JSON.stringify({ id, is_active: newStatus === 'active' ? 1 : 0 }) });
     fetchKeys();
   }
 
   async function deleteKey(id: string) {
     if (!window.confirm('Remover esta chave?')) return;
-    await supabase.from('ai_keys').delete().eq('id', id);
+    await fetchAdminApi(`/admin-ai-keys?id=${id}`, { method: 'DELETE' });
     fetchKeys();
   }
 
@@ -614,8 +539,8 @@ function AIReconcilePanel() {
 
         setStatus('Concluído.');
       } else {
-        const { data: products } = await supabase.from('products').select('id, name');
-        if (!products) throw new Error('Erro ao buscar produtos');
+        const products = await fetchAdminApi('/admin-products?limit=100');
+        if (!products || !products.length) throw new Error('Erro ao buscar produtos');
         setTotalProducts(products.length);
         for (const p of products) {
           try {

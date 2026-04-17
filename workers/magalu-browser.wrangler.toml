@@ -1,0 +1,6 @@
+name = "redebrasil-magalu-browser"
+main = "magalu-browser-fetch.js"
+compatibility_date = "2026-04-10"
+
+[browser]
+binding = "BROWSER"

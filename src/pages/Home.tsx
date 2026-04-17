@@ -5,7 +5,11 @@ import { Product } from '@/src/types';
 import { useInView } from 'react-intersection-observer';
 import { HomeEditorial } from '@/src/components/home/HomeEditorial';
 import { Sidebar } from '@/src/components/Sidebar';
+import { DynamicSection } from '@/src/components/home/DynamicSections';
+import { useVisitorId } from '@/src/hooks/useVisitorId';
+import { TrendingUp, Zap, MousePointer2, ChevronRight } from 'lucide-react';
 import useSWR from 'swr';
+import { PRODUCT_CATEGORIES, getCategorySlug } from '@/src/lib/categories';
 
 const fetcher = async (url: string) => {
   const res = await fetch(url);
@@ -19,12 +23,77 @@ interface HomeProps {
   onPlatformSelect?: (platform: string | null) => void;
 }
 
+declare global {
+  interface Window {
+    __PRELOADED_STATE__?: {
+      homeProducts?: Product[];
+    };
+  }
+}
+
 function normalizePlatformKey(value: string | null | undefined) {
   return String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim();
+}
+
+function toTitleCase(value: string) {
+  return value
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
+}
+
+function canonicalizeStoreName(rawValue: string | null | undefined) {
+  const normalized = normalizePlatformKey(rawValue);
+  if (!normalized) return null;
+  if (
+    normalized.startsWith('awin-') ||
+    normalized.startsWith('awin_') ||
+    normalized.startsWith('awin ') ||
+    normalized === 'aliexpress' ||
+    normalized === 'ali express'
+  ) {
+    return null;
+  }
+
+  const aliasMap: Record<string, string> = {
+    amazon: 'Amazon',
+    shopee: 'Shopee',
+    magalu: 'Magalu',
+    'magazine luiza': 'Magalu',
+    magazineluiza: 'Magalu',
+    'mercado livre': 'Mercado Livre',
+    mercadolivre: 'Mercado Livre',
+    'c&a': 'C&A',
+    'c e a': 'C&A',
+    cea: 'C&A',
+    kabum: 'Kabum',
+    'ka bum': 'Kabum',
+    samsung: 'Samsung',
+  };
+
+  return aliasMap[normalized] || toTitleCase(String(rawValue || '').trim());
+}
+
+function iconDomainForStore(storeName: string) {
+  const normalized = normalizePlatformKey(storeName);
+  const domains: Record<string, string> = {
+    amazon: 'amazon.com.br',
+    shopee: 'shopee.com.br',
+    magalu: 'magazineluiza.com.br',
+    'mercado livre': 'mercadolivre.com.br',
+    'c&a': 'cea.com.br',
+    kabum: 'kabum.com.br',
+    samsung: 'samsung.com.br',
+  };
+  const known = domains[normalized];
+  if (known) return known;
+  const fallback = normalized.replace(/[^a-z0-9]+/g, '');
+  return fallback ? `${fallback}.com` : 'example.com';
 }
 
 function balanceProductsByPlatform(products: Product[]) {
@@ -44,9 +113,11 @@ function balanceProductsByPlatform(products: Product[]) {
     .map(([key]) => key);
 
   const balanced: Product[] = [];
-  while (orderedPlatforms.some((key) => (grouped.get(key)?.length || 0) > 0)) {
+  const state = new Map(Array.from(grouped.entries()).map(([k, v]) => [k, [...v]]));
+
+  while (orderedPlatforms.some((key) => (state.get(key)?.length || 0) > 0)) {
     for (const key of orderedPlatforms) {
-      const bucket = grouped.get(key);
+      const bucket = state.get(key);
       if (bucket?.length) {
         balanced.push(bucket.shift()!);
       }
@@ -57,21 +128,46 @@ function balanceProductsByPlatform(products: Product[]) {
 }
 
 export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSelect }: HomeProps) {
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [page, setPage] = useState(1);
-  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
+  const [lastAppliedPlatform, setLastAppliedPlatform] = useState<string | null>(null);
+  const [shouldFetchPlatforms, setShouldFetchPlatforms] = useState(true);
   const location = useLocation();
   const pageSize = 20;
-  const [lastAppliedPlatform, setLastAppliedPlatform] = useState<string | null>(null);
 
   const { ref: loadMoreRef, inView } = useInView({
     threshold: 0,
     rootMargin: '400px',
   });
 
+  const visitorId = useVisitorId();
+  const isHomeMode = !searchQuery && !selectedPlatform;
+
+  const { data: homeData, isLoading: homeLoading } = useSWR(
+    `/api/home-dynamic?lite=1&visitor_id=${visitorId || ''}`,
+    fetcher,
+    { 
+        revalidateOnFocus: false, 
+        revalidateOnReconnect: false,
+        dedupingInterval: 120000,
+        keepPreviousData: true
+    }
+  );
+
+  const { data: platformsList } = useSWR('/api/platforms', fetcher, {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    dedupingInterval: 900000,
+  });
+
   const { data: productsData, isLoading: productsLoading } = useSWR(
-    `/api/products?platform=${selectedPlatform || 'null'}&search=${encodeURIComponent(searchQuery.trim())}&page=${page}&limit=${pageSize}`,
+    isHomeMode
+      ? null
+      : `/api/products?platform=${encodeURIComponent(selectedPlatform || 'null')}&search=${encodeURIComponent(searchQuery.trim())}&limit=${pageSize}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     fetcher,
     {
       revalidateOnFocus: false,
@@ -79,21 +175,26 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
     }
   );
 
+  const products = useMemo(() => Array.isArray(allProducts) ? allProducts : [], [allProducts]);
+
   useEffect(() => {
-    if (inView && hasMore && !productsLoading && allProducts.length > 0) {
+    if (inView && hasMore && !productsLoading && allProducts.length > 0 && nextCursor && nextCursor !== cursor) {
+      setCursor(nextCursor);
       setPage((prev) => prev + 1);
     }
-  }, [inView, hasMore, productsLoading, allProducts.length]);
+  }, [inView, hasMore, productsLoading, allProducts.length, nextCursor, cursor]);
 
   useEffect(() => {
     setPage(1);
+    setCursor(null);
+    setNextCursor(null);
     setAllProducts([]);
     setHasMore(true);
   }, [selectedPlatform, searchQuery]);
 
   useEffect(() => {
     if (productsData?.data) {
-      if (page === 1) {
+      if (!cursor) {
         setAllProducts(productsData.data);
       } else {
         setAllProducts((prev) => {
@@ -101,23 +202,21 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           return Array.from(new Map(combined.map((p) => [p.id, p])).values());
         });
       }
-
-      setHasMore(Boolean(productsData.has_more ?? (productsData.data.length >= pageSize)));
+      const apiNextCursor = typeof productsData?.next_cursor === 'string' ? productsData.next_cursor : null;
+      setNextCursor(apiNextCursor);
+      setHasMore(Boolean(productsData.has_more && apiNextCursor));
     }
-  }, [productsData, page, pageSize]);
+  }, [productsData, cursor, pageSize]);
 
-  const { data: platformsList } = useSWR('/api/platforms', fetcher, {
-    revalidateOnFocus: false,
-    dedupingInterval: 300000,
-  });
-
-  const products = useMemo(() => {
-    if (selectedPlatform || searchQuery.trim()) {
-      return allProducts;
+  useEffect(() => {
+    const feed = homeData?.feed || homeData?.trending;
+    if (feed && isHomeMode && page === 1) {
+      setAllProducts(balanceProductsByPlatform(feed));
+      setHasMore(false);
     }
-    return balanceProductsByPlatform(allProducts);
-  }, [allProducts, searchQuery, selectedPlatform]);
-  const loading = productsLoading && page === 1;
+  }, [homeData, isHomeMode, page]);
+
+  const loading = (productsLoading || homeLoading) && page === 1 && products.length === 0;
   const loadingMore = productsLoading && page > 1;
 
   useEffect(() => {
@@ -136,76 +235,70 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
   }, [selectedPlatform, lastAppliedPlatform]);
 
   useEffect(() => {
-    async function fetchCoupons() {
+    let cancelled = false;
+    const run = async () => {
       try {
-        const response = await fetch('/api/public-coupons?limit=30');
+        const response = await fetch('/api/public-coupons?type=all&limit=80');
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error || 'Falha ao carregar cupons.');
-        setCoupons(Array.isArray(payload?.coupons) ? payload.coupons : []);
+        if (!cancelled) setCoupons(Array.isArray(payload?.coupons) ? payload.coupons : []);
       } catch (_error) {
-        setCoupons([]);
+        if (!cancelled) setCoupons([]);
       }
-    }
+    };
 
-    fetchCoupons();
+    // Defer coupon fetch to free bandwidth for the first product feed payload.
+    const delayId = window.setTimeout(() => {
+      void run();
+    }, 700);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(delayId);
+    };
   }, []);
 
   const featuredCoupons = useMemo(() => coupons.slice(0, 3), [coupons]);
 
   const availablePlatforms = useMemo(() => {
-    const allPlatforms = [
-      { name: 'Amazon', icon: 'https://www.google.com/s2/favicons?domain=amazon.com.br&sz=32' },
-      { name: 'Mercado Livre', icon: 'https://www.google.com/s2/favicons?domain=mercadolivre.com.br&sz=32' },
-      { name: 'Shopee', icon: 'https://www.google.com/s2/favicons?domain=shopee.com.br&sz=32' },
-      { name: 'C&A', icon: 'https://www.google.com/s2/favicons?domain=cea.com.br&sz=32' },
-      { name: 'AliExpress', icon: 'https://www.google.com/s2/favicons?domain=aliexpress.com&sz=32' },
-      { name: 'Magalu', icon: 'https://www.google.com/s2/favicons?domain=magazineluiza.com.br&sz=32' },
-      { name: 'Samsung', icon: 'https://www.google.com/s2/favicons?domain=samsung.com.br&sz=32' },
-    ];
-
-    const normalize = (value: string) =>
-      String(value || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/\s*&\s*/g, ' & ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    const aliasMap: Record<string, string[]> = {
-      Amazon: ['amazon'],
-      Shopee: ['shopee'],
-      'C&A': ['c&a', 'c & a', 'cea', 'c a', 'c&a brasil', 'c e a'],
-      'Mercado Livre': ['mercado livre', 'mercadolivre'],
-      AliExpress: ['aliexpress', 'ali express'],
-      Magalu: ['magalu', 'magazineluiza', 'magazine luiza'],
-      Samsung: ['samsung'],
-    };
-
-    const platformSet = new Set<string>(['amazon', 'shopee', 'c&a', 'c & a', 'cea', 'c e a', 'magalu', 'magazineluiza', 'magazine luiza']);
-
+    const rawSources: string[] = [];
     if (Array.isArray(platformsList)) {
-      for (const raw of platformsList) {
-        const normalized = normalize(String(raw));
-        if (normalized) platformSet.add(normalized);
-      }
+      rawSources.push(...platformsList.map((item) => String(item || '')));
     }
+    rawSources.push(...products.map((item) => String(item?.platform || '')));
 
-    return allPlatforms.filter((platform) =>
-      aliasMap[platform.name].some((alias) => platformSet.has(alias))
-    );
-  }, [platformsList]);
+    const canonicalStores = Array.from(
+      new Set(
+        rawSources
+          .map((raw) => canonicalizeStoreName(raw))
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    return canonicalStores.map((name) => ({
+      name,
+      icon: `https://www.google.com/s2/favicons?domain=${iconDomainForStore(name)}&sz=32`,
+    }));
+  }, [platformsList, products]);
 
   const websiteSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: 'Rede Brasil Ofertas',
-    url: window.location.origin,
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: `${window.location.origin}/?search={search_term_string}`,
-      'query-input': 'required name=search_term_string',
-    },
+    url: typeof window !== 'undefined' ? window.location.origin : '',
+  };
+  const isFilteredView = Boolean(searchQuery.trim() || selectedPlatform);
+  const canonicalHomeUrl = `${window.location.origin}/`;
+  const topProductsSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Ofertas em destaque',
+    itemListElement: products.slice(0, 12).map((product, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: product.name,
+      url: `${window.location.origin}/${product.slug || product.id}`,
+    })),
   };
 
   return (
@@ -216,48 +309,62 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
           name="description"
           content="Sua central de economia! Encontre as melhores promoções, cupons de desconto e ofertas reais da Shopee, Amazon e Mercado Livre."
         />
-        <link rel="canonical" href={window.location.origin} />
-        <meta property="og:title" content="Rede Brasil Ofertas - Promoções, Cupons e Ofertas Verificadas" />
-        <meta property="og:description" content="Garimpamos as melhores ofertas da internet brasileira para você economizar de verdade." />
-        <meta property="og:url" content={window.location.origin} />
-        <meta property="og:type" content="website" />
+        <link rel="canonical" href={canonicalHomeUrl} />
+        <meta name="robots" content={isFilteredView ? 'noindex,follow' : 'index,follow,max-image-preview:large'} />
+        <meta property="og:url" content={canonicalHomeUrl} />
         <script type="application/ld+json">{JSON.stringify(websiteSchema)}</script>
+        {!isFilteredView ? <script type="application/ld+json">{JSON.stringify(topProductsSchema)}</script> : null}
       </Helmet>
+      {/* MAIN LAYOUT CONTAINER */}
+      <div className="max-w-[1440px] mx-auto px-0 md:px-8 space-y-8 md:space-y-12">
+        {/* HERO - MOVED OUTSIDE GRID FOR FULL ALIGNMENT */}
+        {!searchQuery && !selectedPlatform && (
+          <HomeEditorial
+            products={products}
+            loading={loading}
+            loadingMore={loadingMore}
+            feedPage={page}
+            searchQuery={searchQuery}
+            featuredCoupons={featuredCoupons}
+            coupons={coupons}
+            availablePlatforms={availablePlatforms}
+            selectedPlatform={selectedPlatform}
+            onPlatformSelect={onPlatformSelect}
+            loadMoreRef={loadMoreRef}
+            renderMode="hero"
+          />
+        )}
 
-      <div className="lg:hidden">
-        <HomeEditorial
-          products={products}
-          loading={loading}
-          loadingMore={loadingMore}
-          feedPage={page}
-          searchQuery={searchQuery}
-          featuredCoupons={featuredCoupons}
-          coupons={coupons}
-          availablePlatforms={availablePlatforms}
-          selectedPlatform={selectedPlatform}
-          onPlatformSelect={onPlatformSelect}
-          loadMoreRef={loadMoreRef}
-          renderMode="full"
-        />
-      </div>
+        {!isFilteredView ? (
+          <section className="ui-card p-4 md:p-4 rounded-none md:rounded-[20px]">
+            <div className="flex items-end justify-between gap-3">
+              <h2 className="text-lg md:text-base font-black text-slate-900">Explore por categoria</h2>
+              <span className="hidden md:inline text-[11px] font-semibold text-slate-500">atalhos</span>
+            </div>
+            <p className="mt-1 text-xs text-slate-600 max-w-3xl md:hidden">
+              Encontre ofertas por intencao de compra sem precisar rolar a pagina inteira.
+            </p>
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar md:flex-wrap md:overflow-visible">
+              {PRODUCT_CATEGORIES.map((category) => (
+                <a
+                  key={category}
+                  href={`/categoria/${getCategorySlug(category)}`}
+                  className="group shrink-0 min-w-[170px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 hover:bg-slate-50 transition-colors md:min-w-0 md:w-auto md:rounded-full md:px-3 md:py-1.5 md:bg-slate-50 md:border-slate-200/70"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[13px] md:text-xs font-black text-slate-900 line-clamp-1">{category}</div>
+                    <ChevronRight size={13} className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
-      <div className="hidden lg:block space-y-6">
-        <HomeEditorial
-          products={products}
-          loading={loading}
-          loadingMore={loadingMore}
-          feedPage={page}
-          searchQuery={searchQuery}
-          featuredCoupons={featuredCoupons}
-          coupons={coupons}
-          availablePlatforms={availablePlatforms}
-          selectedPlatform={selectedPlatform}
-          onPlatformSelect={onPlatformSelect}
-          loadMoreRef={loadMoreRef}
-          renderMode="hero"
-        />
+        {/* MAIN LAYOUT GRID FOR FEED AND SIDEBAR */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 md:gap-12 items-start">
 
-        <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+          {/* FEED SECTION */}
           <div className="min-w-0">
             <HomeEditorial
               products={products}
@@ -275,7 +382,8 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
             />
           </div>
 
-          <aside className="min-w-0 h-full">
+          {/* SIDEBAR */}
+          <aside className="hidden lg:block min-w-0 h-full">
             <div className="sticky top-24">
               <Sidebar />
             </div>

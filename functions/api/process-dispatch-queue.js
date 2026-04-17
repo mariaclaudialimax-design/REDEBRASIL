@@ -29,10 +29,12 @@ export async function onRequestPost(context) {
     const limit = Math.min(60, Math.max(1, Number(url.searchParams.get('limit') || 60)));
     const lightMode = url.searchParams.get('light') === '1';
     const forceMaintenance = url.searchParams.get('maintenance') === '1';
+    const enableBackfill = url.searchParams.get('backfill') === '1';
     const summary = await runDispatchQueue(context.env, {
       limit,
       lightMode,
       forceMaintenance,
+      enableBackfill,
     });
     return new Response(JSON.stringify({ success: true, ...summary }), {
       status: 200,

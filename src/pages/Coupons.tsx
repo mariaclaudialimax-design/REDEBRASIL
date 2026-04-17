@@ -5,6 +5,7 @@ import { CouponCard } from '@/src/components/CouponCard';
 
 type CouponRow = {
   id: string;
+  slug?: string;
   title?: string;
   code: string;
   description?: string;
@@ -34,7 +35,7 @@ export function Coupons() {
     async function fetchCoupons() {
       setLoading(true);
       try {
-        const response = await fetch('/api/public-coupons?limit=100');
+        const response = await fetch('/api/public-coupons?type=all&limit=200');
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error || 'Falha ao carregar cupons.');
         setCoupons((payload?.coupons as CouponRow[]) || []);
@@ -67,15 +68,68 @@ export function Coupons() {
     });
   }, [coupons, searchQuery, selectedStore]);
 
+  const faqSchema = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name: 'Como usar cupons de desconto no Rede Brasil Ofertas?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Escolha o cupom, copie o codigo e acesse a loja parceira pelo botao. Depois, aplique o codigo no checkout da loja.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'Os cupons sao atualizados diariamente?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Sim. A lista de cupons e ofertas e atualizada continuamente, com revisao de validade e novas campanhas ao longo do dia.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'Quais lojas possuem cupons ativos?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Hoje monitoramos cupons de marketplaces e lojas populares, incluindo campanhas da AWIN e parceiros como Amazon, Shopee e Magalu quando disponiveis.',
+          },
+        },
+      ],
+    }),
+    [],
+  );
+
+  const listSchema = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      itemListElement: coupons.slice(0, 24).map((coupon, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: `${window.location.origin}/cupons/${encodeURIComponent(String(coupon.slug || coupon.id || ''))}`,
+        name: coupon.title || coupon.description || 'Cupom de desconto',
+      })),
+    }),
+    [coupons],
+  );
+
   return (
     <div className="mx-auto w-full max-w-[1240px] space-y-5 py-2 md:space-y-6 md:py-4">
       <Helmet>
-        <title>Cupons quentes | Rede Brasil Ofertas</title>
-        <meta name="description" content="Cupons e ofertas com ativacao rapida para clicar e economizar." />
+        <title>Cupons de desconto atualizados | Rede Brasil Ofertas</title>
+        <meta
+          name="description"
+          content="Encontre cupons de desconto atualizados para Amazon, Shopee, Magalu e outras lojas. Copie o codigo e ative ofertas com acesso rapido."
+        />
         <link rel="canonical" href={`${window.location.origin}/cupons`} />
+        <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
+        <script type="application/ld+json">{JSON.stringify(listSchema)}</script>
       </Helmet>
 
-      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 md:p-5">
+      <section className="space-y-3 border-y md:border border-slate-200 bg-white p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="inline-flex items-center gap-1 rounded-full border border-[#ffd8b8] bg-[#fff3e8] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#c04e00]">
@@ -97,7 +151,7 @@ export function Coupons() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar loja, cupom ou beneficio"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-[#f8fafc] pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors focus:border-[#90b7e9] focus:bg-white"
+            className="h-11 w-full border border-slate-200 bg-[#f8fafc] pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors focus:border-[#90b7e9] focus:bg-white"
           />
         </div>
 
@@ -127,7 +181,7 @@ export function Coupons() {
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+            <div key={i} className="h-28 animate-pulse border border-slate-200 bg-white" />
           ))}
         </div>
       ) : filteredCoupons.length > 0 ? (
@@ -137,8 +191,20 @@ export function Coupons() {
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center text-slate-500">Nenhum cupom encontrado.</div>
+        <div className="border border-slate-200 bg-white px-6 py-14 text-center text-slate-500">Nenhum cupom encontrado.</div>
       )}
+
+      <section className="border border-slate-200 bg-white p-5 md:p-6 space-y-4">
+        <h2 className="text-xl font-black text-slate-900">Cupons de desconto para economizar mais</h2>
+        <p className="text-sm text-slate-600 leading-relaxed">
+          Esta pagina reune cupons ativos e ofertas verificadas para quem busca economia real em marketplaces e grandes varejistas.
+          Atualizamos a vitrine com foco em termos buscados no Google como cupom Amazon, cupom Shopee, cupom Magalu e desconto em lojas online.
+        </p>
+        <p className="text-sm text-slate-600 leading-relaxed">
+          Sempre que possivel, priorizamos campanhas com codigo promocional. Quando a oferta nao exige codigo, voce tambem encontra links oficiais
+          de ativacao para garantir o beneficio no checkout.
+        </p>
+      </section>
     </div>
   );
 }
