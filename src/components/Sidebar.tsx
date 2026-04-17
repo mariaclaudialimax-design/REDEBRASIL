@@ -19,6 +19,8 @@ type CouponItem = {
 const PARTNER_STORES = [
   { name: 'Shopee', logo: '/logos/shopee.png' },
   { name: 'Amazon', logo: '/logos/amazon.png' },
+  { name: 'Magalu', logo: '/logos/magazine-luiza-638838771436931812.png' },
+  { name: 'Kabum', logo: '/logos/kabum-638973455463617518.png' },
   { name: 'C&A', logo: '/logos/cea.png' },
 ];
 

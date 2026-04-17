@@ -384,7 +384,7 @@ export function ProductDetail() {
             <h2 className="text-2xl font-black text-slate-900 mb-6 px-5 md:px-0">Também pode te interessar</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-3 md:gap-6">
               {relatedProducts.slice(0, 6).map((rel) => (
-                <ProductListCard key={rel.id} product={rel} ctaLabel="Ver oferta" />
+                <ProductListCard key={rel.id} product={rel} hideShare={true} />
               ))}
             </div>
           </section>

@@ -9,6 +9,7 @@ import { trackEvent } from '@/src/lib/tracking';
 interface ProductListCardProps {
   product: Product;
   prioritizeImage?: boolean;
+  hideShare?: boolean;
 }
 
 const fallbackImage = 'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=500&auto=format&fit=crop';
@@ -16,6 +17,7 @@ const fallbackImage = 'https://images.unsplash.com/photo-1542831371-29b0f74f9713
 export const ProductListCard: React.FC<ProductListCardProps> = memo(function ProductListCard({
   product,
   prioritizeImage = false,
+  hideShare = false,
 }: ProductListCardProps) {
   const basePath = `/${product.slug || product.id}`;
   const productPath = product.slug ? `${basePath}?pid=${encodeURIComponent(product.id)}` : basePath;
@@ -70,20 +72,22 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-               <button 
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigator.clipboard.writeText(shareUrl);
-                  alert('Link copiado!');
-                }}
-                className="w-10 h-10 flex items-center justify-center bg-gray-50 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-all"
-              >
-                <Share2 size={18} />
-              </button>
+            <div className="flex items-center gap-2 w-full md:w-auto">
+               {!hideShare && (
+                <button 
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigator.clipboard.writeText(shareUrl);
+                    alert('Link copiado!');
+                  }}
+                  className="w-10 h-10 flex items-center justify-center bg-gray-50 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-all shrink-0"
+                >
+                  <Share2 size={18} />
+                </button>
+               )}
               <Link
                 to={`/r/${product.id}`}
-                className="ui-btn-primary h-11 px-6 rounded-full text-xs font-semibold flex items-center gap-2 shadow-lg shadow-blue-500/20"
+                className="ui-btn-primary flex-1 md:flex-none h-11 px-6 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 whitespace-nowrap"
                 onClick={() => {
                   trackEvent('begin_checkout', { product_id: product.id, value: product.price, element: 'list_cta' });
                 }}

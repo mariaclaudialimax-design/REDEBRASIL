@@ -7,7 +7,7 @@ import { HomeEditorial } from '@/src/components/home/HomeEditorial';
 import { Sidebar } from '@/src/components/Sidebar';
 import { DynamicSection } from '@/src/components/home/DynamicSections';
 import { useVisitorId } from '@/src/hooks/useVisitorId';
-import { TrendingUp, Zap, MousePointer2, ChevronRight } from 'lucide-react';
+import { TrendingUp, Zap, MousePointer2, ChevronRight, Smartphone, Home as HomeIcon, Shirt, Sparkles, Gamepad2, Bike, Car, Baby, Utensils } from 'lucide-react';
 import useSWR from 'swr';
 import { PRODUCT_CATEGORIES, getCategorySlug } from '@/src/lib/categories';
 
@@ -336,27 +336,38 @@ export function Home({ searchQuery = '', selectedPlatform = null, onPlatformSele
         )}
 
         {!isFilteredView ? (
-          <section className="ui-card p-4 md:p-4 rounded-none md:rounded-[20px]">
-            <div className="flex items-end justify-between gap-3">
-              <h2 className="text-lg md:text-base font-black text-slate-900">Explore por categoria</h2>
-              <span className="hidden md:inline text-[11px] font-semibold text-slate-500">atalhos</span>
+          <section className="ui-card p-6 md:p-8 rounded-[24px] bg-white border-none shadow-sm">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl md:text-lg font-bold text-slate-900">Explore por categoria</h2>
             </div>
-            <p className="mt-1 text-xs text-slate-600 max-w-3xl md:hidden">
-              Encontre ofertas por intencao de compra sem precisar rolar a pagina inteira.
-            </p>
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar md:flex-wrap md:overflow-visible">
-              {PRODUCT_CATEGORIES.map((category) => (
-                <a
-                  key={category}
-                  href={`/categoria/${getCategorySlug(category)}`}
-                  className="group shrink-0 min-w-[170px] rounded-xl border border-slate-200 bg-white px-3 py-2.5 hover:bg-slate-50 transition-colors md:min-w-0 md:w-auto md:rounded-full md:px-3 md:py-1.5 md:bg-slate-50 md:border-slate-200/70"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-[13px] md:text-xs font-black text-slate-900 line-clamp-1">{category}</div>
-                    <ChevronRight size={13} className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                </a>
-              ))}
+            
+            <div className="flex gap-3 overflow-x-auto pb-4 no-scrollbar md:flex-wrap md:overflow-visible">
+              {PRODUCT_CATEGORIES.map((category) => {
+                const Icon = {
+                  'Eletrônicos': Smartphone,
+                  'Casa e Decoração': HomeIcon,
+                  'Moda e Acessórios': Shirt,
+                  'Beleza e Saúde': Sparkles,
+                  'Brinquedos e Hobbies': Gamepad2,
+                  'Esportes e Lazer': Bike,
+                  'Automotivo': Car,
+                  'Bebês': Baby,
+                  'Alimentos e Bebidas': Utensils
+                }[category] || ChevronRight;
+
+                return (
+                  <a
+                    key={category}
+                    href={`/categoria/${getCategorySlug(category)}`}
+                    className="group shrink-0 min-w-[140px] md:min-w-0 rounded-2xl border border-slate-100 bg-slate-50/50 px-4 py-3 hover:bg-blue-50 hover:border-blue-100 transition-all md:rounded-full md:px-5 md:py-2"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Icon size={18} className="text-blue-600 shrink-0" />
+                      <div className="text-sm md:text-xs font-semibold text-slate-700 group-hover:text-blue-700 whitespace-nowrap">{category}</div>
+                    </div>
+                  </a>
+                );
+              })}
             </div>
           </section>
         ) : null}
