@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import useSWR from 'swr';
 import { Banner } from '@/src/types';
@@ -109,14 +109,14 @@ export function HeroSlider() {
         <>
           <button
             onClick={handlePrev}
-            className="absolute left-4 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-primary-dark opacity-0 shadow-xl transition-all duration-300 group-hover:opacity-100 hover:bg-primary hover:text-white lg:h-10 lg:w-10"
+            className="absolute left-6 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:opacity-100 hover:bg-blue-600 hover:text-white"
           >
             <ChevronLeft size={20} strokeWidth={3} />
           </button>
 
           <button
             onClick={handleNext}
-            className="absolute right-4 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-primary-dark opacity-0 shadow-xl transition-all duration-300 group-hover:opacity-100 hover:bg-primary hover:text-white lg:h-10 lg:w-10"
+            className="absolute right-6 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:opacity-100 hover:bg-blue-600 hover:text-white"
           >
             <ChevronRight size={20} strokeWidth={3} />
           </button>
@@ -124,7 +124,7 @@ export function HeroSlider() {
       )}
 
       {banners.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 bg-black/10 px-3 py-1.5 opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100">
+        <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/10 px-4 py-2 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-300">
           {banners.map((_, i) => (
             <button
               key={i}
@@ -133,7 +133,7 @@ export function HeroSlider() {
                 setCurrent(i);
               }}
               className={`h-1.5 rounded-full transition-all duration-500 ${
-                current === i ? 'w-6 bg-primary shadow-sm shadow-primary/50' : 'w-1.5 bg-white/40 hover:bg-white/60'
+                current === i ? 'w-6 bg-blue-500 shadow-sm shadow-blue-500/50' : 'w-1.5 bg-white/50 hover:bg-white'
               }`}
             />
           ))}

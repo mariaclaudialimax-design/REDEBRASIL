@@ -220,8 +220,8 @@ export function ProductDetail() {
         </Helmet>
       )}
 
-      <div className="mx-auto max-w-[1440px] px-0 md:px-8 pt-2 pb-0 md:py-6 transition-all duration-500">
-        <nav className="mb-3 px-4 md:px-0 text-xs font-semibold text-slate-500 flex items-center gap-2 overflow-hidden whitespace-nowrap">
+      <div className="mx-auto max-w-[1440px] px-0 md:px-8 pt-4 pb-0 md:py-6 transition-all duration-500">
+        <nav className="mb-4 px-4 md:px-0 text-[10px] md:text-xs font-semibold text-slate-500 flex items-center justify-center md:justify-start gap-2 overflow-hidden whitespace-nowrap uppercase tracking-wider">
           <Link to="/" className="hover:text-slate-900 shrink-0">Home</Link>
           {displayCategory ? (
             <>
@@ -238,23 +238,23 @@ export function ProductDetail() {
           <span className="text-slate-800 truncate min-w-0">{product.name}</span>
         </nav>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-0 md:gap-8">
-          <div className="ui-card p-1 sm:p-4 flex items-center justify-center bg-white rounded-none md:rounded-[32px] overflow-hidden shadow-xl">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-4 md:gap-8 px-4 md:px-0">
+          <div className="ui-card p-4 sm:p-8 flex items-center justify-center bg-white rounded-[24px] md:rounded-[32px] overflow-hidden shadow-xl border-none">
              <img 
                src={resolveImageUrl(product.image_url)} 
                alt={product.name} 
-               className="h-[220px] sm:h-[500px] w-full object-contain hover:scale-110 transition-transform duration-500" 
+               className="h-[280px] sm:h-[500px] w-full object-contain hover:scale-110 transition-transform duration-500" 
              />
           </div>
 
           <div className="space-y-4">
-            <div className="ui-card p-6 md:p-8 bg-white rounded-none md:rounded-[32px] shadow-xl">
-              <div className="flex items-center gap-2 mb-4">
-                 <div className="px-3 py-1 bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase rounded-full italic">Preço Verificado</div>
-                 <div className="text-[10px] font-black text-slate-300 uppercase tracking-widest">{product.platform}</div>
+            <div className="ui-card p-6 md:p-10 bg-white rounded-[24px] md:rounded-[32px] shadow-xl border-none">
+              <div className="flex items-center gap-2 mb-6">
+                 <div className="px-3 py-1 bg-emerald-50 text-emerald-600 text-[10px] font-bold uppercase rounded-full">Preço Verificado</div>
+                 <div className="text-[10px] font-semibold text-slate-300 uppercase tracking-widest">{product.platform}</div>
               </div>
               
-              <h1 className="text-xl md:text-[2.15rem] font-black text-slate-900 leading-[1.16] mb-5">
+              <h1 className="text-xl md:text-[2.15rem] font-bold text-slate-900 leading-[1.2] mb-6">
                 {product.name}
               </h1>
 
@@ -263,8 +263,8 @@ export function ProductDetail() {
                     <span className="text-sm text-slate-400 line-through font-medium mb-1">R$ {product.old_price.toLocaleString('pt-BR')}</span>
                  )}
                  <div className="flex items-baseline gap-1 text-blue-600">
-                    <span className="text-base md:text-lg font-black italic">R$</span>
-                    <span className="text-4xl md:text-[3.85rem] font-black tracking-tighter leading-none">
+                    <span className="text-base md:text-lg font-bold">R$</span>
+                    <span className="text-4xl md:text-[3.85rem] font-bold tracking-tighter leading-none">
                       {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     </span>
                  </div>
@@ -273,7 +273,7 @@ export function ProductDetail() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8">
                   <Link 
                     to={`/r/${product.id}`}
-                    className="flex-grow h-14 bg-[#00bf63] text-white rounded-2xl flex items-center justify-center gap-2 font-black text-base md:text-[1.05rem] shadow-lg shadow-emerald-100 hover:scale-[1.02] active:scale-[0.98] transition-all"
+                    className="flex-grow h-14 bg-[#00bf63] text-white rounded-2xl flex items-center justify-center gap-2 font-bold text-base md:text-[1.05rem] shadow-lg shadow-emerald-100 hover:scale-[1.02] active:scale-[0.98] transition-all"
                   >
                     Ir para loja <ChevronRight size={20} />
                   </Link>
@@ -319,10 +319,10 @@ export function ProductDetail() {
               </div>
 
               {product.coupon_code && (
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200 flex items-center justify-between">
+                  <div className="p-5 bg-slate-50 rounded-2xl border border-dashed border-slate-200 flex items-center justify-between">
                       <div>
-                          <div className="text-[10px] font-black uppercase text-slate-400">Cupom</div>
-                          <div className="text-xl font-black text-slate-900">{product.coupon_code}</div>
+                          <div className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Cupom</div>
+                          <div className="text-xl font-bold text-slate-900">{product.coupon_code}</div>
                       </div>
                       <button 
                         onClick={() => {
@@ -330,7 +330,7 @@ export function ProductDetail() {
                             setCopiedCoupon(true);
                             setTimeout(() => setCopiedCoupon(false), 2000);
                         }}
-                        className={`h-10 px-4 rounded-xl font-bold flex items-center gap-2 transition-all ${
+                        className={`h-11 px-5 rounded-xl font-semibold flex items-center gap-2 transition-all ${
                             copiedCoupon ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'
                         }`}
                       >

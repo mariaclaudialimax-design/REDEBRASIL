@@ -22,114 +22,112 @@ export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
 
-  const storeName = coupon.store || coupon.platform || 'Loja parceira';
-  const title = String(coupon.title || coupon.description || 'Oferta com beneficio').trim();
+  const storeName = coupon.store || coupon.platform || 'Loja';
+  const title = String(coupon.title || coupon.description || 'Desconto exclusivo').trim();
   const code = String(coupon.code || '').trim();
   const hasCode = isCodeCoupon(code);
   const benefit = formatBenefit(coupon.discount_value || '', hasCode);
-  const detailsUrl = `/cupons/${encodeURIComponent(String(coupon.slug || coupon.id || '').trim())}`;
 
   const openStore = () => {
     window.open(`/r/${coupon.id}`, '_blank', 'noopener,noreferrer');
   };
 
   const copyAndOpen = async () => {
-    if (!hasCode) {
-      openStore();
-      return;
+    if (hasCode) {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
     }
-
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
     openStore();
-    window.setTimeout(() => setCopied(false), 1400);
   };
 
   return (
     <>
       <motion.article
-        whileTap={{ scale: 0.97 }}
-        className="group overflow-hidden border border-slate-200 bg-white shadow-[0_8px_22px_rgba(8,36,60,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(8,36,60,0.1)]"
+        initial={{ opacity: 0, y: 5 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="ui-card group bg-white border border-gray-100 rounded-2xl hover:shadow-xl hover:shadow-gray-200/40 transition-all p-5"
       >
-        <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between md:gap-5">
-          <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
-              {storeName}
-            </div>
-            <h3 className="mt-1 line-clamp-2 text-[16px] font-semibold leading-[1.25] text-slate-900 md:text-[18px]">
-              {title}
-            </h3>
-            <a
-              href={detailsUrl}
-              className="mt-2 inline-flex text-[12px] font-semibold text-[#0a2942] underline-offset-2 hover:underline"
-            >
-              Ver detalhes do cupom
-            </a>
+        <div className="flex flex-col md:flex-row items-center gap-6">
+          {/* BENEFIT AREA */}
+          <div className="shrink-0 w-24 h-24 bg-emerald-50 rounded-2xl flex flex-col items-center justify-center border border-emerald-100">
+            <span className="text-xl font-black text-emerald-600 tracking-tighter">{benefit}</span>
+            <span className="text-[9px] font-black uppercase tracking-widest text-emerald-600/60">Vantagem</span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="w-full md:w-auto md:min-w-[176px]"
-          >
-            <span className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#00bf63] px-4 text-[15px] font-extrabold text-white transition-colors hover:bg-[#00a857]">
-              {hasCode ? 'Ver cupom' : 'Ativar oferta'}
-            </span>
-          </button>
+          {/* CONTENT AREA */}
+          <div className="flex-1 min-w-0 text-center md:text-left space-y-1">
+            <div className="flex items-center justify-center md:justify-start gap-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{storeName}</span>
+              <div className="w-1 h-1 bg-gray-200 rounded-full" />
+              <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">Cupom Ativo</div>
+            </div>
+            <h3 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1">
+              {title}
+            </h3>
+          </div>
+
+          {/* ACTION */}
+          <div className="shrink-0 w-full md:w-auto">
+             <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="w-full md:px-8 h-12 bg-emerald-500 text-white rounded-full text-sm font-bold hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-500/20"
+            >
+              {hasCode ? 'Pegar Cupom' : 'Ativar Oferta'}
+            </button>
+          </div>
         </div>
       </motion.article>
 
       {open && (
-        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/45 p-3 md:items-center">
-          <button className="absolute inset-0" aria-label="Fechar" onClick={() => setOpen(false)} />
-
-          <div className="relative w-full max-w-md border border-slate-200 bg-white p-4 shadow-2xl">
-            <button
-              onClick={() => setOpen(false)}
-              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center border border-slate-200 text-slate-500"
-              aria-label="Fechar popup"
-            >
-              <X size={16} />
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/20 backdrop-blur-sm p-4">
+          <motion.div 
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="w-full max-w-md bg-white rounded-[32px] shadow-2xl overflow-hidden relative"
+          >
+            <button onClick={() => setOpen(false)} className="absolute right-6 top-6 text-gray-300 hover:text-gray-900 transition-colors">
+              <X size={24} />
             </button>
 
-            <div className="pr-8">
-              <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">{storeName}</div>
-              <h4 className="mt-1 text-lg font-semibold leading-tight text-slate-900">{title}</h4>
-            </div>
-
-            <div className="mt-4 border border-slate-200 bg-slate-50 p-3">
-              <div className="text-xs text-slate-500">Beneficio</div>
-              <div className="mt-1 inline-flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Ticket size={14} />
-                {benefit}
-              </div>
-              {hasCode && (
-                <div className="mt-2 border border-[#cfe4ff] bg-[#edf5ff] px-3 py-2 font-mono text-base font-bold text-[#0a2942]">
-                  {code}
+            <div className="p-10 text-center space-y-6">
+              <div className="space-y-2">
+                <div className="w-16 h-16 bg-emerald-50 rounded-2xl mx-auto flex items-center justify-center text-emerald-500">
+                  <Ticket size={32} />
                 </div>
-              )}
-            </div>
+                <h4 className="text-2xl font-black text-gray-900 leading-tight">{title}</h4>
+                <p className="text-sm font-bold text-gray-400 uppercase tracking-widest">{storeName}</p>
+              </div>
 
-            <button
-              onClick={copyAndOpen}
-              className={`mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-extrabold text-white ${
-                copied ? 'bg-emerald-600' : 'bg-[#00bf63] hover:bg-[#00a857]'
-              }`}
-            >
-              {hasCode ? (copied ? 'Copiado, abrindo loja' : 'Copiar e ir para loja') : 'Ir para oferta'}
-              {hasCode ? copied ? <CheckCircle2 size={16} /> : <Copy size={16} /> : <ExternalLink size={16} />}
-            </button>
+              <div className="bg-gray-50 rounded-2xl p-8 space-y-4 border border-gray-100">
+                <div className="text-[10px] font-black uppercase tracking-widest text-gray-400">Economia Garantida</div>
+                <div className="text-4xl font-black text-gray-900 tracking-tighter">{benefit}</div>
+                
+                {hasCode && (
+                  <div className="relative group cursor-pointer mt-6" onClick={copyAndOpen}>
+                    <div className="p-5 bg-white border-2 border-dashed border-emerald-200 rounded-xl text-2xl font-black text-emerald-600 tracking-widest font-mono">
+                      {code}
+                    </div>
+                    <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-[10px] font-bold px-4 py-1 rounded-full whitespace-nowrap shadow-xl">
+                      {copied ? 'Copiado!' : 'Clique para copiar'}
+                    </div>
+                  </div>
+                )}
+              </div>
 
-            {hasCode && (
-              <button
-                onClick={openStore}
-                className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              <button 
+                onClick={copyAndOpen} 
+                className="w-full h-14 bg-emerald-500 text-white rounded-full text-sm font-bold hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2"
               >
-                Abrir loja sem copiar
-                <ExternalLink size={15} />
+                Ir para a Loja <ExternalLink size={18} />
               </button>
-            )}
-          </div>
+              
+              <p className="text-[10px] text-gray-400 font-medium">
+                O desconto será aplicado automaticamente no carrinho ou ao inserir o código acima.
+              </p>
+            </div>
+          </motion.div>
         </div>
       )}
     </>
