@@ -1,11 +1,13 @@
 import React, { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Flame, LoaderCircle, Sparkles, MessageCircle, X, Tag, ShoppingBag } from 'lucide-react';
+import { ArrowRight, Flame, LoaderCircle, Sparkles, MessageCircle, X, Tag, ShoppingBag, LayoutGrid } from 'lucide-react';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { CouponCard } from '@/src/components/CouponCard';
 import { resolveImageUrl } from '@/src/lib/imageUrl';
 import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
+import { BannerRenderer } from '@/src/components/BannerRenderer';
+import { trackEvent } from '@/src/lib/tracking';
 
 interface HomeEditorialProps {
   products: Product[];
@@ -38,10 +40,10 @@ function getProductPath(product: Product) {
 
 const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product: Product }) {
   return (
-    <Link to={getProductPath(product)} className="ui-card block group overflow-hidden bg-white hover:shadow-xl transition-all border-none rounded-[32px] p-2">
+    <Link to={getProductPath(product)} className="ui-card block group overflow-hidden bg-white hover:shadow-xl transition-all border-none rounded-[32px] p-1.5 md:p-2">
       <div className="flex flex-col md:flex-row h-full">
         {/* IMAGE AREA */}
-        <div className="md:w-1/2 aspect-square bg-gray-50 rounded-[28px] p-8 flex items-center justify-center overflow-hidden">
+        <div className="md:w-1/2 aspect-square bg-gray-50 rounded-[26px] p-6 md:p-8 flex items-center justify-center overflow-hidden">
           <img
             src={resolveImageUrl(product.image_url)}
             alt={product.name}
@@ -51,27 +53,27 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product
         </div>
 
         {/* CONTENT AREA */}
-        <div className="p-8 md:w-1/2 flex flex-col justify-between">
-          <div className="space-y-4">
+        <div className="p-5 md:p-8 md:w-1/2 flex flex-col justify-between">
+          <div className="space-y-3 md:space-y-4">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 bg-orange-100 text-orange-600 text-[10px] font-black uppercase tracking-widest rounded-full">Oferta do Dia</span>
               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{product.platform}</span>
             </div>
-            <h3 className="text-2xl md:text-3xl font-extrabold text-gray-900 group-hover:text-blue-600 transition-colors leading-tight">
+            <h3 className="text-xl md:text-3xl font-extrabold text-gray-900 group-hover:text-blue-600 transition-colors leading-tight">
               {product.name}
             </h3>
           </div>
 
-          <div className="mt-8">
+          <div className="mt-4 md:mt-8">
             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Preço Imperdível</span>
-            <div className="flex items-baseline gap-1 mb-6">
+            <div className="flex items-baseline gap-1 mb-4 md:mb-6">
               <span className="text-sm font-semibold text-blue-600">R$</span>
-              <span className="text-4xl font-bold text-gray-900 tracking-tighter">{formatPrice(product.price)}</span>
+              <span className="text-3xl md:text-4xl font-bold text-gray-900 tracking-tighter">{formatPrice(product.price)}</span>
             </div>
             <Link 
               to={`/r/${product.id}`}
               onClick={() => trackEvent('begin_checkout', { product_id: product.id, value: product.price, element: 'hero_spotlight' })}
-              className="ui-btn-primary w-full h-14 rounded-2xl text-sm font-semibold"
+              className="ui-btn-primary w-full h-12 md:h-14 rounded-2xl text-sm font-semibold"
             >
               Aproveitar agora
             </Link>
@@ -187,6 +189,11 @@ export const HomeEditorial = memo(function HomeEditorial({
                 </div>
               </a>
             </div>
+          </div>
+
+          {/* MOBILE BANNER SLOT - Post Hero */}
+          <div className="mt-8 md:hidden">
+            <BannerRenderer position="mobile_hero_bottom" className="aspect-[21/9] rounded-2xl overflow-hidden shadow-sm border border-gray-100" />
           </div>
         </section>
       )}
