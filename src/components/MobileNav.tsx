@@ -39,8 +39,8 @@ export function MobileNav() {
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="lg:hidden fixed bottom-0 left-0 right-0 bg-white rounded-t-[32px] z-[70] p-8 shadow-2xl overflow-hidden"
+              transition={{ type: 'tween', duration: 0.3, ease: 'easeOut' }}
+              className="lg:hidden fixed bottom-[76px] left-0 right-0 bg-white rounded-t-[32px] z-[70] p-8 shadow-2xl overflow-hidden will-change-transform"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-12 h-1.5 bg-gray-100 rounded-full mx-auto mb-8" />
@@ -88,8 +88,8 @@ export function MobileNav() {
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="lg:hidden fixed bottom-0 left-0 right-0 bg-white rounded-t-[32px] z-[70] p-8 shadow-2xl overflow-hidden"
+              transition={{ type: 'tween', duration: 0.3, ease: 'easeOut' }}
+              className="lg:hidden fixed bottom-[76px] left-0 right-0 bg-white rounded-t-[32px] z-[70] p-8 shadow-2xl overflow-hidden will-change-transform"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-12 h-1.5 bg-gray-100 rounded-full mx-auto mb-8" />
@@ -132,14 +132,17 @@ export function MobileNav() {
         )}
       </AnimatePresence>
 
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-gray-100 px-8 py-4 z-50 flex justify-between items-center shadow-2xl">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-gray-100 px-8 py-4 z-[80] flex justify-between items-center shadow-[0_-8px_30px_rgba(0,0,0,0.08)]">
         <Link to="/" className={`flex flex-col items-center gap-1 transition-all duration-300 ${isActive('/') ? activeClass : inactiveClass}`}>
           <Home size={22} strokeWidth={isActive('/') ? 2.5 : 2} />
           <span className="text-[10px] font-bold">Início</span>
         </Link>
         
         <button 
-          onClick={() => setIsMenuOpen(true)}
+          onClick={() => {
+            setIsStoresOpen(false);
+            setIsMenuOpen(!isMenuOpen);
+          }}
           className={`flex flex-col items-center gap-1 transition-all duration-300 ${isMenuOpen ? activeClass : inactiveClass}`}
         >
           <Grid size={22} strokeWidth={isMenuOpen ? 2.5 : 2} />
@@ -147,7 +150,10 @@ export function MobileNav() {
         </button>
 
         <button 
-          onClick={() => setIsStoresOpen(true)}
+          onClick={() => {
+            setIsMenuOpen(false);
+            setIsStoresOpen(!isStoresOpen);
+          }}
           className={`flex flex-col items-center gap-1 transition-all duration-300 ${isStoresOpen ? activeClass : inactiveClass}`}
         >
           <Store size={22} strokeWidth={isStoresOpen ? 2.5 : 2} />
