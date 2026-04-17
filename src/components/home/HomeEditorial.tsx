@@ -199,8 +199,8 @@ export const HomeEditorial = memo(function HomeEditorial({
       )}
 
       {showFeed && (
-        <section className="space-y-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-gray-100 pb-10">
+        <section className="space-y-6 md:space-y-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 md:gap-8 border-b border-gray-100 pb-6 md:pb-10">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <ShoppingBag size={24} className="text-blue-600" />
@@ -235,7 +235,7 @@ export const HomeEditorial = memo(function HomeEditorial({
                 {feedCoupons.map(coupon => <CouponCard key={coupon.id} coupon={coupon} />)}
               </div>
             ) : (
-              <div className="grid gap-6">
+              <div className="grid gap-3 md:gap-6">
                 {loading ? (
                   [0, 1, 2, 3].map(i => <div key={i} className="h-44 bg-gray-100 rounded-2xl animate-pulse" />)
                 ) : (
