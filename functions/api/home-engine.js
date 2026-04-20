@@ -52,7 +52,7 @@ async function reconcileSnapshotWithD1(env, snapshot = [], maxCheck = 600) {
     for (const idsChunk of chunk(idsToCheck, 80)) {
         const placeholders = idsChunk.map(() => '?').join(',');
         const { results } = await db.prepare(
-            `SELECT id, slug
+            `SELECT id, slug, quality_tier
              FROM products
              WHERE id IN (${placeholders})
                AND is_public = 1
@@ -62,7 +62,11 @@ async function reconcileSnapshotWithD1(env, snapshot = [], maxCheck = 600) {
         for (const row of (results || [])) {
             const rowId = String(row?.id || '').trim();
             if (!rowId) continue;
-            existingMap.set(rowId, { id: rowId, slug: String(row?.slug || '').trim() });
+            existingMap.set(rowId, { 
+                id: rowId, 
+                slug: String(row?.slug || '').trim(),
+                quality_tier: String(row?.quality_tier || 'fallback').trim()
+            });
         }
     }
 
@@ -86,8 +90,10 @@ async function reconcileSnapshotWithD1(env, snapshot = [], maxCheck = 600) {
             }
 
             const currentSlug = String(item?.slug || '').trim();
-            if (dbRow.slug && currentSlug !== dbRow.slug) {
-                healed.push({ ...item, slug: dbRow.slug });
+            const currentTier = String(item?.quality_tier || 'fallback').trim();
+            
+            if ((dbRow.slug && currentSlug !== dbRow.slug) || (dbRow.quality_tier && currentTier !== dbRow.quality_tier)) {
+                healed.push({ ...item, slug: dbRow.slug, quality_tier: dbRow.quality_tier });
                 changed = true;
                 continue;
             }
@@ -134,7 +140,7 @@ function isOfferFriendlyPrice(item, maxPrice) {
 export async function getPersonalizedFeed(env, visitorId) {
     const kv = env.CACHE_KV;
     const cacheVersion = await getProductsCacheVersion(env);
-    const cacheKey = `feed:v11:balanced:snapshot:${cacheVersion}`;
+    const cacheKey = `feed:v12:balanced:snapshot:${cacheVersion}`;
     
     let balanced = null;
     if (kv) {

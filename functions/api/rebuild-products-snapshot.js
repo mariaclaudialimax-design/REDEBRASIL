@@ -19,7 +19,7 @@ export async function onRequestPost(context) {
     const url = new URL(request.url);
     const limit = Math.min(6000, Math.max(200, Number(url.searchParams.get('limit') || 3000)));
 
-    const { results } = await db.prepare("SELECT id, name, slug, image_url, price, old_price, platform, category, coupon_code, seo_title, seo_description, created_at FROM products WHERE is_public = 1 AND is_archived = 0 ORDER BY created_at DESC LIMIT ?").bind(limit).all();
+    const { results } = await db.prepare("SELECT id, name, slug, image_url, price, old_price, platform, category, coupon_code, seo_title, seo_description, quality_tier, created_at FROM products WHERE is_public = 1 AND is_archived = 0 ORDER BY created_at DESC LIMIT ?").bind(limit).all();
 
     const count = await writeProductsSnapshot(env, results || []);
     return new Response(JSON.stringify({ success: true, count }), { headers: { 'Content-Type': 'application/json' } });

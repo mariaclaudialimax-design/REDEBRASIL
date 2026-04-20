@@ -1,1 +1,1 @@
-npx wrangler d1 execute redebrasil-db --command "SELECT name, quality_tier FROM products WHERE name LIKE '%Samsung%' OR name LIKE '%Apple%' OR name LIKE '%iPhone%' OR name LIKE '%LG%' OR name LIKE '%Motorola%' LIMIT 50;" --remote
+npx wrangler d1 execute redebrasil-db --command "SELECT name FROM products WHERE category = 'Eletrônicos' AND quality_tier = 'premium' LIMIT 10;" --remote
