@@ -15,8 +15,7 @@ const STALE_PROCESSING_MINUTES = 20;
 const UPDATE_BATCH_SIZE = 40;
 const DEFAULT_POSTED_LOOKBACK_HOURS = 24 * 14;
 let dispatchSchemaEnsured = false;
-const DEFAULT_POSTED_LOOKBACK_HOURS = 24 * 14;
-let dispatchSchemaEnsured = false;
+
 
 function toIsoNow() { return new Date().toISOString(); }
 function addMinutes(dateLike, minutes) {
