@@ -19,7 +19,7 @@ export async function onRequestGet(context) {
     const cacheVersion = await getProductsCacheVersion(env);
 
     // Shared response cache for fast home first paint.
-    const cacheKey = `home:resp:shared:v5:${cacheVersion}`;
+    const cacheKey = `home:resp:shared:v7:${cacheVersion}`;
     
     if (kv && allowFullResponseCache) {
         const cached = await kv.get(cacheKey);

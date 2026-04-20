@@ -2,6 +2,13 @@ import { getProductsCacheVersion, getProductsSnapshot, writeProductsSnapshot } f
 
 const HOME_PRODUCT_FIELDS = 'id,slug,name,price,old_price,image_url,platform,category,coupon_code,created_at';
 
+const FAMOUS_BRANDS = ['Samsung', 'Apple', 'iPhone', 'iPad', 'MacBook', 'LG', 'Motorola', 'Acer', 'Dell', 'HP', 'Lenovo', 'Philips', 'Sony', 'Nike', 'Adidas', 'JBL', 'Xiaomi', 'Bose', 'Nintendo', 'PlayStation', 'Xbox', 'Electrolux', 'Brastemp', 'Consul', 'Whirlpool', 'Pioneer', 'Canon', 'Nikon'];
+
+function isFamousBrand(name = '') {
+    const lowerName = name.toLowerCase();
+    return FAMOUS_BRANDS.some(brand => lowerName.includes(brand.toLowerCase()));
+}
+
 function compactProduct(item = {}) {
     return {
         id: item.id,
@@ -13,6 +20,7 @@ function compactProduct(item = {}) {
         platform: item.platform || '',
         category: item.category || null,
         coupon_code: item.coupon_code || null,
+        quality_tier: item.quality_tier || 'fallback',
     };
 }
 
@@ -126,7 +134,7 @@ function isOfferFriendlyPrice(item, maxPrice) {
 export async function getPersonalizedFeed(env, visitorId) {
     const kv = env.CACHE_KV;
     const cacheVersion = await getProductsCacheVersion(env);
-    const cacheKey = `feed:v9:balanced:snapshot:${cacheVersion}`;
+    const cacheKey = `feed:v11:balanced:snapshot:${cacheVersion}`;
     
     let balanced = null;
     if (kv) {
@@ -178,13 +186,23 @@ export async function getPersonalizedFeed(env, visitorId) {
             for (const key of platformOrder) {
                 const bucket = buckets.get(key) || [];
                 bucket.sort((a, b) => {
+                    // 1. Highest priority: Premium Tier
+                    const tierScores = { premium: 1000, ok: 100, fallback: 0 };
+                    const tierA = (tierScores[a.quality_tier] || 0) + (isFamousBrand(a.name) ? 500 : 0);
+                    const tierB = (tierScores[b.quality_tier] || 0) + (isFamousBrand(b.name) ? 500 : 0);
+                    if (tierA !== tierB) return tierB - tierA;
+
+                    // 2. Score from stats
                     const scoreA = Number(scoreMap.get(a.id)?.score || 0);
                     const scoreB = Number(scoreMap.get(b.id)?.score || 0);
                     if (scoreA !== scoreB) return scoreB - scoreA;
+                    
+                    // 3. Price friendly check
                     const offerA = isOfferFriendlyPrice(a, homeMaxPrice) ? 1 : 0;
                     const offerB = isOfferFriendlyPrice(b, homeMaxPrice) ? 1 : 0;
                     if (offerA !== offerB) return offerB - offerA;
 
+                    // 4. Recency
                     const createdA = toTimestamp(a?.created_at);
                     const createdB = toTimestamp(b?.created_at);
                     if (createdA !== createdB) return createdB - createdA;
