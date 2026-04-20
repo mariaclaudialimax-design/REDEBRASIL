@@ -36,7 +36,7 @@ export async function onRequestGet(context) {
   const { env } = context;
   const kv = env.CACHE_KV;
   const siteUrl = (env.APP_URL || 'https://redebrasilofertas.com.br').replace(/\/$/, '');
-  const cacheKey = 'sitemap:static:v2';
+  const cacheKey = 'sitemap:static:v4';
 
   try {
     if (kv) {
@@ -46,12 +46,12 @@ export async function onRequestGet(context) {
 
     const staticUrls = [
       { loc: `${siteUrl}/`, changefreq: 'always', priority: '1.0' },
-      { loc: `${siteUrl}/cupons`, changefreq: 'daily', priority: '0.8' },
-      { loc: `${siteUrl}/grupos`, changefreq: 'weekly', priority: '0.6' },
-      { loc: `${siteUrl}/contato`, changefreq: 'weekly', priority: '0.5' },
-      { loc: `${siteUrl}/termos-de-uso`, changefreq: 'monthly', priority: '0.2' },
-      { loc: `${siteUrl}/politica-de-privacidade`, changefreq: 'monthly', priority: '0.2' },
-      { loc: `${siteUrl}/aviso-legal`, changefreq: 'monthly', priority: '0.2' },
+      { loc: `${siteUrl}/cupons/`, changefreq: 'daily', priority: '0.8' },
+      { loc: `${siteUrl}/grupos/`, changefreq: 'weekly', priority: '0.6' },
+      { loc: `${siteUrl}/contato/`, changefreq: 'weekly', priority: '0.5' },
+      { loc: `${siteUrl}/termos-de-uso/`, changefreq: 'monthly', priority: '0.2' },
+      { loc: `${siteUrl}/politica-de-privacidade/`, changefreq: 'monthly', priority: '0.2' },
+      { loc: `${siteUrl}/aviso-legal/`, changefreq: 'monthly', priority: '0.2' },
     ];
 
     let xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -69,7 +69,7 @@ export async function onRequestGet(context) {
     for (const category of CATEGORY_OPTIONS) {
       xml += `
   <url>
-    <loc>${escapeXml(`${siteUrl}/categoria/${categorySlug(category)}`)}</loc>
+    <loc>${escapeXml(`${siteUrl}/categoria/${categorySlug(category)}/`)}</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>`;

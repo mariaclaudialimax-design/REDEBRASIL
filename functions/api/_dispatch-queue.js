@@ -15,6 +15,8 @@ const STALE_PROCESSING_MINUTES = 20;
 const UPDATE_BATCH_SIZE = 40;
 const DEFAULT_POSTED_LOOKBACK_HOURS = 24 * 14;
 let dispatchSchemaEnsured = false;
+const DEFAULT_POSTED_LOOKBACK_HOURS = 24 * 14;
+let dispatchSchemaEnsured = false;
 
 function toIsoNow() { return new Date().toISOString(); }
 function addMinutes(dateLike, minutes) {
@@ -22,10 +24,31 @@ function addMinutes(dateLike, minutes) {
   return new Date(source.getTime() + minutes * 60 * 1000);
 }
 function buildTrackedLink(baseUrl, product, prefix, extras = {}) {
-  const path = `${baseUrl}/r/${prefix}${String(product.id || '').slice(0, 10)}`;
+  const shortId = String(product.id || '').slice(0, 10);
+  const path = `${baseUrl}/r/${prefix}${shortId}`;
   const params = new URLSearchParams();
-  if (extras.src) params.set('src', String(extras.src));
-  if (extras.src_detail) params.set('src_detail', String(extras.src_detail));
+  
+  // Use 's' instead of 'src' and 'd' instead of 'src_detail' to save space
+  // Only include 's' if it's not redundant with the prefix
+  if (extras.src && !prefix) {
+    params.set('s', String(extras.src));
+  }
+  
+  if (extras.src_detail) {
+    // Shorten JIDs: whatsapp:123456@g.us -> w_456
+    let detail = String(extras.src_detail)
+      .replace('whatsapp:', 'w_')
+      .replace('telegram:', 't_')
+      .replace(/@g\.us/g, '');
+    
+    // If it's a long WhatsApp JID, take only the last 8 chars of the unique part
+    if (detail.startsWith('w_') && detail.length > 12) {
+       detail = 'w_' + detail.slice(-8);
+    }
+    
+    params.set('d', detail);
+  }
+  
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }

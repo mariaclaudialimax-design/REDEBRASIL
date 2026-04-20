@@ -41,7 +41,7 @@ export async function onRequestGet(context) {
   const requestUrl = new URL(request.url);
   const page = Math.max(Number.parseInt(requestUrl.searchParams.get('page') || '1', 10) || 1, 1);
   const bucket15m = Math.floor(Date.now() / (15 * 60 * 1000));
-  const cacheKey = `sitemap:coupons:v2:page:${page}:bucket:${bucket15m}`;
+  const cacheKey = `sitemap:coupons:v3:page:${page}:bucket:${bucket15m}`;
   if (kv) {
     const cached = await kv.get(cacheKey);
     if (cached) return xmlResponse(cached, 'KV-HIT');
@@ -102,7 +102,7 @@ export async function onRequestGet(context) {
       const lastmod = new Date(coupon.updated_at || coupon.created_at || Date.now()).toISOString();
       xml += `
   <url>
-    <loc>${escapeXml(`${siteUrl}/cupons/${coupon.slug}`)}</loc>
+    <loc>${escapeXml(`${siteUrl}/cupons/${coupon.slug}/`)}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.7</priority>

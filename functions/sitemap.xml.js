@@ -1,6 +1,6 @@
 import { getProductsCacheVersion } from './api/cache-utils.js';
 
-const PRODUCTS_PER_SITEMAP = 1000;
+const PRODUCTS_PER_SITEMAP = 5000;
 const COUPONS_PER_SITEMAP = 1000;
 
 function xmlResponse(body, xCache = null) {

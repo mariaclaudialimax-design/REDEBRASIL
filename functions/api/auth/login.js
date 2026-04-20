@@ -18,30 +18,44 @@ export async function onRequestPost(context) {
     const isMaster = email === ADMIN_EMAIL && password === masterPassword;
     const isTest = email === TEST_EMAIL && password === TEST_PASS;
 
+    let profile = await db.prepare('SELECT * FROM profiles WHERE email = ?').bind(email).first();
+
     if (isMaster || isTest) {
-      let profile = await db.prepare('SELECT * FROM profiles WHERE email = ?').bind(email).first();
       if (!profile) {
         const id = crypto.randomUUID();
-        await db.prepare('INSERT INTO profiles (id, email, full_name, role) VALUES (?, ?, ?, ?)')
-          .bind(id, email, isTest ? "Usuário Teste" : "Admin Master", "admin").run();
-        profile = { id, email, role: 'admin' };
+        await db.prepare('INSERT INTO profiles (id, email, full_name, role, is_confirmed) VALUES (?, ?, ?, ?, ?)')
+          .bind(id, email, isTest ? "Usuário Teste" : "Admin Master", "admin", 1).run();
+        profile = { id, email, role: 'admin', is_confirmed: 1 };
       }
+    } else {
+      // Regular user check
+      if (!profile) return new Response(JSON.stringify({ error: "Usuário não encontrado" }), { status: 401 });
+      
+      // Password check
+      if (profile.password !== password) return new Response(JSON.stringify({ error: "Senha incorreta" }), { status: 401 });
 
-      const token = await createJWT({ 
-        sub: profile.id, 
-        email: profile.email, 
-        role: profile.role 
-      }, env.API_SECRET || SECRET);
-
-      return new Response(JSON.stringify({ 
-        user: { ...profile, access_token: token }, 
-        session: { access_token: token } 
-      }), {
-        headers: { 'Content-Type': 'application/json' }
-      });
+      // Confirmation check
+      if (profile.is_confirmed !== 1 && profile.is_confirmed !== true) {
+        return new Response(JSON.stringify({ 
+          error: "Conta não confirmada", 
+          needsConfirmation: true,
+          email: profile.email 
+        }), { status: 403 });
+      }
     }
 
-    return new Response(JSON.stringify({ error: "Credenciais inválidas" }), { status: 401 });
+    const token = await createJWT({ 
+      sub: profile.id, 
+      email: profile.email, 
+      role: profile.role 
+    }, env.API_SECRET || SECRET);
+
+    return new Response(JSON.stringify({ 
+      user: { ...profile, access_token: token }, 
+      session: { access_token: token } 
+    }), {
+      headers: { 'Content-Type': 'application/json' }
+    });
   } catch (err) {
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }

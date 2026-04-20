@@ -124,13 +124,32 @@ export const HomeEditorial = memo(function HomeEditorial({
     return products.filter((p) => [p.name, p.platform].some(s => s?.toLowerCase().includes(query)));
   }, [products, searchQuery]);
 
-  const spotlight = useMemo(() => visibleProducts[0], [visibleProducts]);
-  const quickPicks = useMemo(() => visibleProducts.slice(1, 4), [visibleProducts]);
+  const eliteProducts = useMemo(() => {
+    const eliteBrands = ['samsung', 'apple', 'tcl', 'lg', 'sony', 'iphone', 'galaxy', 'macbook', 'dell', 'lenovo', 'philips'];
+    const eliteCategories = ['celular', 'smartphone', 'televisao', 'tv', 'notebook', 'laptop', 'tablet'];
+    
+    // Prioritize products that match brands or categories
+    return [...visibleProducts].sort((a, b) => {
+      const nameA = a.name.toLowerCase();
+      const nameB = b.name.toLowerCase();
+      const catA = (a.category || '').toLowerCase();
+      const catB = (b.category || '').toLowerCase();
+      
+      const isEliteA = eliteBrands.some(brand => nameA.includes(brand)) || eliteCategories.some(cat => catA.includes(cat) || nameA.includes(cat));
+      const isEliteB = eliteBrands.some(brand => nameB.includes(brand)) || eliteCategories.some(cat => catB.includes(cat) || nameB.includes(cat));
+      
+      if (isEliteA && !isEliteB) return -1;
+      if (!isEliteA && isEliteB) return 1;
+      return 0;
+    });
+  }, [visibleProducts]);
+
+  const spotlight = useMemo(() => eliteProducts[0], [eliteProducts]);
+  const quickPicks = useMemo(() => eliteProducts.slice(1, 4), [eliteProducts]);
   const heroUsedIds = useMemo(() => new Set([spotlight, ...quickPicks].filter(Boolean).map(p => p.id)), [spotlight, quickPicks]);
 
   const feedProducts = useMemo(() => {
-    const remaining = visibleProducts.filter(p => !heroUsedIds.has(p.id));
-    return remaining.length > 0 ? remaining : visibleProducts;
+    return visibleProducts.filter(p => !heroUsedIds.has(p.id));
   }, [visibleProducts, heroUsedIds]);
 
   const feedCoupons = useMemo(() => {
@@ -193,7 +212,20 @@ export const HomeEditorial = memo(function HomeEditorial({
 
           {/* MOBILE BANNER SLOT - Post Hero */}
           <div className="mt-8 md:hidden">
-            <BannerRenderer position="mobile_hero_bottom" className="aspect-[21/9] rounded-2xl overflow-hidden shadow-sm border border-gray-100" />
+            <BannerRenderer 
+              position="mobile_hero_bottom" 
+              className="aspect-[21/9] rounded-2xl overflow-hidden shadow-sm border border-gray-100" 
+            />
+            {/* Fallback internal banner if no dynamic banner is found */}
+            <div className="hidden only:block">
+              <a href="https://amzn.to/4cilmUC" target="_blank" rel="noopener noreferrer">
+                <img 
+                   src="https://img.redebrasilofertas.com.br/banners/1775111340019_r6dqab_bqg2gapxenlndc7zroho7o63xq.webp" 
+                   alt="Amazon Prime" 
+                   className="w-full h-full object-cover rounded-2xl"
+                />
+              </a>
+            </div>
           </div>
         </section>
       )}

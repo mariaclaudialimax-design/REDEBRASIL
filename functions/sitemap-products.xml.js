@@ -1,7 +1,7 @@
 import { getProductsCacheVersion } from './api/cache-utils.js';
 import { normalizeAbsoluteUrl } from './api/_image-url.js';
 
-const PRODUCTS_PER_SITEMAP = 1000;
+const PRODUCTS_PER_SITEMAP = 5000;
 
 function xmlResponse(body, xCache = null) {
   const headers = {
@@ -34,7 +34,7 @@ export async function onRequestGet(context) {
     const url = new URL(request.url);
     const page = Math.max(1, parseInt(url.searchParams.get('page') || '1') || 1);
     const cacheVersion = await getProductsCacheVersion(env);
-    const cacheKey = `sitemap:products:v2:${cacheVersion}:page:${page}`;
+    const cacheKey = `sitemap:products:v3:${cacheVersion}:page:${page}`;
     if (kv) {
       const cached = await kv.get(cacheKey);
       if (cached) return xmlResponse(cached, 'KV-HIT');
@@ -61,7 +61,7 @@ export async function onRequestGet(context) {
       const mod = p.updated_at || p.created_at;
       if (!p.slug || !mod) continue;
 
-      const loc = `${siteUrl}/${p.slug}`;
+      const loc = `${siteUrl}/${p.slug}/`;
       const img = p.image_url ? absoluteUrl(p.image_url, siteUrl) : null;
 
       xml += `\n  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${new Date(mod).toISOString()}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>${prio}</priority>${img ? `\n    <image:image>\n      <image:loc>${escapeXml(img)}</image:loc>\n    </image:image>` : ''}\n  </url>`;

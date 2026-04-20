@@ -62,7 +62,7 @@ export const CouponCard: React.FC<CouponCardProps> = ({ coupon }) => {
               <div className="w-1 h-1 bg-gray-200 rounded-full" />
               <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">Cupom Ativo</div>
             </div>
-            <h3 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition-colors line-clamp-1">
+            <h3 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
               {title}
             </h3>
           </div>

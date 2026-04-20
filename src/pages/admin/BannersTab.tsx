@@ -236,7 +236,7 @@ export function BannersTab() {
                   label="Posição"
                   value={editingBanner?.position || 'hero_feature'}
                   onChange={(v) => setEditingBanner({ ...editingBanner, position: v as any })}
-                  options={['hero_feature', 'home_top', 'feed_inline', 'sidebar', 'mobile_bottom']}
+                  options={['hero_feature', 'home_top', 'feed_inline', 'sidebar', 'mobile_bottom', 'mobile_hero_bottom']}
                 />
 
                 <div className="ui-card-muted p-3 space-y-3">
@@ -342,6 +342,7 @@ const BANNER_POSITION_LABELS: Record<string, string> = {
   feed_inline: 'Entre ofertas do feed',
   sidebar: 'Sidebar',
   mobile_bottom: 'Faixa mobile inferior',
+  mobile_hero_bottom: 'Abaixo do hero mobile (Amazon)',
 };
 
 function formatBannerPosition(position: string) {

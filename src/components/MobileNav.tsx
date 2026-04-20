@@ -22,6 +22,28 @@ export function MobileNav() {
 
   const isActive = (path: string) => location.pathname === path;
 
+  const closeAll = () => {
+    setIsMenuOpen(false);
+    setIsStoresOpen(false);
+  };
+
+  // Close drawers when route changes via any means
+  React.useEffect(() => {
+    closeAll();
+  }, [location.pathname]);
+
+  // Scroll lock when any drawer is open
+  React.useEffect(() => {
+    if (isMenuOpen || isStoresOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isMenuOpen, isStoresOpen]);
+
   return (
     <>
       {/* CATEGORY DRAWER OVERLAY */}
@@ -55,16 +77,16 @@ export function MobileNav() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 max-h-[60vh] overflow-y-auto no-scrollbar pb-10">
+              <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto no-scrollbar pb-10">
                 {PRODUCT_CATEGORIES.map((cat) => (
                   <Link
                     key={cat}
                     to={`/categoria/${getCategorySlug(cat)}`}
                     onClick={() => setIsMenuOpen(false)}
-                    className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl active:bg-blue-50 active:text-blue-600 transition-all group"
+                    className="flex items-center justify-between p-3 bg-gray-50 rounded-xl active:bg-blue-50 active:text-blue-600 transition-all group border border-gray-50"
                   >
-                    <span className="text-sm font-bold text-gray-700 group-active:text-blue-600">{cat}</span>
-                    <ChevronRight size={18} className="text-gray-300 group-active:text-blue-400" />
+                    <span className="text-[11px] font-bold text-gray-700 group-active:text-blue-600 line-clamp-1">{cat}</span>
+                    <ChevronRight size={14} className="text-gray-300 group-active:text-blue-400 shrink-0" />
                   </Link>
                 ))}
               </div>
@@ -104,7 +126,7 @@ export function MobileNav() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 max-h-[60vh] overflow-y-auto no-scrollbar pb-10">
+              <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto no-scrollbar pb-10">
                 {PARTNER_STORES.map((store) => (
                   <Link
                     key={store.name}
@@ -114,16 +136,15 @@ export function MobileNav() {
                       setIsStoresOpen(false);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex items-center gap-4 p-3 bg-gray-50 rounded-2xl active:bg-blue-50 transition-all group border border-gray-100"
+                    className="flex items-center gap-2 p-2 bg-gray-50 rounded-xl active:bg-blue-50 transition-all group border border-gray-100"
                   >
-                    <div className="w-12 h-12 bg-white rounded-xl border border-gray-100 p-1.5 flex items-center justify-center overflow-hidden shrink-0">
-                      <img src={store.logo} alt={store.name} className="w-full h-full object-contain scale-125" />
+                    <div className="w-10 h-10 bg-white rounded-lg border border-gray-100 p-1 flex items-center justify-center overflow-hidden shrink-0">
+                      <img src={store.logo} alt={store.name} className="w-full h-full object-contain scale-110" />
                     </div>
-                    <div className="flex-1">
-                      <div className="text-sm font-bold text-gray-900">{store.name}</div>
-                      <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Ver ofertas</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] font-bold text-gray-900 truncate">{store.name}</div>
+                      <div className="text-[8px] font-semibold text-gray-400 uppercase tracking-wider">Ofertas</div>
                     </div>
-                    <ChevronRight size={18} className="text-gray-300" />
                   </Link>
                 ))}
               </div>
@@ -133,7 +154,7 @@ export function MobileNav() {
       </AnimatePresence>
 
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-gray-100 px-8 py-4 z-[80] flex justify-between items-center shadow-[0_-8px_30px_rgba(0,0,0,0.08)]">
-        <Link to="/" className={`flex flex-col items-center gap-1 transition-all duration-300 ${isActive('/') ? activeClass : inactiveClass}`}>
+        <Link to="/" onClick={closeAll} className={`flex flex-col items-center gap-1 transition-all duration-300 ${isActive('/') ? activeClass : inactiveClass}`}>
           <Home size={22} strokeWidth={isActive('/') ? 2.5 : 2} />
           <span className="text-[10px] font-bold">Início</span>
         </Link>
@@ -160,7 +181,7 @@ export function MobileNav() {
           <span className="text-[10px] font-bold">Lojas</span>
         </button>
 
-        <Link to="/cupons" className={`flex flex-col items-center gap-1 transition-all duration-300 ${location.pathname.startsWith('/cupons') ? activeClass : inactiveClass}`}>
+        <Link to="/cupons" onClick={closeAll} className={`flex flex-col items-center gap-1 transition-all duration-300 ${location.pathname.startsWith('/cupons') ? activeClass : inactiveClass}`}>
           <Ticket size={22} strokeWidth={location.pathname.startsWith('/cupons') ? 2.5 : 2} />
           <span className="text-[10px] font-bold">Cupons</span>
         </Link>

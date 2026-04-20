@@ -55,9 +55,13 @@ CREATE TABLE IF NOT EXISTS profiles (
     id TEXT PRIMARY KEY,
     full_name TEXT,
     email TEXT UNIQUE,
+    password TEXT,
     username TEXT,
     avatar_url TEXT,
     role TEXT DEFAULT 'user',
+    is_confirmed BOOLEAN DEFAULT 0,
+    confirmation_token TEXT,
+    confirmed_at DATETIME,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

@@ -34,6 +34,14 @@ export async function onRequestGet(context) {
       destination.searchParams.set('id', product.id);
       for (const [key, value] of requestUrl.searchParams.entries()) {
         if (key.toLowerCase() === 'id') continue;
+        if (key === 's' && !destination.searchParams.has('src')) {
+          destination.searchParams.set('src', value);
+          continue;
+        }
+        if (key === 'd' && !destination.searchParams.has('src_detail')) {
+          destination.searchParams.set('src_detail', value);
+          continue;
+        }
         destination.searchParams.set(key, value);
       }
       return Response.redirect(destination.toString(), 302);
@@ -45,6 +53,14 @@ export async function onRequestGet(context) {
       destination.searchParams.set('coupon_id', coupon.id);
       for (const [key, value] of requestUrl.searchParams.entries()) {
         if (key.toLowerCase() === 'id') continue;
+        if (key === 's' && !destination.searchParams.has('src')) {
+          destination.searchParams.set('src', value);
+          continue;
+        }
+        if (key === 'd' && !destination.searchParams.has('src_detail')) {
+          destination.searchParams.set('src_detail', value);
+          continue;
+        }
         destination.searchParams.set(key, value);
       }
       return Response.redirect(destination.toString(), 302);
@@ -62,6 +78,17 @@ export async function onRequestGet(context) {
       destination.searchParams.set('id', shortMatch.id);
       for (const [key, value] of requestUrl.searchParams.entries()) {
         if (key.toLowerCase() === 'id') continue;
+        
+        // Map short tracking params back to long ones for the final redirect API
+        if (key === 's' && !destination.searchParams.has('src')) {
+          destination.searchParams.set('src', value);
+          continue;
+        }
+        if (key === 'd' && !destination.searchParams.has('src_detail')) {
+          destination.searchParams.set('src_detail', value);
+          continue;
+        }
+
         destination.searchParams.set(key, value);
       }
       if (sourceFromPath && !destination.searchParams.get('src')) {

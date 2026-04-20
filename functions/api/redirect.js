@@ -126,8 +126,8 @@ function normalizeSourceToken(value, fallback = 'site') {
 }
 
 function resolveConversionSource(requestUrl) {
-  const srcRaw = String(requestUrl.searchParams.get('src') || '').toLowerCase().trim();
-  const srcDetailRaw = String(requestUrl.searchParams.get('src_detail') || '').trim();
+  const srcRaw = String(requestUrl.searchParams.get('src') || requestUrl.searchParams.get('s') || '').toLowerCase().trim();
+  const srcDetailRaw = String(requestUrl.searchParams.get('src_detail') || requestUrl.searchParams.get('d') || '').trim();
 
   let base = 'site';
   if (srcRaw === 'wa' || srcRaw === 'whatsapp') base = 'whatsapp';

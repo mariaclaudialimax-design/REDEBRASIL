@@ -9,7 +9,7 @@ const fetcher = async (url: string) => {
 };
 
 interface BannerRendererProps {
-  position: 'home_top' | 'hero_feature' | 'feed_inline' | 'sidebar' | 'mobile_bottom';
+  position: 'home_top' | 'hero_feature' | 'feed_inline' | 'sidebar' | 'mobile_bottom' | 'mobile_hero_bottom';
   className?: string;
   index?: number;
 }

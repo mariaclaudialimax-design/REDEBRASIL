@@ -2,6 +2,12 @@
 const AUTH_STORAGE_KEY = 'cf-worker-auth';
 const AUTH_LAST_LOGIN_KEY = 'cf-worker-auth-last-login-at';
 
+const listeners = new Set<(event: string, session: any) => void>();
+
+function notifyListeners(event: string, session: any) {
+  listeners.forEach((cb) => cb(event, session));
+}
+
 function readSession() {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
@@ -16,6 +22,7 @@ function readSession() {
 function writeSession(session: any) {
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
   localStorage.setItem(AUTH_LAST_LOGIN_KEY, new Date().toISOString());
+  notifyListeners('SIGNED_IN', session);
 }
 
 export const auth = {
@@ -59,11 +66,14 @@ export const auth = {
   async signOut() {
     localStorage.removeItem(AUTH_STORAGE_KEY);
     localStorage.removeItem(AUTH_LAST_LOGIN_KEY);
+    notifyListeners('SIGNED_OUT', null);
     return { error: null };
   },
-  onAuthStateChange(cb: any) {
+  onAuthStateChange(cb: (event: string, session: any) => void) {
     const session = readSession();
-    if (session) setTimeout(() => cb('SIGNED_IN', session), 0);
+    if (session) setTimeout(() => cb('INITIAL_SESSION', session), 0);
+
+    listeners.add(cb);
 
     const onStorage = (event: StorageEvent) => {
       if (event.key !== AUTH_STORAGE_KEY) return;
@@ -75,7 +85,10 @@ export const auth = {
     return {
       data: {
         subscription: {
-          unsubscribe: () => window.removeEventListener('storage', onStorage),
+          unsubscribe: () => {
+            listeners.delete(cb);
+            window.removeEventListener('storage', onStorage);
+          },
         },
       },
     };

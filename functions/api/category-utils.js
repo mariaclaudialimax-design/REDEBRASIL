@@ -1,60 +1,60 @@
 export const CATEGORY_OPTIONS = [
-  'Eletrônicos',
-  'Casa e Decoração',
-  'Moda e Acessórios',
-  'Beleza e Saúde',
+  'EletrÃ´nicos',
+  'Casa e DecoraÃ§Ã£o',
+  'Moda e AcessÃ³rios',
+  'Beleza e SaÃºde',
   'Brinquedos e Hobbies',
   'Esportes e Lazer',
   'Automotivo',
-  'Bebês',
+  'BebÃªs',
   'Pet',
   'Pesca',
   'Alimentos e Bebidas',
 ];
 
-export const CATEGORY_DEFAULT = 'Eletrônicos';
+export const CATEGORY_DEFAULT = 'EletrÃ´nicos';
 export const CATEGORY_PROMPT = CATEGORY_OPTIONS.join('|');
 
-const SOURCE_REQUIRES_INFERENCE = new Set(['Pet', 'Bebês', 'Pesca']);
+const SOURCE_REQUIRES_INFERENCE = new Set(['Pet', 'BebÃªs', 'Pesca']);
 
 const CATEGORY_ALIASES = new Map([
-  ['eletronicos', 'Eletrônicos'],
-  ['eletronico', 'Eletrônicos'],
-  ['electronicos', 'Eletrônicos'],
-  ['eletrônicos', 'Eletrônicos'],
-  ['casa', 'Casa e Decoração'],
-  ['casa e decoracao', 'Casa e Decoração'],
-  ['casa e decoração', 'Casa e Decoração'],
-  ['decoracao', 'Casa e Decoração'],
-  ['decoração', 'Casa e Decoração'],
-  ['moda', 'Moda e Acessórios'],
-  ['moda e acessorios', 'Moda e Acessórios'],
-  ['moda e acessórios', 'Moda e Acessórios'],
-  ['beleza', 'Beleza e Saúde'],
-  ['beleza e saude', 'Beleza e Saúde'],
-  ['beleza e saúde', 'Beleza e Saúde'],
+  ['eletronicos', 'EletrÃ´nicos'],
+  ['eletronico', 'EletrÃ´nicos'],
+  ['electronicos', 'EletrÃ´nicos'],
+  ['eletrï¿½nicos', 'EletrÃ´nicos'],
+  ['casa', 'Casa e DecoraÃ§Ã£o'],
+  ['casa e decoracao', 'Casa e DecoraÃ§Ã£o'],
+  ['casa e decoraï¿½ï¿½o', 'Casa e DecoraÃ§Ã£o'],
+  ['decoracao', 'Casa e DecoraÃ§Ã£o'],
+  ['decoraï¿½ï¿½o', 'Casa e DecoraÃ§Ã£o'],
+  ['moda', 'Moda e AcessÃ³rios'],
+  ['moda e acessorios', 'Moda e AcessÃ³rios'],
+  ['moda e acessï¿½rios', 'Moda e AcessÃ³rios'],
+  ['beleza', 'Beleza e SaÃºde'],
+  ['beleza e saude', 'Beleza e SaÃºde'],
+  ['beleza e saï¿½de', 'Beleza e SaÃºde'],
   ['brinquedos', 'Brinquedos e Hobbies'],
   ['brinquedos e hobbies', 'Brinquedos e Hobbies'],
   ['esportes', 'Esportes e Lazer'],
   ['esportes e lazer', 'Esportes e Lazer'],
   ['automotivo', 'Automotivo'],
-  ['bebes', 'Bebês'],
-  ['bebês', 'Bebês'],
+  ['bebes', 'BebÃªs'],
+  ['bebï¿½s', 'BebÃªs'],
   ['pet', 'Pet'],
   ['pesca', 'Pesca'],
   ['alimentos', 'Alimentos e Bebidas'],
   ['alimentos e bebidas', 'Alimentos e Bebidas'],
   ['geral', null],
-  ['eletra nicos', 'Eletrônicos'],
-  ['casa e decoraa a o', 'Casa e Decoração'],
-  ['moda e acessa rios', 'Moda e Acessórios'],
-  ['beleza e saa de', 'Beleza e Saúde'],
-  ['beba s', 'Bebês'],
+  ['eletra nicos', 'EletrÃ´nicos'],
+  ['casa e decoraa a o', 'Casa e DecoraÃ§Ã£o'],
+  ['moda e acessa rios', 'Moda e AcessÃ³rios'],
+  ['beleza e saa de', 'Beleza e SaÃºde'],
+  ['beba s', 'BebÃªs'],
 ]);
 
 const CATEGORY_RULES = [
   {
-    category: 'Eletrônicos',
+    category: 'EletrÃ´nicos',
     terms: [
       'celular', 'smartphone', 'iphone', 'android', 'tablet', 'notebook', 'laptop',
       'tv', 'televis', 'monitor', 'fone', 'headphone', 'earbud', 'bluetooth',
@@ -67,7 +67,7 @@ const CATEGORY_RULES = [
     ],
   },
   {
-    category: 'Casa e Decoração',
+    category: 'Casa e DecoraÃ§Ã£o',
     terms: [
       'casa', 'cozinha', 'decor', 'decoracao', 'quarto', 'banheiro', 'lavabo',
       'organizador', 'utensilio', 'utensilios', 'mesa', 'cadeira', 'cortina', 'tapete',
@@ -80,7 +80,7 @@ const CATEGORY_RULES = [
     ],
   },
   {
-    category: 'Moda e Acessórios',
+    category: 'Moda e AcessÃ³rios',
     terms: [
       'camiseta', 'camisa', 'vestido', 'calca', 'short', 'saia', 'blusa', 'mochila',
       'bolsa', 'sapato', 'tenis', 'roupa', 'moda', 'acessorio', 'oculos', 'joia', 'cropped',
@@ -89,7 +89,7 @@ const CATEGORY_RULES = [
     ],
   },
   {
-    category: 'Beleza e Saúde',
+    category: 'Beleza e SaÃºde',
     terms: [
       'beleza', 'saude', 'skincare', 'pele', 'cabelo', 'shampoo', 'condicionador',
       'perfume', 'maquiagem', 'creme', 'protetor solar', 'barba', 'escova', 'hidrat',
@@ -128,7 +128,7 @@ const CATEGORY_RULES = [
     ],
   },
   {
-    category: 'Bebês',
+    category: 'BebÃªs',
     terms: [
       'bebe', 'infantil', 'fralda', 'mamadeira', 'chupeta', 'berco', 'carrinho de bebe',
       'recem nascido', 'bebe conforto', 'cadeira de alimentacao', 'cadeirinha para auto',
@@ -163,7 +163,7 @@ const CATEGORY_RULES = [
 
 const PRIORITY_CATEGORY_PATTERNS = [
   {
-    category: 'Moda e Acessórios',
+    category: 'Moda e AcessÃ³rios',
     patterns: [
       /\bmochila\b/i,
       /\bmochila escolar\b/i,
@@ -193,7 +193,7 @@ const PRIORITY_CATEGORY_PATTERNS = [
     ],
   },
   {
-    category: 'Casa e Decoração',
+    category: 'Casa e DecoraÃ§Ã£o',
     patterns: [
       /\bpote[s]?\s+hermetic/i,
       /\bporta[\s-]?tempero[s]?\b/i,
@@ -213,7 +213,7 @@ const PRIORITY_CATEGORY_PATTERNS = [
     ],
   },
   {
-    category: 'Beleza e Saúde',
+    category: 'Beleza e SaÃºde',
     patterns: [
       /\bperfume\b/i,
       /\bbody splash\b/i,
@@ -242,14 +242,14 @@ const PRIORITY_CATEGORY_PATTERNS = [
     ],
   },
   {
-    category: 'Bebês',
+    category: 'BebÃªs',
     patterns: [
-      /\bbeb[eê] conforto\b/i,
-      /\bcarrinho de beb[eê]\b/i,
-      /\bcadeira de alimenta[cç][aã]o\b/i,
+      /\bbeb[eï¿½] conforto\b/i,
+      /\bcarrinho de beb[eï¿½]\b/i,
+      /\bcadeira de alimenta[cï¿½][aï¿½]o\b/i,
       /\bcadeirinha para auto\b/i,
-      /\bbanheira de beb[eê]\b/i,
-      /\brec[eé]m nascido\b/i,
+      /\bbanheira de beb[eï¿½]\b/i,
+      /\brec[eï¿½]m nascido\b/i,
     ],
   },
 ];

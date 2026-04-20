@@ -58,6 +58,17 @@ export function Navbar({ onSearch, searchQuery = '' }: NavbarProps) {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (isMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isMenuOpen]);
+
   return (
     <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
       <div className="max-w-[1440px] mx-auto px-4 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-4 md:gap-8">
@@ -205,8 +216,8 @@ export function Navbar({ onSearch, searchQuery = '' }: NavbarProps) {
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 h-full w-full max-w-[340px] bg-white z-[110] shadow-2xl flex flex-col rounded-l-[32px] overflow-hidden"
+              transition={{ type: 'tween', duration: 0.3, ease: 'easeOut' }}
+              className="fixed right-0 top-0 h-full w-full max-w-[340px] bg-white z-[110] shadow-2xl flex flex-col rounded-l-[32px] overflow-hidden will-change-transform"
             >
               <div className="p-8 border-b border-gray-50 flex items-center justify-between">
                 <h2 className="text-lg font-extrabold text-gray-900">Sua Conta</h2>
@@ -224,7 +235,14 @@ export function Navbar({ onSearch, searchQuery = '' }: NavbarProps) {
                     )}
                   </div>
                   <div className="text-sm font-bold text-gray-900 mb-1">{user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Visitante'}</div>
-                  <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-6">Membro da Comunidade</div>
+                  {user ? (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[9px] font-black uppercase tracking-wider mb-6 border border-blue-100">
+                      <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse" />
+                      Membro VIP Elite
+                    </div>
+                  ) : (
+                    <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-6">Membro da Comunidade</div>
+                  )}
                   
                   {!user ? (
                     <button 
@@ -236,26 +254,28 @@ export function Navbar({ onSearch, searchQuery = '' }: NavbarProps) {
                   ) : (
                     <button 
                       onClick={async () => { await auth.signOut(); setIsMenuOpen(false); navigate('/'); }}
-                      className="flex items-center justify-center gap-2 w-full text-xs font-bold text-red-500"
+                      className="flex items-center justify-center gap-2 w-full text-xs font-bold text-red-500 hover:text-red-600 transition-colors"
                     >
                       <LogOut size={14} /> Sair da conta
                     </button>
                   )}
                 </div>
 
-                {/* MENU LINKS */}
-                <div className="space-y-2">
-                  <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Atalhos Úteis</h3>
-                  <button onClick={() => { setIsMenuOpen(false); navigate('/cupons'); }} className="flex items-center gap-4 w-full p-4 rounded-2xl hover:bg-gray-50 transition-colors text-gray-700 font-bold text-sm">
-                    <Bookmark size={20} className="text-blue-500" /> Meus Cupons
-                  </button>
-                  <button onClick={() => { setIsMenuOpen(false); navigate('/favoritos'); }} className="flex items-center gap-4 w-full p-4 rounded-2xl hover:bg-gray-50 transition-colors text-gray-700 font-bold text-sm">
-                    <Heart size={20} className="text-red-500" /> Meus Favoritos
-                  </button>
-                  <button onClick={() => { setIsMenuOpen(false); void openWhatsappGroupDirect(); }} className="flex items-center gap-4 w-full p-4 rounded-2xl hover:bg-gray-50 transition-colors text-gray-700 font-bold text-sm">
-                    <MessageCircle size={20} className="text-emerald-500" /> Grupo do WhatsApp
-                  </button>
-                </div>
+                {/* MENU LINKS (EXCLUSIVE TO LOGGED USERS) */}
+                {user && (
+                  <div className="space-y-2">
+                    <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Área do Membro VIP</h3>
+                    <button onClick={() => { setIsMenuOpen(false); navigate('/cupons'); }} className="flex items-center gap-4 w-full p-4 rounded-2xl hover:bg-gray-50 transition-colors text-gray-700 font-bold text-sm">
+                      <Bookmark size={20} className="text-blue-500" /> Meus Cupons
+                    </button>
+                    <button onClick={() => { setIsMenuOpen(false); navigate('/favoritos'); }} className="flex items-center gap-4 w-full p-4 rounded-2xl hover:bg-gray-50 transition-colors text-gray-700 font-bold text-sm">
+                      <Heart size={20} className="text-red-500" /> Meus Favoritos
+                    </button>
+                    <button onClick={() => { setIsMenuOpen(false); void openWhatsappGroupDirect(); }} className="flex items-center gap-4 w-full p-4 rounded-2xl hover:bg-gray-50 transition-colors text-gray-700 font-bold text-sm">
+                      <MessageCircle size={20} className="text-emerald-500" /> Grupo do WhatsApp VIP
+                    </button>
+                  </div>
+                )}
               </div>
             </motion.div>
           </>

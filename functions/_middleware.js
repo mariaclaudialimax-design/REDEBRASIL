@@ -123,7 +123,7 @@ function buildProductSeoPayload(product, origin) {
   const oldPrice = Number(product.old_price || 0);
   const discount = oldPrice > price && price > 0 ? Math.round((1 - price / oldPrice) * 100) : 0;
   const priceText = price > 0 ? price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : null;
-  const canonicalUrl = `${origin}/${product.slug || product.id}`;
+  const canonicalUrl = `${origin}/${product.slug || product.id}/`;
   const imageUrl = absoluteUrl(product.image_url, origin);
   const storeName = titleCaseStore(product.platform);
   const cleanDbDescription = cleanProductDescription(product.description);
@@ -178,7 +178,7 @@ function buildProductSeoPayload(product, origin) {
 
 function buildCouponSeoPayload(coupon, origin, couponSlug) {
   const slug = couponSlug || buildCouponSlug(coupon);
-  const canonicalUrl = `${origin}/cupons/${slug}`;
+  const canonicalUrl = `${origin}/cupons/${slug}/`;
   const storeName = titleCaseStore(coupon.store || coupon.platform);
   const title = String(coupon.seo_title || buildCouponSeoTitle(coupon)).trim();
   const cleanDescription = cleanCouponDescription(coupon.description);
@@ -261,7 +261,7 @@ function buildCategorySeoPayload(slug, origin) {
   const cat = CATEGORY_MAP[slug] || { name: slug.charAt(0).toUpperCase() + slug.slice(1), desc: 'Confira as melhores ofertas nesta categoria na Rede Brasil.' };
   const title = `${cat.name} em Oferta | Rede Brasil Ofertas`;
   const description = cat.desc;
-  const canonicalUrl = `${origin}/categoria/${slug}`;
+  const canonicalUrl = `${origin}/categoria/${slug}/`;
 
   const jsonLd = {
     '@context': 'https://schema.org',

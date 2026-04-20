@@ -1,0 +1,10 @@
+UPDATE products SET image_url = 'https://a-static.mlcdn.com.br/800x600/notebook-samsung-galaxy-book4-pro-intel-core-ultra-7-16gb-ram-ssd-512gb-14-windows-11/magazineluiza/238406800/ff7740c5aa2db691d507efa111764e46.jpg' WHERE id = 'b79de80e-2236-456f-9b4a-61394fc01167';
+UPDATE products SET image_url = 'https://a-static.mlcdn.com.br/800x600/notebook-samsung-galaxy-book2-intel-core-i5-8gb-256-gb-ssd-tela-15-6-windows-11-home/carrefouroficial/900010441/e45d921721613aedb376be7491eeeb0f.jpg' WHERE id = '0bbba874-c1bf-4f7f-b095-af4efce12aa1';
+UPDATE products SET image_url = 'https://a-static.mlcdn.com.br/800x600/notebook-samsung-galaxy-book4-intel-core-i5-8gb-ram-ssd-256gb-156-full-hd-windows-11-np750xgj-kg4b/magazineluiza/cddf5dk19g/694c9f13880628e9f506829792070c79.jpg' WHERE id = '74b4f6fa-89b7-4ec4-b72d-d8d5e47f051b';
+UPDATE products SET image_url = 'https://m.media-amazon.com/images/I/71Xm06fS-vL._AC_SL1500_.jpg' WHERE name LIKE '%HW-Q600F%';
+UPDATE products SET image_url = 'https://a-static.mlcdn.com.br/800x600/soundbar-serie-q-hw-q800f-5-1-2-canais-subwoofer-2025-samsung/magazineredebrasiloferta/ehb3jd17k7/8991269389c0378036577889e4726487.jpg' WHERE name LIKE '%HW-Q800F%';
+UPDATE products SET image_url = 'https://m.media-amazon.com/images/I/61Nl5z8Z4aL._AC_SL1500_.jpg' WHERE name LIKE '%HW-Q930F%';
+UPDATE products SET image_url = 'https://m.media-amazon.com/images/I/81vIu0zWq-L._AC_SL1500_.jpg' WHERE name LIKE '%OLED 4K S85F%';
+UPDATE products SET image_url = 'https://a-static.mlcdn.com.br/800x600/smart-tv-samsung-qled-55-4k-comando-de-voz-qn55qef1agxzd/magazineredebrasiloferta/hakbkehee7/9e2f4955c464c241774e147171d17d0c.jpg' WHERE name LIKE '%QLED ULTRA 4K QEF1%';
+UPDATE products SET image_url = 'https://m.media-amazon.com/images/I/81qU-K6X0eL._AC_SL1500_.jpg' WHERE name LIKE '%U8500F%';
+UPDATE products SET image_url = 'https://m.media-amazon.com/images/I/71m4-Vv0+yL._AC_SL1500_.jpg' WHERE name LIKE '%U8100F%';

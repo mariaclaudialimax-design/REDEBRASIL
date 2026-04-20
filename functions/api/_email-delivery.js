@@ -76,6 +76,39 @@ export async function sendNewsletterConfirmationEmail(env, request, audience) {
   });
 }
 
+export async function sendAccountConfirmationEmail(env, request, user) {
+  const baseUrl = getBaseUrl(request, env);
+  const fullName = escapeHtml(user.full_name || user.email.split('@')[0]);
+  const confirmUrl = `${baseUrl}/api/auth/confirm?token=${encodeURIComponent(user.confirmation_token)}`;
+
+  return sendResendEmail(env, {
+    to: user.email,
+    subject: 'Confirme sua conta na Rede Brasil Ofertas',
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a">
+        <h1 style="font-size:24px;margin:0 0 12px">Falta pouco!</h1>
+        <p style="font-size:15px;line-height:1.6;margin:0 0 16px">Olá, ${fullName}.</p>
+        <p style="font-size:15px;line-height:1.6;margin:0 0 24px">
+          Obrigado por se cadastrar na Rede Brasil. Para ativar sua conta e começar a aproveitar todas as ofertas e favoritos, confirme seu e-mail clicando no botão abaixo:
+        </p>
+        <a href="${confirmUrl}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:700">
+          Ativar minha conta
+        </a>
+        <p style="font-size:13px;line-height:1.6;margin:24px 0 0;color:#64748b">
+          Se você não criou esta conta, basta ignorar este e-mail.
+        </p>
+      </div>
+    `,
+    text: [
+      'Ative sua conta na Rede Brasil Ofertas',
+      '',
+      `Acesse este link para confirmar seu e-mail: ${confirmUrl}`,
+      '',
+      'Se você não criou esta conta, basta ignorar este e-mail.',
+    ].join('\n'),
+  });
+}
+
 export async function sendOnboardingEmail(env, audience, variant = 'welcome') {
   const fullName = escapeHtml(audience.full_name || audience.email.split('@')[0]);
 
