@@ -1,0 +1,1 @@
+SELECT id, name, image_url, platform FROM products WHERE name LIKE '%TCL 50P635%' OR name LIKE '%A315-510P-34XC%' OR name LIKE '%TCL 55P635%' OR name LIKE '%Galaxy Book4%' OR name LIKE '%A515-57-55B8%' LIMIT 10;

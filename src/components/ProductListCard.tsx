@@ -46,6 +46,12 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
             alt={product.name}
             className="h-full w-full object-contain transition-transform duration-700 group-hover:scale-110"
             loading={prioritizeImage ? 'eager' : 'lazy'}
+            onError={(e) => {
+              const target = e.target as HTMLImageElement;
+              if (target.src !== fallbackImage) {
+                target.src = fallbackImage;
+              }
+            }}
           />
         </Link>
 

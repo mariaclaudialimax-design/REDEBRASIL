@@ -1,1 +1,1 @@
-npx wrangler d1 execute redebrasil-db --command "SELECT name FROM products WHERE category = 'Eletrônicos' AND quality_tier = 'premium' LIMIT 10;" --remote
+npx wrangler d1 execute redebrasil-db --command "SELECT name, image_url, platform FROM products WHERE name LIKE '%%TCL 50P635%%' AND image_url LIKE '%%mlcdn.com.br%%';" --remote --json

@@ -244,6 +244,13 @@ export function ProductDetail() {
                src={resolveImageUrl(product.image_url)} 
                alt={product.name} 
                className="h-[280px] sm:h-[500px] w-full object-contain hover:scale-110 transition-transform duration-500" 
+               onError={(e) => {
+                 const target = e.target as HTMLImageElement;
+                 const fallback = 'https://images.unsplash.com/photo-1542831371-29b0f74f9713?q=80&w=500&auto=format&fit=crop';
+                 if (target.src !== fallback) {
+                   target.src = fallback;
+                 }
+               }}
              />
           </div>
 
