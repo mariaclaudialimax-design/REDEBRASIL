@@ -140,7 +140,7 @@ function isOfferFriendlyPrice(item, maxPrice) {
 export async function getPersonalizedFeed(env, visitorId) {
     const kv = env.CACHE_KV;
     const cacheVersion = await getProductsCacheVersion(env);
-    const cacheKey = `feed:v12:balanced:snapshot:${cacheVersion}`;
+    const cacheKey = `feed:v13:balanced:snapshot:${cacheVersion}`;
     
     let balanced = null;
     if (kv) {
@@ -192,23 +192,38 @@ export async function getPersonalizedFeed(env, visitorId) {
             for (const key of platformOrder) {
                 const bucket = buckets.get(key) || [];
                 bucket.sort((a, b) => {
-                    // 1. Highest priority: Premium Tier
-                    const tierScores = { premium: 1000, ok: 100, fallback: 0 };
-                    const tierA = (tierScores[a.quality_tier] || 0) + (isFamousBrand(a.name) ? 500 : 0);
-                    const tierB = (tierScores[b.quality_tier] || 0) + (isFamousBrand(b.name) ? 500 : 0);
-                    if (tierA !== tierB) return tierB - tierA;
-
-                    // 2. Score from stats
-                    const scoreA = Number(scoreMap.get(a.id)?.score || 0);
-                    const scoreB = Number(scoreMap.get(b.id)?.score || 0);
-                    if (scoreA !== scoreB) return scoreB - scoreA;
+                    // 1. Highest priority: Premium Tier + Famous Brands
+                    const tierScores = { premium: 2000, ok: 100, fallback: 0 };
                     
-                    // 3. Price friendly check
+                    // Strong boost for famous brands
+                    const brandBoost = isFamousBrand(a.name) ? 1000 : 0;
+                    const brandBoostB = isFamousBrand(b.name) ? 1000 : 0;
+                    
+                    // Penalty for generic products that user hates in hero
+                    const genericPenalty = /suporte|capa|pelicula|cabo|carregador|fone de ouvido/i.test(a.name) ? -1500 : 0;
+                    const genericPenaltyB = /suporte|capa|pelicula|cabo|carregador|fone de ouvido/i.test(b.name) ? -1500 : 0;
+                    
+                    // 2. Short title bonus (User wants shorter titles for better UI)
+                    // Products with titles < 60 chars get a bonus
+                    const titleBonus = a.name.length < 60 ? 500 : (a.name.length < 90 ? 200 : 0);
+                    const titleBonusB = b.name.length < 60 ? 500 : (b.name.length < 90 ? 200 : 0);
+
+                    const scoreA = (tierScores[a.quality_tier] || 0) + brandBoost + genericPenalty + titleBonus;
+                    const scoreB = (tierScores[b.quality_tier] || 0) + brandBoostB + genericPenaltyB + titleBonusB;
+
+                    if (scoreA !== scoreB) return scoreB - scoreA;
+
+                    // 3. Stats from DB
+                    const dbScoreA = Number(scoreMap.get(a.id)?.score || 0);
+                    const dbScoreB = Number(scoreMap.get(b.id)?.score || 0);
+                    if (dbScoreA !== dbScoreB) return dbScoreB - dbScoreA;
+                    
+                    // 4. Price friendly check
                     const offerA = isOfferFriendlyPrice(a, homeMaxPrice) ? 1 : 0;
                     const offerB = isOfferFriendlyPrice(b, homeMaxPrice) ? 1 : 0;
                     if (offerA !== offerB) return offerB - offerA;
 
-                    // 4. Recency
+                    // 5. Recency
                     const createdA = toTimestamp(a?.created_at);
                     const createdB = toTimestamp(b?.created_at);
                     if (createdA !== createdB) return createdB - createdA;
