@@ -137,6 +137,71 @@ function isOfferFriendlyPrice(item, maxPrice) {
     return price > 0 && price <= maxPrice;
 }
 
+async function buildBalancedFeed(env, snapshot) {
+    const buckets = new Map();
+    const platformOrder = [];
+    
+    const scoreMap = await getProductsScoreMap(env);
+    for (const item of snapshot) {
+        const p = String(item.platform || 'Other').trim().toLowerCase();
+        if (!buckets.has(p)) {
+            buckets.set(p, []);
+            platformOrder.push(p);
+        }
+        buckets.get(p).push(item);
+    }
+
+    const homeMaxPrice = Math.max(50, toFiniteNumber(env?.HOME_MAX_PRICE, 3999));
+
+    for (const key of platformOrder) {
+        const bucket = buckets.get(key) || [];
+        bucket.sort((a, b) => {
+            const tierScores = { premium: 2000, ok: 100, fallback: 0 };
+            const brandBoost = isFamousBrand(a.name) ? 1000 : 0;
+            const brandBoostB = isFamousBrand(b.name) ? 1000 : 0;
+            const genericPenalty = /suporte|capa|pelicula|cabo|carregador|fone de ouvido/i.test(a.name) ? -1500 : 0;
+            const genericPenaltyB = /suporte|capa|pelicula|cabo|carregador|fone de ouvido/i.test(b.name) ? -1500 : 0;
+            const titleBonus = a.name.length < 60 ? 500 : (a.name.length < 90 ? 200 : 0);
+            const titleBonusB = b.name.length < 60 ? 500 : (b.name.length < 90 ? 200 : 0);
+
+            const scoreA = (tierScores[a.quality_tier] || 0) + brandBoost + genericPenalty + titleBonus;
+            const scoreB = (tierScores[b.quality_tier] || 0) + brandBoostB + genericPenaltyB + titleBonusB;
+
+            if (scoreA !== scoreB) return scoreB - scoreA;
+            const dbScoreA = Number(scoreMap.get(a.id)?.score || 0);
+            const dbScoreB = Number(scoreMap.get(b.id)?.score || 0);
+            if (dbScoreA !== dbScoreB) return dbScoreB - dbScoreA;
+            const offerA = isOfferFriendlyPrice(a, homeMaxPrice) ? 1 : 0;
+            const offerB = isOfferFriendlyPrice(b, homeMaxPrice) ? 1 : 0;
+            if (offerA !== offerB) return offerB - offerA;
+            const createdA = toTimestamp(a?.created_at);
+            const createdB = toTimestamp(b?.created_at);
+            if (createdA !== createdB) return createdB - createdA;
+            return toFiniteNumber(a?.price, Number.MAX_SAFE_INTEGER) - toFiniteNumber(b?.price, Number.MAX_SAFE_INTEGER);
+        });
+        buckets.set(key, bucket);
+    }
+
+    let balanced = [];
+    const maxItems = 120;
+    while (balanced.length < maxItems && platformOrder.some(p => buckets.get(p).length > 0)) {
+        for (const p of platformOrder) {
+            const bucket = buckets.get(p);
+            if (bucket.length > 0) {
+                balanced.push(bucket.shift());
+                if (balanced.length >= maxItems) break;
+            }
+        }
+    }
+
+    if (balanced.length > 1) {
+        const slot = Math.floor(Date.now() / (15 * 60 * 1000));
+        const offset = slot % balanced.length;
+        balanced = balanced.slice(offset).concat(balanced.slice(0, offset));
+    }
+    return balanced.map(compactProduct);
+}
+
 export async function getPersonalizedFeed(env, visitorId) {
     const kv = env.CACHE_KV;
     const cacheVersion = await getProductsCacheVersion(env);
@@ -167,93 +232,33 @@ export async function getPersonalizedFeed(env, visitorId) {
             `).all();
             balanced = (results || []).map(compactProduct);
         } else {
-            const { items: healedSnapshot, changed: snapshotChanged } = await reconcileSnapshotWithD1(env, snapshot, 700);
-            const safeSnapshot = Array.isArray(healedSnapshot) ? healedSnapshot : snapshot;
-            if (snapshotChanged && kv && safeSnapshot.length > 0) {
-                await writeProductsSnapshot(env, safeSnapshot).catch(() => 0);
-            }
-
-            // BALANCE BY PLATFORM: Group by platform and rotate
-            const buckets = new Map();
-            const platformOrder = [];
+            // DEFER RECONCILIATION: Return snapshot immediately and update it in background
+            // This is the CRITICAL fix for the "slow first load"
+            balanced = snapshot.slice(0, 300).map(compactProduct);
             
-            const scoreMap = await getProductsScoreMap(env);
-            for (const item of safeSnapshot) {
-                const p = String(item.platform || 'Other').trim().toLowerCase();
-                if (!buckets.has(p)) {
-                    buckets.set(p, []);
-                    platformOrder.push(p);
-                }
-                buckets.get(p).push(item);
-            }
+            // BACKGROUND TASK: Refresh the feed and cache it properly
+            if (typeof env.waitUntil === 'function') {
+                env.waitUntil((async () => {
+                    try {
+                        const { items: healedSnapshot, changed: snapshotChanged } = await reconcileSnapshotWithD1(env, snapshot, 500);
+                        const safeSnapshot = Array.isArray(healedSnapshot) ? healedSnapshot : snapshot;
+                        
+                        if (snapshotChanged && kv && safeSnapshot.length > 0) {
+                            await writeProductsSnapshot(env, safeSnapshot).catch(() => 0);
+                        }
 
-            const homeMaxPrice = Math.max(50, toFiniteNumber(env?.HOME_MAX_PRICE, 3999));
-
-            for (const key of platformOrder) {
-                const bucket = buckets.get(key) || [];
-                bucket.sort((a, b) => {
-                    // 1. Highest priority: Premium Tier + Famous Brands
-                    const tierScores = { premium: 2000, ok: 100, fallback: 0 };
-                    
-                    // Strong boost for famous brands
-                    const brandBoost = isFamousBrand(a.name) ? 1000 : 0;
-                    const brandBoostB = isFamousBrand(b.name) ? 1000 : 0;
-                    
-                    // Penalty for generic products that user hates in hero
-                    const genericPenalty = /suporte|capa|pelicula|cabo|carregador|fone de ouvido/i.test(a.name) ? -1500 : 0;
-                    const genericPenaltyB = /suporte|capa|pelicula|cabo|carregador|fone de ouvido/i.test(b.name) ? -1500 : 0;
-                    
-                    // 2. Short title bonus (User wants shorter titles for better UI)
-                    // Products with titles < 60 chars get a bonus
-                    const titleBonus = a.name.length < 60 ? 500 : (a.name.length < 90 ? 200 : 0);
-                    const titleBonusB = b.name.length < 60 ? 500 : (b.name.length < 90 ? 200 : 0);
-
-                    const scoreA = (tierScores[a.quality_tier] || 0) + brandBoost + genericPenalty + titleBonus;
-                    const scoreB = (tierScores[b.quality_tier] || 0) + brandBoostB + genericPenaltyB + titleBonusB;
-
-                    if (scoreA !== scoreB) return scoreB - scoreA;
-
-                    // 3. Stats from DB
-                    const dbScoreA = Number(scoreMap.get(a.id)?.score || 0);
-                    const dbScoreB = Number(scoreMap.get(b.id)?.score || 0);
-                    if (dbScoreA !== dbScoreB) return dbScoreB - dbScoreA;
-                    
-                    // 4. Price friendly check
-                    const offerA = isOfferFriendlyPrice(a, homeMaxPrice) ? 1 : 0;
-                    const offerB = isOfferFriendlyPrice(b, homeMaxPrice) ? 1 : 0;
-                    if (offerA !== offerB) return offerB - offerA;
-
-                    // 5. Recency
-                    const createdA = toTimestamp(a?.created_at);
-                    const createdB = toTimestamp(b?.created_at);
-                    if (createdA !== createdB) return createdB - createdA;
-
-                    return toFiniteNumber(a?.price, Number.MAX_SAFE_INTEGER) - toFiniteNumber(b?.price, Number.MAX_SAFE_INTEGER);
-                });
-                buckets.set(key, bucket);
-            }
-
-            balanced = [];
-            let i = 0;
-            const maxItems = 120;
-            
-            while (balanced.length < maxItems && platformOrder.some(p => buckets.get(p).length > 0)) {
-                for (const p of platformOrder) {
-                    const bucket = buckets.get(p);
-                    if (bucket.length > 0) {
-                        balanced.push(bucket.shift());
-                        if (balanced.length >= maxItems) break;
+                        // Re-calculate balanced feed and update KV
+                        const freshBalanced = await buildBalancedFeed(env, safeSnapshot);
+                        if (kv && freshBalanced.length > 0) {
+                            await kv.put(cacheKey, JSON.stringify(freshBalanced), { expirationTtl: 600 });
+                        }
+                    } catch (err) {
+                        console.error('[home-engine] background refresh failed:', err);
                     }
-                }
-            }
-
-            if (balanced.length > 1) {
-                // Small deterministic rotation so the home does not stay visually frozen.
-                const slot = Math.floor(Date.now() / (15 * 60 * 1000));
-                const offset = slot % balanced.length;
-                balanced = balanced.slice(offset).concat(balanced.slice(0, offset));
+                })());
             }
         }
+    }
 
         balanced = (balanced || []).map(compactProduct);
         

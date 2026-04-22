@@ -9,9 +9,9 @@ export async function onRequestGet(context) {
     const kv = env.CACHE_KV;
     let allowFullResponseCache = true;
 
-    if (visitorId && kv) {
-        // Only bypass shared cache when this visitor has explicit preference profile.
-        // This avoids slow first-load for most users while preserving personalization when it exists.
+    if (visitorId && kv && allowFullResponseCache) {
+        // Fast path: Check if user has explicit preferences. 
+        // If they don't, they get the shared high-performance cache.
         const hasPrefs = await kv.get(`user:prefs:${visitorId}`);
         allowFullResponseCache = !hasPrefs;
     }
@@ -27,7 +27,7 @@ export async function onRequestGet(context) {
             return new Response(cached, {
                 headers: { 
                     'Content-Type': 'application/json',
-                    'Cache-Control': 'public, max-age=60, s-maxage=600, stale-while-revalidate=1800',
+                    'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=7200',
                     'X-Cache': 'KV-HIT'
                 }
             });
@@ -70,7 +70,7 @@ export async function onRequestGet(context) {
         return new Response(json, {
             headers: { 
                 'Content-Type': 'application/json',
-                'Cache-Control': 'public, max-age=60, s-maxage=600, stale-while-revalidate=1800',
+                'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=7200',
                 'X-Cache': allowFullResponseCache ? 'KV-MISS' : 'BYPASS-PERSONALIZED'
             }
         });
