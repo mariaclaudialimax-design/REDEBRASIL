@@ -125,22 +125,40 @@ export const HomeEditorial = memo(function HomeEditorial({
   }, [products, searchQuery]);
 
   const eliteProducts = useMemo(() => {
-    const eliteBrands = ['samsung', 'apple', 'tcl', 'lg', 'sony', 'iphone', 'galaxy', 'macbook', 'dell', 'lenovo', 'philips'];
-    const eliteCategories = ['celular', 'smartphone', 'televisao', 'tv', 'notebook', 'laptop', 'tablet'];
+    const eliteBrands = ['samsung', 'apple', 'tcl', 'lg', 'sony', 'iphone', 'galaxy', 'macbook', 'dell', 'lenovo', 'philips', 'motorola', 'xiaomi', 'asus', 'acer', 'hp', 'playstation', 'xbox', 'nintendo'];
+    const eliteCategories = ['celular', 'smartphone', 'televisao', 'tv', 'notebook', 'laptop', 'tablet', 'console', 'videogame'];
+    const blacklistedTerms = ['suporte', 'capa', 'pelicula', 'cabo', 'carregador', 'fone de ouvido', 'adaptador', 'correia', 'extensor', 'suporte articulado', 'suporte automotivo', 'mesa', 'estante'];
     
-    // Prioritize products that match brands or categories
-    return [...visibleProducts].sort((a, b) => {
+    // HARD FILTER: Remove generic accessories and long titles from Hero eligibility
+    const eligible = visibleProducts.filter(p => {
+      const lowerName = p.name.toLowerCase();
+      
+      // 1. Must not contain blacklisted terms
+      const hasBlacklisted = blacklistedTerms.some(term => lowerName.includes(term));
+      if (hasBlacklisted) return false;
+      
+      // 2. Title must not be too long (User wants short titles for UI)
+      if (p.name.length > 95) return false;
+      
+      return true;
+    });
+
+    // Sort eligible products by "Eliteness" (Brand match + Short Title)
+    return [...eligible].sort((a, b) => {
       const nameA = a.name.toLowerCase();
       const nameB = b.name.toLowerCase();
       const catA = (a.category || '').toLowerCase();
       const catB = (b.category || '').toLowerCase();
       
-      const isEliteA = eliteBrands.some(brand => nameA.includes(brand)) || eliteCategories.some(cat => catA.includes(cat) || nameA.includes(cat));
-      const isEliteB = eliteBrands.some(brand => nameB.includes(brand)) || eliteCategories.some(cat => catB.includes(cat) || nameB.includes(cat));
+      const scoreA = (eliteBrands.some(brand => nameA.includes(brand)) ? 1000 : 0) + 
+                     (eliteCategories.some(cat => catA.includes(cat) || nameA.includes(cat)) ? 500 : 0) +
+                     (a.name.length < 60 ? 300 : 0);
       
-      if (isEliteA && !isEliteB) return -1;
-      if (!isEliteA && isEliteB) return 1;
-      return 0;
+      const scoreB = (eliteBrands.some(brand => nameB.includes(brand)) ? 1000 : 0) + 
+                     (eliteCategories.some(cat => catB.includes(cat) || nameB.includes(cat)) ? 500 : 0) +
+                     (b.name.length < 60 ? 300 : 0);
+      
+      return scoreB - scoreA;
     });
   }, [visibleProducts]);
 
