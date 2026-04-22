@@ -5,7 +5,7 @@ import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { PRODUCT_CATEGORIES, getCanonicalCategory, getCategoryDisplayDescription, getCategorySlug } from '@/src/lib/categories';
 import { getCategoryFaq, getCategoryGuides, getRelatedCategoryLinks } from '@/src/lib/organicSeo';
-import { ChevronRight, Loader2, Sparkles } from 'lucide-react';
+import { ChevronRight, Loader2, Sparkles, LayoutGrid } from 'lucide-react';
 
 function getDiscountPercent(product: Product) {
   const oldPrice = Number(product.old_price || 0);
@@ -117,15 +117,15 @@ export function CategoryPage() {
 
   if (!canonicalCategory) {
     return (
-      <div className="mx-auto max-w-[1400px] px-4 py-12 text-center">
-        <h1 className="text-2xl font-bold">Categoria nao encontrada</h1>
-        <Link to="/" className="text-blue-600 block mt-4">Voltar para a home</Link>
+      <div className="mx-auto max-w-[1280px] px-4 py-12 text-center">
+        <h1 className="text-2xl font-bold">Categoria não encontrada</h1>
+        <Link to="/" className="text-slate-900 font-bold block mt-4">Voltar para a home</Link>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-3 md:py-6 space-y-6">
+    <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-8 space-y-10">
       {seo && (
         <Helmet>
           <title>{seo.title}</title>
@@ -136,67 +136,52 @@ export function CategoryPage() {
           <meta property="og:description" content={seo.description} />
           <meta property="og:url" content={seo.canonicalUrl} />
           <meta property="og:type" content="website" />
-          <meta name="twitter:title" content={seo.title} />
-          <meta name="twitter:description" content={seo.description} />
           {schemas ? <script type="application/ld+json">{JSON.stringify(schemas.breadcrumbSchema)}</script> : null}
           {schemas ? <script type="application/ld+json">{JSON.stringify(schemas.itemListSchema)}</script> : null}
           {schemas?.faqSchema ? <script type="application/ld+json">{JSON.stringify(schemas.faqSchema)}</script> : null}
         </Helmet>
       )}
 
-      <nav className="text-xs font-semibold text-slate-500 flex items-center gap-2 overflow-hidden whitespace-nowrap">
-        <Link to="/" className="hover:text-slate-900 shrink-0">Home</Link>
-        <ChevronRight size={12} className="shrink-0" />
-        <span className="text-slate-800 truncate min-w-0">{canonicalCategory}</span>
-      </nav>
+      {/* Header / Intro Section */}
+      <div className="space-y-6">
+        <nav className="text-[10px] font-bold text-slate-400 flex items-center gap-2 uppercase tracking-widest">
+          <Link to="/" className="hover:text-slate-900 transition-colors">Home</Link>
+          <ChevronRight size={12} className="shrink-0" />
+          <span className="text-slate-900">{canonicalCategory}</span>
+        </nav>
 
-      <div className="ui-card p-4 md:p-6">
-        <div className="inline-flex items-center gap-2 rounded-md border border-[#dce8ff] bg-[#eff5ff] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-700">
-          <Sparkles size={12} /> Hub da categoria
-        </div>
-        <h1 className="display-hero mt-3 text-[1.75rem] text-slate-900 md:text-[2.75rem]">{canonicalCategory}</h1>
-        <p className="mt-2 max-w-3xl text-sm text-slate-600 font-medium">{getCategoryDisplayDescription(canonicalCategory)}</p>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">Produtos listados</div>
-            <div className="text-xl font-black text-slate-900 mt-1">{products.length}</div>
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-slate-50 border border-slate-100 rounded text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+            <LayoutGrid size={12} /> Categoria
           </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">Com desconto ativo</div>
-            <div className="text-xl font-black text-slate-900 mt-1">{highlights.withDiscount.length}</div>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">Guias rapidos</div>
-            <div className="text-xl font-black text-slate-900 mt-1">{guideIntents.length}</div>
-          </div>
+          <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">{canonicalCategory}</h1>
+          <p className="max-w-3xl text-sm md:text-base text-slate-500 font-medium leading-relaxed">
+            {getCategoryDisplayDescription(canonicalCategory)}
+          </p>
         </div>
 
-        {guideIntents.length > 0 && (
-          <div className="mt-5">
-            <h2 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Guias de compra desta categoria</h2>
-            <div className="flex flex-wrap gap-2">
-              {guideIntents.map((guide) => (
-                <Link
-                  key={guide.search}
-                  to={`/?search=${encodeURIComponent(guide.search)}`}
-                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  {guide.label}
-                </Link>
-              ))}
-            </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="p-4 bg-slate-50 rounded-lg border border-slate-100">
+            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Ofertas Hoje</div>
+            <div className="text-2xl font-black text-slate-900">{products.length}</div>
           </div>
-        )}
+          <div className="p-4 bg-slate-50 rounded-lg border border-slate-100">
+            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Maiores Descontos</div>
+            <div className="text-2xl font-black text-slate-900">{highlights.withDiscount.length}</div>
+          </div>
+        </div>
       </div>
 
-      <div className="mb-2 flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+      {/* Category Chips */}
+      <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar">
         {PRODUCT_CATEGORIES.map((c) => (
           <Link
             key={c}
             to={`/categoria/${getCategorySlug(c)}`}
-            className={`ui-chip shrink-0 px-4 py-2 text-[11px] font-black uppercase tracking-wider transition-all shadow-sm ${
-              c === canonicalCategory ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 hover:bg-slate-50'
+            className={`shrink-0 px-5 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all border ${
+              c === canonicalCategory 
+                ? 'bg-slate-900 text-white border-slate-900' 
+                : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'
             }`}
           >
             {c}
@@ -204,54 +189,64 @@ export function CategoryPage() {
         ))}
       </div>
 
+      {/* Main List */}
+      {loading ? (
+        <div className="py-24 flex flex-col items-center justify-center gap-4 text-slate-400">
+          <Loader2 className="animate-spin" size={32} />
+          <span className="text-xs font-bold uppercase tracking-widest">Buscando melhores preços...</span>
+        </div>
+      ) : products.length > 0 ? (
+        <div className="space-y-8">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+             <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Lista de Ofertas</h2>
+             <span className="text-[10px] font-bold text-slate-400">{products.length} ITENS</span>
+          </div>
+          <div className="flex flex-col gap-6">
+            {products.map((p) => <ProductListCard key={p.id} product={p} />)}
+          </div>
+          
+          {/* FAQ / Content Section */}
+          {faqItems.length > 0 && (
+            <div className="pt-16 space-y-8">
+              <h2 className="text-2xl font-bold text-slate-900">Perguntas Frequentes</h2>
+              <div className="grid gap-4">
+                {faqItems.map((item) => (
+                  <details key={item.question} className="group bg-slate-50 rounded-lg border border-slate-100 overflow-hidden">
+                    <summary className="p-5 cursor-pointer flex items-center justify-between text-sm font-bold text-slate-900 group-open:bg-white transition-colors">
+                      {item.question}
+                      <ChevronRight size={16} className="group-open:rotate-90 transition-transform" />
+                    </summary>
+                    <div className="p-5 pt-0 text-sm text-slate-600 leading-relaxed bg-white">
+                      {item.answer}
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="py-24 text-center space-y-4">
+          <h2 className="text-xl font-bold text-slate-900">Nenhuma oferta ativa no momento</h2>
+          <Link to="/" className="text-sm font-bold text-slate-500 hover:text-slate-900">Voltar para a página inicial</Link>
+        </div>
+      )}
+
+      {/* Related Content */}
       {relatedCategories.length > 0 && (
-        <div className="ui-card p-4">
-          <h2 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Categorias relacionadas</h2>
+        <div className="pt-12 border-t border-slate-100 space-y-4">
+          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Explorar Relacionados</h3>
           <div className="flex flex-wrap gap-2">
             {relatedCategories.map((related) => (
               <Link
                 key={related.href}
                 to={related.href}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="px-4 py-1.5 rounded-md border border-slate-200 text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition-colors"
               >
                 {related.label}
               </Link>
             ))}
           </div>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="py-20 flex items-center justify-center gap-3 text-slate-500 font-bold">
-          <Loader2 className="animate-spin" size={18} /> Carregando ofertas...
-        </div>
-      ) : products.length > 0 ? (
-        <>
-          <div className="space-y-4">
-            <div className="text-[11px] font-black uppercase text-slate-400 tracking-widest">{products.length} ofertas encontradas</div>
-            <div className="flex flex-col gap-4">
-              {products.map((p) => <ProductListCard key={p.id} product={p} />)}
-            </div>
-          </div>
-
-          {faqItems.length > 0 && (
-            <section className="ui-card p-5">
-              <h2 className="text-lg font-black text-slate-900">FAQ sobre {canonicalCategory}</h2>
-              <div className="mt-3 space-y-2">
-                {faqItems.map((item) => (
-                  <details key={item.question} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                    <summary className="cursor-pointer text-sm font-bold text-slate-800">{item.question}</summary>
-                    <p className="mt-2 text-sm text-slate-600">{item.answer}</p>
-                  </details>
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      ) : (
-        <div className="ui-card p-12 text-center">
-          <h2 className="text-2xl font-bold">Ainda sem ofertas nessa categoria</h2>
-          <Link to="/" className="text-blue-600 block mt-4">Ver outras ofertas</Link>
         </div>
       )}
     </div>

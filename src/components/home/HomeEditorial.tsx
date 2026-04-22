@@ -40,43 +40,39 @@ function getProductPath(product: Product) {
 
 const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product: Product }) {
   return (
-    <Link to={getProductPath(product)} className="ui-card block group overflow-hidden bg-white hover:shadow-xl transition-all border-none rounded-[32px] p-1.5 md:p-2">
-      <div className="flex flex-col md:flex-row h-full">
+    <Link to={getProductPath(product)} className="ui-card block group overflow-hidden bg-white hover:border-slate-300 transition-all border-slate-100 rounded-[12px] p-4 md:p-6">
+      <div className="flex flex-col md:flex-row h-full gap-8">
         {/* IMAGE AREA */}
-        <div className="md:w-1/2 aspect-square bg-gray-50 rounded-[26px] p-6 md:p-8 flex items-center justify-center overflow-hidden">
+        <div className="md:w-1/2 aspect-square bg-white rounded-lg p-6 md:p-12 flex items-center justify-center overflow-hidden border border-slate-50">
           <img
             src={resolveImageUrl(product.image_url)}
             alt={product.name}
-            className="h-full w-full object-contain transition-transform duration-700 group-hover:scale-110"
+            className="h-full w-full object-contain transition-transform duration-700 group-hover:scale-105"
             loading="eager"
           />
         </div>
 
         {/* CONTENT AREA */}
-        <div className="p-5 md:p-8 md:w-1/2 flex flex-col justify-between">
-          <div className="space-y-3 md:space-y-4">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 bg-orange-100 text-orange-600 text-[10px] font-black uppercase tracking-widest rounded-full">Oferta do Dia</span>
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{product.platform}</span>
+        <div className="md:w-1/2 flex flex-col justify-between py-2">
+          <div className="space-y-4 md:space-y-6">
+            <div className="flex items-center gap-3">
+              <span className="px-2.5 py-1 bg-rose-50 text-rose-600 text-[10px] font-bold uppercase tracking-wider rounded border border-rose-100">Destaque</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{product.platform}</span>
             </div>
-            <h3 className="text-xl md:text-3xl font-extrabold text-gray-900 group-hover:text-blue-600 transition-colors leading-tight">
+            <h3 className="text-2xl md:text-3xl font-bold text-slate-900 group-hover:text-slate-700 transition-colors leading-tight">
               {product.name}
             </h3>
           </div>
 
-          <div className="mt-4 md:mt-8">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Preço Imperdível</span>
-            <div className="flex items-baseline gap-1 mb-4 md:mb-6">
-              <span className="text-sm font-semibold text-blue-600">R$</span>
-              <span className="text-3xl md:text-4xl font-bold text-gray-900 tracking-tighter">{formatPrice(product.price)}</span>
+          <div className="mt-8 md:mt-12">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Preço Especial</span>
+            <div className="flex items-baseline gap-1 mb-6 md:mb-8">
+              <span className="text-sm font-semibold text-slate-500">R$</span>
+              <span className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">{formatPrice(product.price)}</span>
             </div>
-            <Link 
-              to={`/r/${product.id}`}
-              onClick={() => trackEvent('begin_checkout', { product_id: product.id, value: product.price, element: 'hero_spotlight' })}
-              className="ui-btn-primary w-full h-12 md:h-14 rounded-2xl text-sm font-semibold"
-            >
-              Aproveitar agora
-            </Link>
+            <div className="ui-btn-primary w-full h-14 rounded-lg text-sm font-bold">
+              Ver detalhes da oferta
+            </div>
           </div>
         </div>
       </div>
@@ -86,16 +82,16 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product
 
 const QuickDealCard = memo(function QuickDealCard({ product }: { product: Product }) {
   return (
-    <Link to={getProductPath(product)} className="ui-card flex items-center gap-4 p-4 hover:border-blue-100 group transition-all rounded-2xl border-gray-50">
-      <div className="w-20 h-20 shrink-0 bg-gray-50 rounded-xl p-3 flex items-center justify-center overflow-hidden">
+    <Link to={getProductPath(product)} className="ui-card flex items-center gap-4 p-3 hover:border-slate-300 group transition-all rounded-[12px] border-slate-100">
+      <div className="w-20 h-20 shrink-0 bg-white rounded-lg p-3 flex items-center justify-center overflow-hidden border border-slate-50">
         <img src={resolveImageUrl(product.image_url)} alt={product.name} className="h-full w-full object-contain" />
       </div>
-      <div className="min-w-0 flex-1 space-y-2">
-        <h3 className="text-sm font-bold text-gray-900 line-clamp-1 group-hover:text-blue-600 transition-colors">{product.name}</h3>
+      <div className="min-w-0 flex-1 space-y-1">
+        <h3 className="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-slate-700 transition-colors">{product.name}</h3>
         <div className="flex items-center justify-between">
-          <div className="text-lg font-black text-gray-900">R$ {formatPrice(product.price)}</div>
-          <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all">
-            <ArrowRight size={16} />
+          <div className="text-lg font-black text-slate-900">R$ {formatPrice(product.price)}</div>
+          <div className="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-slate-900 group-hover:text-white transition-all">
+            <ArrowRight size={14} />
           </div>
         </div>
       </div>
@@ -193,7 +189,7 @@ export const HomeEditorial = memo(function HomeEditorial({
 
           <div className="grid lg:grid-cols-[1fr_400px] gap-8">
             {loading ? (
-              <div className="h-[500px] bg-gray-100 rounded-[32px] animate-pulse" />
+              <div className="h-[500px] bg-slate-100 rounded-xl animate-pulse" />
             ) : spotlight ? (
               <SpotlightDealCard product={spotlight} />
             ) : null}
@@ -201,7 +197,7 @@ export const HomeEditorial = memo(function HomeEditorial({
             <div className="space-y-6">
               <div className="grid gap-4">
                 {loading ? (
-                  [0, 1, 2].map(i => <div key={i} className="h-28 bg-gray-100 rounded-2xl animate-pulse" />)
+                  [0, 1, 2].map(i => <div key={i} className="h-28 bg-slate-100 rounded-xl animate-pulse" />)
                 ) : quickPicks.map(p => (
                   <QuickDealCard key={p.id} product={p} />
                 ))}
@@ -212,16 +208,16 @@ export const HomeEditorial = memo(function HomeEditorial({
                 href="https://t.me/redebrasilofertas" 
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full bg-blue-50 rounded-[24px] p-6 flex items-center gap-4 group hover:bg-blue-100 transition-all border border-blue-100"
+                className="w-full bg-slate-900 rounded-xl p-6 flex items-center gap-4 group hover:bg-slate-800 transition-all"
               >
-                <div className="w-12 h-12 shrink-0 bg-[#0088cc] text-white rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <div className="w-12 h-12 shrink-0 bg-[#0088cc] text-white rounded-lg flex items-center justify-center">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
                 </div>
                 <div className="text-left">
-                  <div className="text-sm font-semibold text-gray-900">Canal no Telegram</div>
-                  <div className="text-xs text-blue-600 font-medium mt-0.5">Alertas de promoções 24h</div>
+                  <div className="text-sm font-bold text-white">Canal no Telegram</div>
+                  <div className="text-xs text-slate-400 font-medium mt-0.5">Alertas de promoções 24h</div>
                 </div>
-                <div className="ml-auto w-8 h-8 rounded-full bg-white flex items-center justify-center text-blue-500 shadow-sm">
+                <div className="ml-auto w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white">
                    <ArrowRight size={14} />
                 </div>
               </a>

@@ -46,7 +46,7 @@ export function HeroSlider() {
     enter: (currentDirection: number) => ({
       x: currentDirection > 0 ? '100%' : '-100%',
       opacity: 0,
-      scale: 1.05,
+      scale: 1,
     }),
     center: {
       zIndex: 1,
@@ -54,24 +54,23 @@ export function HeroSlider() {
       opacity: 1,
       scale: 1,
       transition: {
-        x: { type: 'spring', stiffness: 300, damping: 30 },
-        opacity: { duration: 0.5 },
+        x: { type: 'spring', stiffness: 300, damping: 35 },
+        opacity: { duration: 0.4 },
       },
     },
     exit: (currentDirection: number) => ({
       zIndex: 0,
       x: currentDirection < 0 ? '100%' : '-100%',
       opacity: 0,
-      scale: 0.95,
       transition: {
-        x: { type: 'spring', stiffness: 300, damping: 30 },
-        opacity: { duration: 0.5 },
+        x: { type: 'spring', stiffness: 300, damping: 35 },
+        opacity: { duration: 0.4 },
       },
     }),
   };
 
   return (
-    <div className="relative h-[100px] w-full overflow-hidden rounded-[1.5rem] lg:h-[163px] lg:rounded-[2rem] group">
+    <div className="relative h-[120px] w-full overflow-hidden rounded-xl lg:h-[180px] group border border-slate-100">
       <AnimatePresence initial={false} custom={direction}>
         <motion.div
           key={currentBanner.id}
@@ -98,7 +97,6 @@ export function HeroSlider() {
                 className="h-full w-full object-cover object-center"
                 loading={current === 0 ? 'eager' : 'lazy'}
                 decoding="async"
-                fetchPriority={current === 0 ? 'high' : 'low'}
               />
             </picture>
           </a>
@@ -109,22 +107,22 @@ export function HeroSlider() {
         <>
           <button
             onClick={handlePrev}
-            className="absolute left-6 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:opacity-100 hover:bg-blue-600 hover:text-white"
+            className="absolute left-4 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md bg-white shadow-md text-slate-900 opacity-0 transition-all duration-300 group-hover:opacity-100 hover:bg-slate-900 hover:text-white"
           >
-            <ChevronLeft size={20} strokeWidth={3} />
+            <ChevronLeft size={20} />
           </button>
 
           <button
             onClick={handleNext}
-            className="absolute right-6 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-900 opacity-0 shadow-lg transition-all duration-300 group-hover:opacity-100 hover:bg-blue-600 hover:text-white"
+            className="absolute right-4 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md bg-white shadow-md text-slate-900 opacity-0 transition-all duration-300 group-hover:opacity-100 hover:bg-slate-900 hover:text-white"
           >
-            <ChevronRight size={20} strokeWidth={3} />
+            <ChevronRight size={20} />
           </button>
         </>
       )}
 
       {banners.length > 1 && (
-        <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/10 px-4 py-2 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-300">
+        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 px-3 py-1.5">
           {banners.map((_, i) => (
             <button
               key={i}
@@ -132,8 +130,8 @@ export function HeroSlider() {
                 setDirection(i > current ? 1 : -1);
                 setCurrent(i);
               }}
-              className={`h-1.5 rounded-full transition-all duration-500 ${
-                current === i ? 'w-6 bg-blue-500 shadow-sm shadow-blue-500/50' : 'w-1.5 bg-white/50 hover:bg-white'
+              className={`h-1.5 rounded-full transition-all duration-300 ${
+                current === i ? 'w-4 bg-white shadow-sm' : 'w-1.5 bg-white/40 hover:bg-white/60'
               }`}
             />
           ))}

@@ -6,26 +6,26 @@
 @tailwind utilities;
 
 :root {
-  /* Suave & Simples Palette (Pelando/Cuponomia Inspired) */
-  --color-bg: #f8f9fa;
+  /* Professional Mature Palette (Apple/Stripe/Tech Inspired) */
+  --color-bg: #fafafa;
   --color-surface: #ffffff;
   
-  /* Primary Action - Soft Blue */
-  --color-primary: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-primary-soft: #eff6ff;
+  /* Primary Action - Professional Indigo/Slate */
+  --color-primary: #0f172a; /* Slate 900 */
+  --color-primary-hover: #1e293b; /* Slate 800 */
+  --color-primary-soft: #f1f5f9; /* Slate 100 */
   
   /* Accent Colors */
-  --color-deal: #ff6000;
-  --color-coupon: #00bf63;
-  --color-text-main: #111827;
-  --color-text-muted: #6b7280;
-  --color-border: #f1f3f5;
+  --color-deal: #e11d48; /* Rose 600 - More serious than orange */
+  --color-coupon: #059669; /* Emerald 600 */
+  --color-text-main: #0f172a;
+  --color-text-muted: #64748b;
+  --color-border: #e2e8f0;
   
-  /* Shapes */
-  --radius-card: 24px;
-  --radius-btn: 16px;
-  --radius-input: 14px;
+  /* Shapes - Sharp but refined */
+  --radius-card: 12px;
+  --radius-btn: 8px;
+  --radius-input: 8px;
 }
 
 @layer base {
@@ -48,22 +48,21 @@
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
   }
 
-  /* Buttons - Soft and Friendly */
+  /* Buttons - Professional & Sharp */
   .ui-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 font-semibold transition-all active:scale-95 text-white;
+    @apply inline-flex items-center justify-center gap-2 font-medium transition-all active:scale-95 text-white;
     background-color: var(--color-primary);
     border-radius: var(--radius-btn);
     padding: 0.75rem 1.5rem;
-    box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.2);
   }
 
   .ui-btn-primary:hover {
     background-color: var(--color-primary-hover);
-    box-shadow: 0 20px 25px -5px rgba(37, 99, 235, 0.3);
+    @apply shadow-lg shadow-slate-900/10;
   }
 
   .ui-btn-outline {
-    @apply inline-flex items-center justify-center gap-2 border-2 font-semibold transition-all bg-white;
+    @apply inline-flex items-center justify-center gap-2 border font-medium transition-all bg-white;
     border-color: var(--color-border);
     color: var(--color-text-main);
     border-radius: var(--radius-btn);
@@ -71,20 +70,20 @@
   }
 
   .ui-btn-outline:hover {
-    @apply border-blue-200 text-blue-600 bg-blue-50;
+    @apply border-slate-300 bg-slate-50;
   }
 
-  /* Inputs - Soft and Rounded */
+  /* Inputs - Sharp & Modern */
   .input-ui {
-    @apply w-full border bg-gray-50 text-sm outline-none transition-all font-medium;
-    height: 52px;
-    border-color: transparent;
+    @apply w-full border bg-white text-sm outline-none transition-all font-normal;
+    height: 48px;
+    border-color: var(--color-border);
     border-radius: var(--radius-input);
-    padding: 0 20px;
+    padding: 0 16px;
   }
 
   .input-ui:focus {
-    @apply border-blue-200 bg-white ring-4 ring-blue-50;
+    @apply border-slate-400 ring-2 ring-slate-100;
   }
 
   /* Badge System */

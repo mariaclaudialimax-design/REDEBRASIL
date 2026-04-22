@@ -1,7 +1,6 @@
-
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Check, Copy, ShoppingBag, ShieldCheck, Zap, ArrowRight, Ticket } from 'lucide-react';
+import { Check, Copy, ShieldCheck, ArrowRight, Ticket, Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { prepareOutboundRedirect } from '@/src/lib/tracking';
 
@@ -22,7 +21,6 @@ export function Redirect() {
       const normalizedId = String(id).trim().toLowerCase().replace(/^s/, '');
       
       try {
-        // Try Product
         let res = await fetch(`/api/products?id=${normalizedId}&single=true`);
         let json = await res.json();
         let data = json.data || json;
@@ -30,12 +28,11 @@ export function Redirect() {
         if (res.ok && data && data.id) {
           setEntity(data);
           setType('product');
-          setCountdown(data.coupon_code ? 4 : 2);
+          setCountdown(data.coupon_code ? 3 : 2);
           setRedirectUrl(`/api/redirect?id=${data.id}`);
           return;
         }
 
-        // Try Coupon
         res = await fetch(`/api/public-coupons?id=${normalizedId}`);
         json = await res.json();
         const coupon = json.coupon || (Array.isArray(json.coupons) ? json.coupons[0] : null);
@@ -43,12 +40,11 @@ export function Redirect() {
         if (coupon) {
           setEntity(coupon);
           setType('coupon');
-          setCountdown(coupon.code ? 4 : 2);
+          setCountdown(coupon.code ? 3 : 2);
           setRedirectUrl(`/api/redirect?coupon_id=${coupon.id}`);
           return;
         }
 
-        // Final fail
         setError(true);
         setTimeout(() => navigate('/'), 2500);
 
@@ -107,13 +103,15 @@ export function Redirect() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
-        <div className="bg-white rounded-[32px] border border-slate-100 max-w-md w-full p-10 text-center shadow-xl">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50 text-slate-400">
-            <ShoppingBag size={32} />
+      <div className="min-h-screen bg-white flex items-center justify-center px-4">
+        <div className="max-w-md w-full text-center space-y-6">
+          <div className="mx-auto w-16 h-16 bg-slate-50 rounded-xl flex items-center justify-center text-slate-300">
+            <Ticket size={32} />
           </div>
-          <h1 className="mt-6 text-2xl font-black text-slate-900">Oferta Expirada</h1>
-          <p className="mt-3 text-slate-500 font-medium">Não conseguimos encontrar essa oferta. Redirecionando para a home...</p>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-slate-900">Link não encontrado</h1>
+            <p className="text-slate-500">Essa oferta pode ter expirado. Redirecionando para a página inicial...</p>
+          </div>
         </div>
       </div>
     );
@@ -123,97 +121,88 @@ export function Redirect() {
   const storeName = type === 'product' ? entity?.platform : (entity?.store || entity?.platform);
 
   return (
-    <div className="relative min-h-screen bg-[#F8FAFC] flex items-start md:items-center justify-center pt-12 md:pt-0 pb-32 px-4 overflow-hidden">
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute -top-[10%] -right-[10%] w-[40%] h-[40%] bg-blue-100/40 blur-[120px] rounded-full" />
-        <div className="absolute -bottom-[10%] -left-[10%] w-[40%] h-[40%] bg-emerald-100/40 blur-[120px] rounded-full" />
-      </div>
-
-      <div className="relative z-10 w-full max-w-xl">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+      <div className="w-full max-w-lg space-y-8">
         <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-white/80 backdrop-blur-2xl rounded-[40px] border border-white shadow-[0_32px_80px_rgba(15,23,42,0.08)] p-6 md:p-12 text-center"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="bg-white border border-slate-200 rounded-xl shadow-xl shadow-slate-200/50 p-8 md:p-12 relative overflow-hidden"
         >
-          <div className="absolute top-0 left-0 w-full h-1.5 px-12 pt-6 md:pt-10">
-            <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden">
-                <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: '100%' }}
-                    transition={{ duration: code ? 4 : 2, ease: 'linear' }}
-                    className="h-full bg-blue-600 rounded-full"
-                />
-            </div>
+          {/* Top Progress Bar */}
+          <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100">
+            <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: '100%' }}
+                transition={{ duration: code ? 3 : 2, ease: 'linear' }}
+                className="h-full bg-slate-900"
+            />
           </div>
 
-          <div className="mt-4 flex flex-col items-center">
-             <div className="relative mb-8">
-                <div className="w-24 h-24 rounded-3xl bg-white border border-slate-100 shadow-sm p-4 overflow-hidden flex items-center justify-center">
-                    {type === 'product' ? (
-                        <img src={entity?.image_url} alt="" className="w-full h-full object-contain" />
-                    ) : (
-                        <div className="w-full h-full flex items-center justify-center text-blue-600">
-                            <Ticket size={40} />
-                        </div>
-                    )}
-                </div>
-                <div className="absolute -bottom-2 -right-2 bg-blue-600 text-white p-2 rounded-xl shadow-lg">
-                    <Zap size={16} fill="currentColor" />
-                </div>
+          <div className="flex flex-col items-center text-center space-y-8">
+             {/* Icon/Image Slot */}
+             <div className="w-24 h-24 rounded-lg bg-white border border-slate-100 p-4 flex items-center justify-center shadow-sm">
+                {type === 'product' ? (
+                    <img src={entity?.image_url} alt="" className="w-full h-full object-contain" />
+                ) : (
+                    <Ticket size={40} className="text-slate-400" />
+                )}
              </div>
 
-             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-[#059669] text-[10px] font-extrabold uppercase tracking-widest mb-4">
-                <ShieldCheck size={14} /> Link Seguro Verificado
+             <div className="space-y-3">
+               <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-50 text-slate-600 text-[10px] font-bold uppercase tracking-widest rounded border border-slate-100">
+                  <ShieldCheck size={14} /> Link Verificado
+               </div>
+               <h1 className="text-2xl font-bold text-slate-900">
+                  Encaminhando para {storeName || 'Loja'}
+               </h1>
+               <p className="text-slate-500 text-sm font-medium">
+                  Você será redirecionado em <span className="text-slate-900 font-bold">{countdown}s</span>
+               </p>
              </div>
-
-             <h2 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight mb-2">
-                Preparando sua {type === 'product' ? 'oferta' : 'cupom'}...
-             </h2>
-             <p className="text-slate-500 font-medium mb-8 max-w-[32ch] mx-auto">
-                Você será enviado para a <span className="font-bold text-slate-800 capitalize">{storeName}</span> em <span className="text-blue-600 font-black">{countdown}s</span>
-             </p>
 
              <AnimatePresence>
                 {code && (
                     <motion.div 
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        className="w-full mb-8"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="w-full p-6 bg-slate-50 rounded-lg border border-slate-200 space-y-4"
                     >
-                        <div className="bg-slate-50 rounded-[32px] p-6 border border-slate-100 relative group overflow-hidden">
-                            <p className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-2">Use este cupom no checkout</p>
-                            <div className="text-3xl md:text-4xl font-black text-slate-900 mb-4 tracking-tight">{code}</div>
-                            <button 
-                                onClick={copyCode}
-                                className={`w-full h-12 rounded-2xl flex items-center justify-center gap-2 font-black transition-all ${
-                                    copied ? 'bg-emerald-600 text-white shadow-emerald-200' : 'bg-blue-600 text-white shadow-blue-200'
-                                } shadow-lg hover:scale-[1.02] active:scale-[0.98]`}
-                            >
-                                {copied ? <Check size={18} /> : <Copy size={18} />}
-                                {copied ? 'CUPOM COPIADO!' : 'COPIAR CUPOM'}
-                            </button>
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">CÓDIGO DO CUPOM</span>
+                          <div className="text-3xl font-black text-slate-900 uppercase tracking-tight">{code}</div>
                         </div>
+                        <button 
+                            onClick={copyCode}
+                            className={`w-full h-12 rounded-md font-bold text-sm transition-all ${
+                                copied ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white hover:bg-slate-800'
+                            }`}
+                        >
+                            {copied ? 'CÓDIGO COPIADO!' : 'COPIAR CÓDIGO'}
+                        </button>
                     </motion.div>
                 )}
              </AnimatePresence>
 
-             <a
-                href={redirectUrl}
-                onClick={(event) => {
-                  event.preventDefault();
-                  void runRedirect();
-                }}
-                className="group flex items-center gap-2 text-slate-400 font-bold text-sm hover:text-blue-600 transition-colors"
-             >
-                {isRedirecting ? 'Redirecionando...' : 'Ir agora sem esperar'} <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-             </a>
+             <div className="flex flex-col items-center gap-4">
+               <button
+                  onClick={() => runRedirect()}
+                  disabled={isRedirecting}
+                  className="flex items-center gap-2 text-slate-400 font-bold text-xs hover:text-slate-900 transition-colors uppercase tracking-widest"
+               >
+                  {isRedirecting ? (
+                    <>Redirecionando <Loader2 size={14} className="animate-spin" /></>
+                  ) : (
+                    <>Ir agora sem esperar <ArrowRight size={14} /></>
+                  )}
+               </button>
+             </div>
           </div>
         </motion.div>
 
-        <div className="mt-8 flex items-center justify-center gap-6 opacity-30 grayscale contrast-125">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-900">RedeBrasil Ofertas</span>
-            <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-900 underline">Segurança Total</span>
+        <div className="flex items-center justify-center gap-4 text-[10px] font-bold text-slate-300 uppercase tracking-[0.2em]">
+            <span>Rede Brasil</span>
+            <div className="w-1 h-1 rounded-full bg-slate-200" />
+            <span>Sistema Seguro</span>
         </div>
       </div>
     </div>
