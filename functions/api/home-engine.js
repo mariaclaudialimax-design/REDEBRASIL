@@ -252,21 +252,20 @@ export async function getPersonalizedFeed(env, visitorId) {
                         if (kv && freshBalanced.length > 0) {
                             await kv.put(cacheKey, JSON.stringify(freshBalanced), { expirationTtl: 600 });
                         }
-                    } catch (err) {
-                        console.error('[home-engine] background refresh failed:', err);
-                    }
-                })());
+                        } catch (err) {
+                            console.error('[home-engine] background refresh failed:', err);
+                        }
+                    })());
+                }
+            }
+            
+            balanced = (balanced || []).map(compactProduct);
+            
+            // Short cache for the balanced version (5 min)
+            if (kv && balanced.length > 0) {
+                await kv.put(cacheKey, JSON.stringify(balanced), { expirationTtl: 300 });
             }
         }
-    }
-
-        balanced = (balanced || []).map(compactProduct);
-        
-        // Short cache for the balanced version (5 min)
-        if (kv && balanced.length > 0) {
-            await kv.put(cacheKey, JSON.stringify(balanced), { expirationTtl: 300 });
-        }
-    }
 
     // LIGHTWEIGHT PERSONALIZATION (Category matching only, no D1)
     if (visitorId && balanced && balanced.length > 0) {
