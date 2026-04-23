@@ -165,25 +165,21 @@ function AppContent() {
   }, [location.pathname, isAdminRoute]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div className="min-h-screen flex flex-col bg-[#f5f5f5]">
       {!isAdminRoute && !isGroupsRoute && (
         <>
-          {/* 📣 Barra Global WhatsApp (Prestige Edition) */}
-          <div className="px-6 py-4 flex justify-center bg-black border-b border-white/5">
+          {/* 📣 Barra Global WhatsApp (Simple Style) */}
+          <div className="px-4 py-2 flex justify-center bg-green-500 text-white">
             <button
               type="button"
               onClick={() => {
                 void openWhatsappGroupDirect();
               }}
-              className="w-full max-w-[1280px] flex items-center justify-between group"
+              className="w-full max-w-[1280px] flex items-center justify-center gap-4 py-1"
             >
-               <div className="flex items-center gap-6">
-                 <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-black text-sm">R</div>
-                 <span className="text-[10px] font-bold text-white tracking-[0.4em] uppercase">Membro VIP: Receba ofertas de elite em tempo real</span>
-               </div>
-               <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-600 group-hover:text-white transition-all">
-                  Participar <ArrowRight size={14} />
-               </div>
+               <MessageCircle size={18} />
+               <span className="text-xs font-bold uppercase tracking-wide">Receba ofertas no WhatsApp: Entre no grupo VIP</span>
+               <ArrowRight size={16} />
             </button>
           </div>
           <Navbar 

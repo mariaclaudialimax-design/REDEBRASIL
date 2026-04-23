@@ -1,46 +1,17 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Grid, Ticket, MessageCircle, X, ChevronRight, Store } from 'lucide-react';
+import { Home, Grid, Ticket, MessageCircle, X, ChevronRight } from 'lucide-react';
 import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
 import { PRODUCT_CATEGORIES, getCategorySlug } from '@/src/lib/categories';
 import { motion, AnimatePresence } from 'motion/react';
 
-const PARTNER_STORES = [
-  { name: 'Shopee', logo: '/logos/shopee.png' },
-  { name: 'Amazon', logo: '/logos/amazon.png' },
-  { name: 'Magalu', logo: '/logos/magazine-luiza-638838771436931812.png' },
-  { name: 'Kabum', logo: '/logos/kabum-638973455463617518.png' },
-  { name: 'C&A', logo: '/logos/cea.png' },
-];
-
 export function MobileNav() {
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isStoresOpen, setIsStoresOpen] = useState(false);
-  const activeClass = "text-black scale-105";
-  const inactiveClass = "text-slate-300";
+  const activeClass = "text-blue-600 scale-110";
+  const inactiveClass = "text-gray-400";
 
   const isActive = (path: string) => location.pathname === path;
-
-  const closeAll = () => {
-    setIsMenuOpen(false);
-    setIsStoresOpen(false);
-  };
-
-  React.useEffect(() => {
-    closeAll();
-  }, [location.pathname]);
-
-  React.useEffect(() => {
-    if (isMenuOpen || isStoresOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isMenuOpen, isStoresOpen]);
 
   return (
     <>
@@ -52,37 +23,34 @@ export function MobileNav() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="lg:hidden fixed inset-0 bg-black/40 backdrop-blur-md z-[60]"
+              className="lg:hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-[60]"
               onClick={() => setIsMenuOpen(false)}
             />
             <motion.div 
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'tween', duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:hidden fixed bottom-0 left-0 right-0 bg-white z-[70] p-10 shadow-2xl overflow-hidden will-change-transform"
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="lg:hidden fixed inset-y-0 left-0 w-[280px] bg-white z-[70] shadow-2xl flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between mb-10">
-                <h3 className="text-xl font-black text-black uppercase tracking-tighter">Categorias</h3>
-                <button 
-                  onClick={() => setIsMenuOpen(false)}
-                  className="w-12 h-12 flex items-center justify-center text-slate-300 hover:text-black"
-                >
+              <div className="p-6 bg-blue-600 text-white flex items-center justify-between">
+                <h3 className="text-lg font-bold uppercase tracking-tight">Categorias</h3>
+                <button onClick={() => setIsMenuOpen(false)}>
                   <X size={24} />
                 </button>
               </div>
 
-              <div className="grid gap-4 max-h-[60vh] overflow-y-auto no-scrollbar pb-20">
+              <div className="flex-1 overflow-y-auto p-4 space-y-1">
                 {PRODUCT_CATEGORIES.map((cat) => (
                   <Link
                     key={cat}
                     to={`/categoria/${getCategorySlug(cat)}`}
                     onClick={() => setIsMenuOpen(false)}
-                    className="flex items-center justify-between py-4 border-b border-slate-50 group"
+                    className="flex items-center justify-between p-3 rounded-md hover:bg-gray-50 text-gray-700 font-medium"
                   >
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] group-active:text-black">{cat}</span>
-                    <ChevronRight size={14} className="text-slate-200 group-active:text-black shrink-0" />
+                    <span>{cat}</span>
+                    <ChevronRight size={16} className="text-gray-300" />
                   </Link>
                 ))}
               </div>
@@ -91,30 +59,27 @@ export function MobileNav() {
         )}
       </AnimatePresence>
 
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-slate-100 px-8 py-6 z-[80] flex justify-between items-center">
-        <Link to="/" onClick={closeAll} className={`flex flex-col items-center gap-1 transition-all duration-300 ${isActive('/') ? activeClass : inactiveClass}`}>
-          <Home size={22} strokeWidth={isActive('/') ? 3 : 2} />
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-6 py-4 z-[50] flex justify-between items-center shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <Link to="/" className={`flex flex-col items-center gap-1 transition-all ${isActive('/') ? activeClass : inactiveClass}`}>
+          <Home size={22} />
         </Link>
         
         <button 
-          onClick={() => {
-            setIsStoresOpen(false);
-            setIsMenuOpen(!isMenuOpen);
-          }}
-          className={`flex flex-col items-center gap-1 transition-all duration-300 ${isMenuOpen ? activeClass : inactiveClass}`}
+          onClick={() => setIsMenuOpen(true)}
+          className={`flex flex-col items-center gap-1 transition-all ${isMenuOpen ? activeClass : inactiveClass}`}
         >
-          <Grid size={22} strokeWidth={isMenuOpen ? 3 : 2} />
+          <Grid size={22} />
         </button>
 
-        <Link to="/cupons" onClick={closeAll} className={`flex flex-col items-center gap-1 transition-all duration-300 ${location.pathname.startsWith('/cupons') ? activeClass : inactiveClass}`}>
-          <Ticket size={22} strokeWidth={location.pathname.startsWith('/cupons') ? 3 : 2} />
+        <Link to="/cupons" className={`flex flex-col items-center gap-1 transition-all ${location.pathname.startsWith('/cupons') ? activeClass : inactiveClass}`}>
+          <Ticket size={22} />
         </Link>
 
         <button 
           onClick={() => openWhatsappGroupDirect()}
-          className="flex flex-col items-center gap-1 text-amber-700 active:scale-95 transition-transform"
+          className="text-green-500 active:scale-95 transition-transform"
         >
-          <MessageCircle size={22} strokeWidth={3} />
+          <MessageCircle size={24} />
         </button>
       </nav>
     </>

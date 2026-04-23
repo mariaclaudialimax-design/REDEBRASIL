@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:wght@700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 @import "tailwindcss";
 
 @tailwind base;
@@ -6,30 +6,30 @@
 @tailwind utilities;
 
 :root {
-  /* Prestige Edition Palette - Luxury Editorial */
-  --color-bg: #fdfdfd; /* Creamy White */
+  /* Utility Marketplace Palette - Simple & Clean */
+  --color-bg: #f5f5f5; /* Light Gray */
   --color-surface: #ffffff;
   
-  /* Primary Action - Midnight Navy */
-  --color-primary: #0a0a0a; 
-  --color-primary-hover: #171717;
-  --color-primary-soft: #f8fafc;
+  /* Primary Action - Trust Blue (Amazon/ML Style) */
+  --color-primary: #2563eb; 
+  --color-primary-hover: #1d4ed8;
+  --color-primary-soft: #eff6ff;
   
-  /* Accent Colors - Burned Gold / Bronze */
-  --color-accent: #92400e; /* Amber 800 (Bronze Vibe) */
-  --color-accent-hover: #78350f; /* Amber 900 */
-  --color-accent-soft: #fffbeb; /* Amber 50 */
+  /* Accent Colors - Marketplace Orange (Shopee/Amazon Style) */
+  --color-accent: #f97316; 
+  --color-accent-hover: #ea580c;
+  --color-accent-soft: #fff7ed;
   
-  --color-deal: #0a0a0a; /* High contrast black for deals */
+  --color-deal: #dc2626; /* Classic Red for prices */
   --color-coupon: #059669; /* Emerald 600 */
-  --color-text-main: #0a0a0a;
-  --color-text-muted: #737373;
-  --color-border: #e5e5e5;
+  --color-text-main: #1f2937;
+  --color-text-muted: #6b7280;
+  --color-border: #e5e7eb;
   
-  /* Shapes - Editorial & Sharp */
-  --radius-card: 0px; /* Minimalist Card-less feel */
-  --radius-btn: 2px;  /* Sharp button corners for prestige */
-  --radius-input: 2px;
+  /* Shapes - Standard & Trustworthy */
+  --radius-card: 8px;
+  --radius-btn: 6px;
+  --radius-input: 6px;
 }
 
 @layer base {
@@ -37,91 +37,74 @@
     @apply bg-[var(--color-bg)] text-[var(--color-text-main)] antialiased;
     font-family: 'Inter', sans-serif;
   }
-  
-  h1, h2, h3, .font-serif {
-    font-family: 'Inter', sans-serif; /* We keep Inter for modern feel but use weights/spacing */
-  }
-  
-  .font-display {
-    @apply font-black tracking-tighter uppercase;
-  }
 }
 
 @layer components {
-  /* Prestige Card System (Border-less, Shadow on hover) */
+  /* Simple Card System */
   .ui-card {
-    @apply bg-white border-none transition-all duration-500;
-    box-shadow: 0 0 0 0 rgba(0,0,0,0);
+    @apply bg-white border border-gray-200 transition-shadow duration-200 overflow-hidden;
+    border-radius: var(--radius-card);
   }
 
   .ui-card:hover {
-    @apply -translate-y-1;
-    box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.08), 0 18px 36px -18px rgba(0, 0, 0, 0.05);
+    @apply shadow-lg;
   }
 
-  /* Buttons - Sharp, Wide, Prestige */
+  /* Buttons - Simple & Functional */
   .ui-btn-primary {
-    @apply inline-flex items-center justify-center gap-3 font-bold transition-all active:scale-95 text-white uppercase tracking-[0.2em] text-[10px];
+    @apply inline-flex items-center justify-center gap-2 font-bold transition-all active:scale-95 text-white text-sm;
     background-color: var(--color-primary);
     border-radius: var(--radius-btn);
-    padding: 1rem 2rem;
+    padding: 0.625rem 1.25rem;
   }
 
   .ui-btn-primary:hover {
-    @apply opacity-90 shadow-2xl shadow-black/10;
+    background-color: var(--color-primary-hover);
   }
   
   .ui-btn-accent {
-    @apply inline-flex items-center justify-center gap-3 font-bold transition-all active:scale-95 text-white uppercase tracking-[0.2em] text-[10px];
+    @apply inline-flex items-center justify-center gap-2 font-bold transition-all active:scale-95 text-white text-sm;
     background-color: var(--color-accent);
     border-radius: var(--radius-btn);
-    padding: 1rem 2rem;
+    padding: 0.625rem 1.25rem;
   }
 
   .ui-btn-accent:hover {
-    @apply opacity-90 shadow-2xl shadow-amber-900/20;
+    background-color: var(--color-accent-hover);
   }
 
   .ui-btn-outline {
-    @apply inline-flex items-center justify-center gap-3 border font-bold transition-all bg-white uppercase tracking-[0.2em] text-[10px];
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    @apply inline-flex items-center justify-center gap-2 border font-bold transition-all bg-white text-sm;
+    border-color: var(--color-border);
+    color: var(--color-text-main);
     border-radius: var(--radius-btn);
-    padding: 1rem 2rem;
+    padding: 0.625rem 1.25rem;
   }
 
   .ui-btn-outline:hover {
-    @apply bg-black text-white;
+    @apply bg-gray-50 border-gray-300;
   }
 
-  /* Inputs - Minimalist Ghost */
+  /* Inputs - Simple White */
   .input-ui {
-    @apply w-full border-b bg-transparent text-sm outline-none transition-all font-medium;
-    height: 50px;
+    @apply w-full border bg-white text-sm outline-none transition-all;
+    height: 44px;
     border-color: var(--color-border);
-    padding: 0 4px;
+    border-radius: var(--radius-input);
+    padding: 0 12px;
   }
 
   .input-ui:focus {
-    @apply border-black;
+    @apply border-blue-500 ring-2 ring-blue-100;
   }
 
-  /* Badge - Minimalist Tag */
+  /* Badge - Standard */
   .ui-badge {
-    @apply px-2 py-1 text-[9px] font-bold uppercase tracking-[0.2em] bg-black text-white rounded-none;
+    @apply px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-red-100 text-red-700;
   }
 }
 
 @layer utilities {
-  .animate-reveal {
-    animation: reveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  @keyframes reveal {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }

@@ -72,112 +72,79 @@ export const Sidebar = React.memo(function Sidebar() {
 
   return (
     <>
-      <aside className="hidden w-full lg:flex lg:flex-col lg:gap-12">
-        {/* WHATSAPP CALLOUT - Prestige Style */}
-        <section className="bg-black p-8 text-white">
-          <div className="flex items-center gap-3 text-[8px] font-bold uppercase tracking-[0.4em] opacity-40">
-            <MessageCircle size={10} /> Canal de Elite
+      <aside className="hidden w-full lg:flex lg:flex-col lg:gap-6">
+        {/* WHATSAPP CALLOUT - Simple Style */}
+        <section className="bg-white p-6 border border-gray-200 rounded-lg shadow-sm">
+          <div className="flex items-center gap-2 text-green-600 font-bold text-xs uppercase mb-4">
+            <MessageCircle size={16} /> Grupo de Ofertas
           </div>
-          <h3 className="text-2xl font-black mt-6 uppercase leading-tight tracking-tighter">O Clube dos Membros VIP.</h3>
-          <p className="mt-4 text-[10px] text-slate-500 font-bold uppercase tracking-widest leading-relaxed">Alertas imediatos do topo do mercado.</p>
+          <h3 className="text-lg font-bold text-gray-900 leading-tight">Receba promoções no seu WhatsApp.</h3>
           <button
             type="button"
             onClick={() => {
               void openWhatsappGroupDirect();
             }}
-            className="mt-8 h-12 w-full bg-white text-black text-[10px] font-bold uppercase tracking-[0.2em] hover:bg-amber-700 hover:text-white transition-all"
+            className="mt-6 h-11 w-full bg-green-600 text-white text-sm font-bold rounded-md hover:bg-green-700 transition-all"
           >
-            Entrar Agora
+            Entrar no Grupo
           </button>
         </section>
 
         {/* FEATURED COUPONS */}
-        <section className="space-y-6">
-          <div className="flex items-center justify-between border-b border-black pb-4">
-            <div className="flex items-center gap-3">
-              <Ticket size={16} className="text-black" />
-              <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-black">Cupons de Elite</h3>
-            </div>
-            <Link to="/cupons" className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-300 hover:text-black transition-colors">
-              Todos
-            </Link>
+        <section className="bg-white p-6 border border-gray-200 rounded-lg shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-gray-900 uppercase">Cupons em Destaque</h3>
+            <Link to="/cupons" className="text-xs text-blue-600 hover:underline">Ver Todos</Link>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-4">
             {hasCoupons ? (
               coupons.map((coupon) => (
                 <button
                   key={coupon.id}
                   type="button"
                   onClick={() => setSelectedCoupon(coupon)}
-                  className="block w-full text-left group"
+                  className="block w-full text-left p-3 border border-gray-100 rounded-md hover:border-blue-200 hover:bg-blue-50 transition-all"
                 >
-                  <div className="text-[8px] font-bold uppercase tracking-[0.2em] text-slate-300 group-hover:text-amber-800 transition-colors">
-                    {coupon.store || coupon.platform || 'Loja'}
-                  </div>
-                  <div className="mt-2 text-sm font-black text-black uppercase leading-tight group-hover:translate-x-1 transition-transform">
-                    {coupon.title || coupon.description || 'Cupom ativo'}
-                  </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-50 pt-4">
-                    <span className="text-[10px] font-bold text-black tracking-widest uppercase">
-                      {formatBenefit(coupon.discount_value)}
-                    </span>
-                    <ArrowRight size={14} className="text-slate-200 group-hover:text-black transition-colors" />
-                  </div>
+                  <div className="text-[10px] font-bold text-gray-400 uppercase">{coupon.store || 'LOJA'}</div>
+                  <div className="mt-1 text-sm font-bold text-gray-800 line-clamp-1">{coupon.title || 'Cupom Ativo'}</div>
+                  <div className="mt-2 text-xs font-bold text-green-600 uppercase">{formatBenefit(coupon.discount_value)}</div>
                 </button>
               ))
             ) : null}
           </div>
         </section>
 
-        {/* RADAR */}
-        <section className="bg-slate-50 p-8 space-y-6">
-          <div className="flex items-center gap-3">
-            <TrendingUp size={16} className="text-black" />
-            <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-black">Radar de Elite</h3>
-          </div>
-          <div className="space-y-4">
-            <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-widest">
-              <span className="text-slate-400">Status do Feed</span>
-              <span className="text-black">Ativo agora</span>
-            </div>
-            <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-widest">
-              <span className="text-slate-400">Qualidade</span>
-              <span className="text-amber-800">Verificado</span>
-            </div>
-          </div>
-        </section>
-
-        <div className="space-y-12">
-          <BannerRenderer position="sidebar" className="aspect-square grayscale hover:grayscale-0 transition-all duration-700" index={0} />
-          <BannerRenderer position="sidebar" className="aspect-video grayscale hover:grayscale-0 transition-all duration-700" index={1} />
+        <div className="space-y-4">
+          <BannerRenderer position="sidebar" className="aspect-square rounded-lg border border-gray-100" index={0} />
+          <BannerRenderer position="sidebar" className="aspect-video rounded-lg border border-gray-100" index={1} />
         </div>
       </aside>
 
-      {/* POPUP - Prestige Style */}
+      {/* POPUP - Simple Style */}
       {selectedCoupon && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-md p-6">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4">
           <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-md bg-white p-12 text-center space-y-10"
+            className="relative w-full max-w-md bg-white p-8 rounded-lg shadow-2xl space-y-6"
           >
-            <button onClick={() => setSelectedCoupon(null)} className="absolute right-6 top-6 text-slate-300 hover:text-black">
+            <button onClick={() => setSelectedCoupon(null)} className="absolute right-4 top-4 text-gray-400 hover:text-gray-600">
               <X size={24} />
             </button>
 
-            <div className="space-y-4">
-               <div className="text-[10px] font-bold uppercase tracking-[0.4em] text-amber-800">Elite Privilege</div>
-               <h4 className="text-2xl font-black text-black uppercase leading-none tracking-tighter">
+            <div className="text-center space-y-2">
+               <div className="text-xs font-bold text-gray-400 uppercase">{selectedCoupon.store || 'LOJA'}</div>
+               <h4 className="text-xl font-bold text-gray-900 leading-tight">
                   {selectedCoupon.title || selectedCoupon.description || 'Cupom ativo'}
                </h4>
             </div>
 
-            <div className="bg-slate-50 p-10 space-y-6">
-              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Benefício de Membro</div>
-              <div className="text-5xl font-black text-black tracking-tighter">{formatBenefit(selectedCoupon.discount_value)}</div>
+            <div className="bg-gray-50 p-6 rounded-md text-center space-y-4">
+              <div className="text-sm font-bold text-gray-500">Valor do Desconto</div>
+              <div className="text-4xl font-black text-blue-600 tracking-tight">{formatBenefit(selectedCoupon.discount_value)}</div>
               {currentHasCode && (
-                <div className="mt-8 p-6 bg-white border border-black/10 text-2xl font-black text-black tracking-[0.4em] uppercase">
+                <div className="mt-4 p-4 bg-white border-2 border-dashed border-blue-200 text-2xl font-black text-gray-800 tracking-widest uppercase rounded">
                   {selectedCoupon.code}
                 </div>
               )}
@@ -185,11 +152,11 @@ export const Sidebar = React.memo(function Sidebar() {
 
             <button
               onClick={copyAndOpen}
-              className={`w-full h-16 text-[10px] font-bold uppercase tracking-[0.2em] transition-all ${
-                copied ? 'bg-amber-800 text-white' : 'bg-black text-white hover:bg-amber-800'
+              className={`w-full h-12 text-sm font-bold uppercase rounded-md transition-all ${
+                copied ? 'bg-green-600 text-white' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-md'
               }`}
             >
-              {currentHasCode ? (copied ? 'Copiado' : 'Copiar e Abrir Loja') : 'Ativar Oferta'}
+              {currentHasCode ? (copied ? 'Copiado!' : 'Copiar Código') : 'Ativar Oferta'}
             </button>
           </motion.div>
         </div>
@@ -200,6 +167,6 @@ export const Sidebar = React.memo(function Sidebar() {
 
 function formatBenefit(rawValue: string | undefined) {
   const clean = String(rawValue || '').trim();
-  if (!clean) return 'ELITE';
+  if (!clean) return 'OFERTA';
   return clean.toUpperCase();
 }
