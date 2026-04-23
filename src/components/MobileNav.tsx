@@ -17,8 +17,8 @@ export function MobileNav() {
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isStoresOpen, setIsStoresOpen] = useState(false);
-  const activeClass = "text-blue-600 scale-110";
-  const inactiveClass = "text-gray-400";
+  const activeClass = "text-slate-900 scale-105";
+  const inactiveClass = "text-slate-400";
 
   const isActive = (path: string) => location.pathname === path;
 
@@ -54,7 +54,7 @@ export function MobileNav() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="lg:hidden fixed inset-0 bg-black/20 backdrop-blur-sm z-[60]"
+              className="lg:hidden fixed inset-0 bg-slate-900/10 backdrop-blur-sm z-[60]"
               onClick={() => setIsMenuOpen(false)}
             />
             <motion.div 
@@ -62,31 +62,31 @@ export function MobileNav() {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'tween', duration: 0.3, ease: 'easeOut' }}
-              className="lg:hidden fixed bottom-[76px] left-0 right-0 bg-white rounded-t-[32px] z-[70] p-8 shadow-2xl overflow-hidden will-change-transform"
+              className="lg:hidden fixed bottom-[72px] left-0 right-0 bg-white rounded-t-xl z-[70] p-6 shadow-2xl overflow-hidden will-change-transform border-t border-slate-100"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-12 h-1.5 bg-gray-100 rounded-full mx-auto mb-8" />
+              <div className="w-10 h-1 bg-slate-100 rounded-full mx-auto mb-6" />
               
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-black text-gray-900 tracking-tight">Categorias</h3>
+                <h3 className="text-lg font-bold text-slate-900">Categorias</h3>
                 <button 
                   onClick={() => setIsMenuOpen(false)}
-                  className="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center text-gray-400"
+                  className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-900"
                 >
                   <X size={20} />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto no-scrollbar pb-10">
+              <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto no-scrollbar pb-8">
                 {PRODUCT_CATEGORIES.map((cat) => (
                   <Link
                     key={cat}
                     to={`/categoria/${getCategorySlug(cat)}`}
                     onClick={() => setIsMenuOpen(false)}
-                    className="flex items-center justify-between p-3 bg-gray-50 rounded-xl active:bg-blue-50 active:text-blue-600 transition-all group border border-gray-50"
+                    className="flex items-center justify-between p-4 bg-slate-50 rounded-lg active:bg-slate-100 transition-all group border border-slate-50"
                   >
-                    <span className="text-[11px] font-bold text-gray-700 group-active:text-blue-600 line-clamp-1">{cat}</span>
-                    <ChevronRight size={14} className="text-gray-300 group-active:text-blue-400 shrink-0" />
+                    <span className="text-[11px] font-bold text-slate-600 line-clamp-1">{cat}</span>
+                    <ChevronRight size={14} className="text-slate-300 shrink-0" />
                   </Link>
                 ))}
               </div>
@@ -103,7 +103,7 @@ export function MobileNav() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="lg:hidden fixed inset-0 bg-black/20 backdrop-blur-sm z-[60]"
+              className="lg:hidden fixed inset-0 bg-slate-900/10 backdrop-blur-sm z-[60]"
               onClick={() => setIsStoresOpen(false)}
             />
             <motion.div 
@@ -111,22 +111,22 @@ export function MobileNav() {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'tween', duration: 0.3, ease: 'easeOut' }}
-              className="lg:hidden fixed bottom-[76px] left-0 right-0 bg-white rounded-t-[32px] z-[70] p-8 shadow-2xl overflow-hidden will-change-transform"
+              className="lg:hidden fixed bottom-[72px] left-0 right-0 bg-white rounded-t-xl z-[70] p-6 shadow-2xl overflow-hidden will-change-transform border-t border-slate-100"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-12 h-1.5 bg-gray-100 rounded-full mx-auto mb-8" />
+              <div className="w-10 h-1 bg-slate-100 rounded-full mx-auto mb-6" />
               
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-black text-gray-900 tracking-tight">Lojas Parceiras</h3>
+                <h3 className="text-lg font-bold text-slate-900">Lojas Parceiras</h3>
                 <button 
                   onClick={() => setIsStoresOpen(false)}
-                  className="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center text-gray-400"
+                  className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-900"
                 >
                   <X size={20} />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto no-scrollbar pb-10">
+              <div className="grid grid-cols-2 gap-2 max-h-[60vh] overflow-y-auto no-scrollbar pb-8">
                 {PARTNER_STORES.map((store) => (
                   <Link
                     key={store.name}
@@ -136,14 +136,14 @@ export function MobileNav() {
                       setIsStoresOpen(false);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex items-center gap-2 p-2 bg-gray-50 rounded-xl active:bg-blue-50 transition-all group border border-gray-100"
+                    className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg active:bg-slate-100 transition-all border border-slate-100"
                   >
-                    <div className="w-10 h-10 bg-white rounded-lg border border-gray-100 p-1 flex items-center justify-center overflow-hidden shrink-0">
-                      <img src={store.logo} alt={store.name} className="w-full h-full object-contain scale-110" />
+                    <div className="w-10 h-10 bg-white rounded border border-slate-100 p-1 flex items-center justify-center overflow-hidden shrink-0">
+                      <img src={store.logo} alt={store.name} className="w-full h-full object-contain" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-[11px] font-bold text-gray-900 truncate">{store.name}</div>
-                      <div className="text-[8px] font-semibold text-gray-400 uppercase tracking-wider">Ofertas</div>
+                      <div className="text-[11px] font-bold text-slate-900 truncate">{store.name}</div>
+                      <div className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Ofertas</div>
                     </div>
                   </Link>
                 ))}
@@ -153,10 +153,10 @@ export function MobileNav() {
         )}
       </AnimatePresence>
 
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-gray-100 px-8 py-4 z-[80] flex justify-between items-center shadow-[0_-8px_30px_rgba(0,0,0,0.08)]">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-slate-100 px-6 py-3 z-[80] flex justify-between items-center shadow-lg">
         <Link to="/" onClick={closeAll} className={`flex flex-col items-center gap-1 transition-all duration-300 ${isActive('/') ? activeClass : inactiveClass}`}>
-          <Home size={22} strokeWidth={isActive('/') ? 2.5 : 2} />
-          <span className="text-[10px] font-bold">Início</span>
+          <Home size={20} strokeWidth={isActive('/') ? 2.5 : 2} />
+          <span className="text-[9px] font-bold uppercase tracking-widest">Início</span>
         </Link>
         
         <button 
@@ -166,8 +166,8 @@ export function MobileNav() {
           }}
           className={`flex flex-col items-center gap-1 transition-all duration-300 ${isMenuOpen ? activeClass : inactiveClass}`}
         >
-          <Grid size={22} strokeWidth={isMenuOpen ? 2.5 : 2} />
-          <span className="text-[10px] font-bold">Menu</span>
+          <Grid size={20} strokeWidth={isMenuOpen ? 2.5 : 2} />
+          <span className="text-[9px] font-bold uppercase tracking-widest">Menu</span>
         </button>
 
         <button 
@@ -177,21 +177,21 @@ export function MobileNav() {
           }}
           className={`flex flex-col items-center gap-1 transition-all duration-300 ${isStoresOpen ? activeClass : inactiveClass}`}
         >
-          <Store size={22} strokeWidth={isStoresOpen ? 2.5 : 2} />
-          <span className="text-[10px] font-bold">Lojas</span>
+          <Store size={20} strokeWidth={isStoresOpen ? 2.5 : 2} />
+          <span className="text-[9px] font-bold uppercase tracking-widest">Lojas</span>
         </button>
 
         <Link to="/cupons" onClick={closeAll} className={`flex flex-col items-center gap-1 transition-all duration-300 ${location.pathname.startsWith('/cupons') ? activeClass : inactiveClass}`}>
-          <Ticket size={22} strokeWidth={location.pathname.startsWith('/cupons') ? 2.5 : 2} />
-          <span className="text-[10px] font-bold">Cupons</span>
+          <Ticket size={20} strokeWidth={location.pathname.startsWith('/cupons') ? 2.5 : 2} />
+          <span className="text-[9px] font-bold uppercase tracking-widest">Cupons</span>
         </Link>
 
         <button 
           onClick={() => openWhatsappGroupDirect()}
-          className="flex flex-col items-center gap-1 text-emerald-500 hover:scale-110 transition-transform"
+          className="flex flex-col items-center gap-1 text-emerald-500 hover:scale-105 transition-transform"
         >
-          <MessageCircle size={22} strokeWidth={2.5} />
-          <span className="text-[10px] font-bold">VIP</span>
+          <MessageCircle size={20} strokeWidth={2.5} />
+          <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-600">VIP</span>
         </button>
       </nav>
     </>

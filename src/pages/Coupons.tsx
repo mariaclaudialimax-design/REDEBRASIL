@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Search, Ticket, Zap } from 'lucide-react';
+import { Search, Ticket, Zap, LayoutGrid } from 'lucide-react';
 import { CouponCard } from '@/src/components/CouponCard';
 
 type CouponRow = {
@@ -78,23 +78,15 @@ export function Coupons() {
           name: 'Como usar cupons de desconto no Rede Brasil Ofertas?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Escolha o cupom, copie o codigo e acesse a loja parceira pelo botao. Depois, aplique o codigo no checkout da loja.',
+            text: 'Escolha o cupom, copie o código e acesse a loja parceira pelo botão. Depois, aplique o código no checkout da loja.',
           },
         },
         {
           '@type': 'Question',
-          name: 'Os cupons sao atualizados diariamente?',
+          name: 'Os cupons são atualizados diariamente?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Sim. A lista de cupons e ofertas e atualizada continuamente, com revisao de validade e novas campanhas ao longo do dia.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Quais lojas possuem cupons ativos?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Hoje monitoramos cupons de marketplaces e lojas populares, incluindo campanhas da AWIN e parceiros como Amazon, Shopee e Magalu quando disponiveis.',
+            text: 'Sim. A lista de cupons e ofertas é atualizada continuamente, com revisão de validade e novas campanhas ao longo do dia.',
           },
         },
       ],
@@ -117,93 +109,101 @@ export function Coupons() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] space-y-5 py-2 md:space-y-6 md:py-4">
+    <div className="mx-auto w-full max-w-[1280px] px-4 md:px-8 py-8 space-y-12">
       <Helmet>
-        <title>Cupons de desconto atualizados | Rede Brasil Ofertas</title>
+        <title>Cupons de Desconto Atualizados | Rede Brasil</title>
         <meta
           name="description"
-          content="Encontre cupons de desconto atualizados para Amazon, Shopee, Magalu e outras lojas. Copie o codigo e ative ofertas com acesso rapido."
+          content="Encontre cupons de desconto atualizados para as maiores lojas do Brasil. Economia real e códigos verificados."
         />
         <link rel="canonical" href={`${window.location.origin}/cupons`} />
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
         <script type="application/ld+json">{JSON.stringify(listSchema)}</script>
       </Helmet>
 
-      <section className="space-y-3 border-y md:border border-slate-200 bg-white p-4 md:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="inline-flex items-center gap-1 rounded-full border border-[#ffd8b8] bg-[#fff3e8] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#c04e00]">
-              <Zap size={11} />
-              Cupons ativos
-            </div>
-            <h1 className="display-hero mt-2 text-[1.68rem] text-slate-950 md:text-[2.05rem]">Cupons e ofertas para usar agora</h1>
-          </div>
-          <div className="inline-flex items-center gap-1 rounded-full border border-[#d7e6f8] bg-[#eef5ff] px-3 py-1.5 text-xs font-extrabold text-[#1d4ed8]">
-            <Ticket size={12} />
-            {filteredCoupons.length} disponiveis
-          </div>
+      {/* Header Section */}
+      <section className="space-y-8">
+        <div className="space-y-4">
+           <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-50 border border-slate-100 rounded text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+              <Ticket size={12} /> {filteredCoupons.length} Cupons Disponíveis
+           </div>
+           <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">Hub de Cupons</h1>
+           <p className="max-w-2xl text-slate-500 font-medium">
+             Encontre os melhores códigos promocionais e ofertas verificadas para economizar nas maiores lojas do país.
+           </p>
         </div>
 
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar loja, cupom ou beneficio"
-            className="h-11 w-full border border-slate-200 bg-[#f8fafc] pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors focus:border-[#90b7e9] focus:bg-white"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            onClick={() => setSelectedStore(null)}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] ${
-              !selectedStore ? 'border-[#0a2942] bg-[#0a2942] text-white' : 'border-slate-200 bg-white text-slate-600'
-            }`}
-          >
-            Todas
-          </button>
-          {stores.map((store) => (
+        <div className="grid md:grid-cols-[1fr_auto] gap-4 items-center border-t border-slate-100 pt-8">
+          <div className="relative group">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-900 transition-colors" size={18} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar loja ou benefício..."
+              className="h-12 w-full border border-slate-200 bg-slate-50 pl-11 pr-4 rounded-lg text-sm font-medium focus:outline-none focus:border-slate-400 focus:bg-white transition-all"
+            />
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2">
             <button
-              key={store}
-              onClick={() => setSelectedStore(store)}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] ${
-                selectedStore === store ? 'border-[#0a2942] bg-[#0a2942] text-white' : 'border-slate-200 bg-white text-slate-600'
+              onClick={() => setSelectedStore(null)}
+              className={`shrink-0 px-4 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider border transition-all ${
+                !selectedStore ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'
               }`}
             >
-              {store}
+              Todas as Lojas
             </button>
-          ))}
+            {stores.map((store) => (
+              <button
+                key={store}
+                onClick={() => setSelectedStore(store)}
+                className={`shrink-0 px-4 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider border transition-all ${
+                  selectedStore === store ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'
+                }`}
+              >
+                {store}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
+      {/* Main Grid */}
       {loading ? (
-        <div className="space-y-3">
+        <div className="grid gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 animate-pulse border border-slate-200 bg-white" />
+            <div key={i} className="h-32 animate-pulse border border-slate-100 bg-slate-50 rounded-lg" />
           ))}
         </div>
       ) : filteredCoupons.length > 0 ? (
-        <div className="space-y-3">
+        <div className="grid gap-6">
           {filteredCoupons.map((coupon) => (
             <CouponCard key={coupon.id} coupon={coupon} />
           ))}
         </div>
       ) : (
-        <div className="border border-slate-200 bg-white px-6 py-14 text-center text-slate-500">Nenhum cupom encontrado.</div>
+        <div className="py-24 text-center border border-dashed border-slate-200 rounded-xl">
+           <h3 className="text-lg font-bold text-slate-900">Nenhum cupom encontrado</h3>
+           <p className="text-sm text-slate-400 mt-1">Tente ajustar sua pesquisa ou filtro de loja.</p>
+        </div>
       )}
 
-      <section className="border border-slate-200 bg-white p-5 md:p-6 space-y-4">
-        <h2 className="text-xl font-black text-slate-900">Cupons de desconto para economizar mais</h2>
-        <p className="text-sm text-slate-600 leading-relaxed">
-          Esta pagina reune cupons ativos e ofertas verificadas para quem busca economia real em marketplaces e grandes varejistas.
-          Atualizamos a vitrine com foco em termos buscados no Google como cupom Amazon, cupom Shopee, cupom Magalu e desconto em lojas online.
-        </p>
-        <p className="text-sm text-slate-600 leading-relaxed">
-          Sempre que possivel, priorizamos campanhas com codigo promocional. Quando a oferta nao exige codigo, voce tambem encontra links oficiais
-          de ativacao para garantir o beneficio no checkout.
-        </p>
+      {/* SEO Content */}
+      <section className="pt-16 border-t border-slate-100 grid md:grid-cols-2 gap-12">
+        <div className="space-y-4">
+           <h2 className="text-lg font-bold text-slate-900">Economia Verificada</h2>
+           <p className="text-sm text-slate-500 leading-relaxed font-medium">
+             Nossa equipe trabalha diariamente para validar cada cupom e oferta listada aqui. 
+             Focamos em parcerias diretas com as maiores plataformas para garantir que você tenha acesso aos melhores descontos do mercado.
+           </p>
+        </div>
+        <div className="space-y-4">
+           <h2 className="text-lg font-bold text-slate-900">Dicas de Uso</h2>
+           <p className="text-sm text-slate-500 leading-relaxed font-medium">
+             Sempre verifique as condições de cada cupom, como valor mínimo de compra ou categorias selecionadas. 
+             Ao clicar em "Pegar Cupom", o código será copiado automaticamente para sua área de transferência.
+           </p>
+        </div>
       </section>
     </div>
   );
