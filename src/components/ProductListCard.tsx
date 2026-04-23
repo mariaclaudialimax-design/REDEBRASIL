@@ -28,7 +28,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
     >
       <Link
         to={getProductPath(product)}
-        className="ui-card flex flex-col sm:flex-row items-center gap-4 p-4 sm:p-5 hover:border-slate-300 group bg-white border border-slate-100 rounded-[12px] transition-all"
+        className="ui-card flex flex-col sm:flex-row items-center gap-4 p-4 sm:p-5 hover:border-slate-200 group bg-white border border-slate-100 rounded-lg transition-all"
         onClick={() => trackEvent('click_product', { product_id: product.id, element: 'card' })}
       >
         {/* Product Image */}
@@ -80,12 +80,12 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
 
             <div className="flex items-center gap-2">
               <div 
-                className="hidden sm:flex h-10 px-4 items-center justify-center rounded-lg bg-slate-50 text-slate-600 text-xs font-bold border border-slate-100 group-hover:bg-slate-900 group-hover:text-white group-hover:border-slate-900 transition-all"
+                className="hidden sm:flex h-10 px-5 items-center justify-center rounded bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-widest border border-slate-100 group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600 group-hover:shadow-lg group-hover:shadow-indigo-600/20 transition-all"
               >
-                Ver Detalhes
+                Detalhes
               </div>
-              <div className="flex sm:hidden h-10 px-4 items-center justify-center rounded-lg bg-slate-900 text-white text-xs font-bold">
-                Ver Oferta
+              <div className="flex sm:hidden h-10 px-4 items-center justify-center rounded bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-widest shadow-lg shadow-indigo-600/20">
+                Oferta
               </div>
             </div>
           </div>

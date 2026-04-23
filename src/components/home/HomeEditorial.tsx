@@ -56,7 +56,7 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product
         <div className="md:w-1/2 flex flex-col justify-between py-2">
           <div className="space-y-5">
             <div className="flex items-center gap-3">
-              <span className="px-2.5 py-1 bg-slate-900 text-white text-[9px] font-bold uppercase tracking-wider rounded">OFERTA ELITE</span>
+              <span className="px-2.5 py-1 bg-indigo-600 text-white text-[9px] font-bold uppercase tracking-widest rounded shadow-lg shadow-indigo-600/20">OFERTA ELITE</span>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{product.platform}</span>
             </div>
             <h3 className="text-2xl md:text-3xl font-black text-slate-900 group-hover:text-slate-700 transition-colors leading-tight tracking-tight">
@@ -72,8 +72,8 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product
                 <span className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">{formatPrice(product.price)}</span>
               </div>
             </div>
-            <div className="w-full h-12 bg-slate-900 text-white flex items-center justify-center rounded-md text-xs font-bold uppercase tracking-widest hover:bg-slate-800 transition-all">
-              Acessar Oferta
+            <div className="w-full h-12 bg-indigo-600 text-white flex items-center justify-center rounded-md text-[11px] font-bold uppercase tracking-widest hover:bg-indigo-700 hover:shadow-xl hover:shadow-indigo-600/20 transition-all">
+              Acessar Oferta Agora
             </div>
           </div>
         </div>
@@ -193,14 +193,14 @@ export const HomeEditorial = memo(function HomeEditorial({
                 href="https://t.me/redebrasilofertas" 
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full bg-slate-900 rounded-lg p-5 flex items-center gap-4 group hover:bg-slate-800 transition-all shadow-xl shadow-slate-900/10"
+                className="w-full bg-gradient-to-br from-slate-900 to-slate-800 rounded-lg p-5 flex items-center gap-4 group hover:to-slate-700 transition-all shadow-xl shadow-slate-900/10 border border-slate-700/50"
               >
-                <div className="w-10 h-10 shrink-0 bg-white/10 text-white rounded flex items-center justify-center">
+                <div className="w-10 h-10 shrink-0 bg-[#0088cc] text-white rounded flex items-center justify-center shadow-lg shadow-blue-500/20">
                   <MessageCircle size={20} />
                 </div>
                 <div className="text-left">
                   <div className="text-xs font-bold text-white uppercase tracking-widest">Canal VIP Telegram</div>
-                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter mt-0.5">Alertas imediatos 24/7</div>
+                  <div className="text-[10px] text-indigo-400 font-bold uppercase tracking-tighter mt-0.5">Alertas imediatos 24/7</div>
                 </div>
                 <div className="ml-auto w-8 h-8 rounded bg-white/10 flex items-center justify-center text-white transition-transform group-hover:translate-x-1">
                    <ArrowRight size={14} />
@@ -216,14 +216,14 @@ export const HomeEditorial = memo(function HomeEditorial({
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-slate-100 pb-10">
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400 border border-slate-100">
+                <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100 shadow-sm">
                   <ShoppingBag size={20} />
                 </div>
                 <h2 className="text-2xl md:text-4xl font-black text-slate-900 tracking-tight uppercase">
                   {isSearchMode ? `BUSCA: ${searchQuery}` : 'VITRINE DE OFERTAS'}
                 </h2>
               </div>
-              <p className="text-slate-400 text-sm font-bold uppercase tracking-widest">Curadoria especializada em economia real</p>
+              <p className="text-slate-400 text-sm font-bold uppercase tracking-widest">A curadoria mais premiada de economia real</p>
             </div>
 
             <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-md border border-slate-100">

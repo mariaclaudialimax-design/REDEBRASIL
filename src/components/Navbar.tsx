@@ -74,10 +74,10 @@ export function Navbar({ onSearch, searchQuery = '' }: NavbarProps) {
       <div className="max-w-[1280px] mx-auto px-4 md:px-8 h-16 md:h-20 flex items-center justify-between gap-4 md:gap-8">
         
         {/* LOGO AREA */}
-        <Link to="/" className="flex items-center shrink-0">
+        <Link to="/" className="flex items-center shrink-0 group">
           <div className="flex items-center gap-2">
-            <span className="text-xl md:text-2xl font-black tracking-tight text-slate-900">
-              REDE<span className="text-slate-500">BRASIL</span>
+            <span className="text-xl md:text-2xl font-black tracking-tight text-slate-900 group-hover:text-indigo-600 transition-colors">
+              REDE<span className="text-slate-400 group-hover:text-indigo-400">BRASIL</span>
             </span>
           </div>
         </Link>
@@ -100,13 +100,13 @@ export function Navbar({ onSearch, searchQuery = '' }: NavbarProps) {
         <nav className="hidden lg:flex items-center gap-1">
           <button 
             onClick={() => setIsCategoriesOpen(!isCategoriesOpen)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider transition-all ${isCategoriesOpen ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-50'}`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider transition-all ${isCategoriesOpen ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-500/20' : 'text-slate-500 hover:bg-slate-50 hover:text-indigo-600'}`}
           >
             <LayoutGrid size={16} />
             Categorias
             <ChevronDown size={12} className={`transition-transform duration-200 ${isCategoriesOpen ? 'rotate-180' : ''}`} />
           </button>
-          <Link to="/cupons" className="flex items-center gap-2 px-4 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:bg-slate-50 transition-all">
+          <Link to="/cupons" className="flex items-center gap-2 px-4 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
             <Tag size={16} />
             Cupons
           </Link>

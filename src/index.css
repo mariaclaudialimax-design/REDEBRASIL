@@ -10,13 +10,12 @@
   --color-bg: #fafafa;
   --color-surface: #ffffff;
   
-  /* Primary Action - Professional Indigo/Slate */
-  --color-primary: #0f172a; /* Slate 900 */
-  --color-primary-hover: #1e293b; /* Slate 800 */
-  --color-primary-soft: #f1f5f9; /* Slate 100 */
+  /* Accent Colors - Premium Indigo */
+  --color-accent: #4f46e5; /* Indigo 600 */
+  --color-accent-hover: #4338ca; /* Indigo 700 */
+  --color-accent-soft: #eef2ff; /* Indigo 50 */
   
-  /* Accent Colors */
-  --color-deal: #e11d48; /* Rose 600 - More serious than orange */
+  --color-deal: #e11d48; /* Rose 600 */
   --color-coupon: #059669; /* Emerald 600 */
   --color-text-main: #0f172a;
   --color-text-muted: #64748b;
@@ -44,8 +43,8 @@
   }
 
   .ui-card:hover {
-    @apply border-slate-300;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+    @apply border-slate-200 -translate-y-0.5;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
   }
 
   /* Buttons - Professional & Sharp */
@@ -58,7 +57,19 @@
 
   .ui-btn-primary:hover {
     background-color: var(--color-primary-hover);
-    @apply shadow-lg shadow-slate-900/10;
+    @apply shadow-xl shadow-slate-900/10 -translate-y-px;
+  }
+  
+  .ui-btn-accent {
+    @apply inline-flex items-center justify-center gap-2 font-bold transition-all active:scale-95 text-white uppercase tracking-widest text-[10px];
+    background-color: var(--color-accent);
+    border-radius: var(--radius-btn);
+    padding: 0.75rem 1.5rem;
+  }
+
+  .ui-btn-accent:hover {
+    background-color: var(--color-accent-hover);
+    @apply shadow-lg shadow-indigo-500/20 -translate-y-px;
   }
 
   .ui-btn-outline {

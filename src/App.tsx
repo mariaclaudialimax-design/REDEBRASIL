@@ -168,20 +168,20 @@ function AppContent() {
     <div className="min-h-screen flex flex-col bg-[var(--color-bg)]">
       {!isAdminRoute && !isGroupsRoute && (
         <>
-          {/* 📣 Barra Global WhatsApp (Professional Style) */}
+          {/* 📣 Barra Global WhatsApp (Vibrant Premium Style) */}
           <div className="px-4 py-3 flex justify-center border-b border-slate-50 bg-white">
             <button
               type="button"
               onClick={() => {
                 void openWhatsappGroupDirect();
               }}
-              className="w-full max-w-[1280px] bg-slate-900 text-white py-2.5 px-6 flex items-center justify-center gap-4 rounded-lg relative z-10 hover:bg-slate-800 transition-all shadow-xl shadow-slate-900/10"
+              className="w-full max-w-[1280px] bg-gradient-to-r from-indigo-600 to-indigo-700 text-white py-2.5 px-6 flex items-center justify-center gap-4 rounded-lg relative z-10 hover:from-indigo-700 hover:to-indigo-800 transition-all shadow-xl shadow-indigo-600/20 active:scale-[0.98]"
             >
                <div className="flex items-center gap-2 bg-white/10 px-3 py-1 rounded text-[9px] font-bold uppercase tracking-widest shrink-0 border border-white/10">
-                  WHATSAPP
+                  WHATSAPP VIP
                </div>
-               <span className="min-w-0 text-xs font-bold text-white tracking-wide truncate uppercase">Receba ofertas exclusivas no seu celular</span>
-               <div className="hidden sm:flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest bg-white text-slate-900 px-3 py-1 rounded ml-2">
+               <span className="min-w-0 text-xs font-bold text-white tracking-wide truncate uppercase">Receba ofertas exclusivas em tempo real</span>
+               <div className="hidden sm:flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest bg-white text-indigo-700 px-3 py-1 rounded ml-2 shadow-sm">
                   Participar <ArrowRight size={12} />
                </div>
             </button>
