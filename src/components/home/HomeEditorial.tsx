@@ -38,17 +38,17 @@ function getProductPath(product: Product) {
 
 const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product: Product }) {
   return (
-    <Link to={getProductPath(product)} className="ui-card flex flex-col md:flex-row gap-6 p-4 md:p-6 bg-white group">
+    <Link to={getProductPath(product)} className="border border-gray-200 flex flex-col md:flex-row gap-6 p-4 md:p-6 bg-white rounded-lg shadow-sm">
       <div className="w-full md:w-1/2 aspect-square bg-white flex items-center justify-center p-4">
         <img
           src={resolveImageUrl(product.image_url)}
           alt={product.name}
-          className="h-full w-full object-contain group-hover:scale-105 transition-transform"
+          className="h-full w-full object-contain"
         />
       </div>
       <div className="w-full md:w-1/2 flex flex-col justify-center space-y-4">
         <div className="flex items-center gap-2">
-          <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">OFERTA DO DIA</span>
+          <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase">Oferta do Dia</span>
           <span className="text-xs text-gray-400 font-bold uppercase">{product.platform}</span>
         </div>
         <h3 className="text-xl md:text-2xl font-bold text-gray-900 leading-tight">
@@ -56,10 +56,10 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product
         </h3>
         <div className="flex flex-col">
           <span className="text-sm text-gray-400 font-medium">Por apenas:</span>
-          <span className="text-3xl md:text-4xl font-black text-[#2563eb]">R$ {formatPrice(product.price)}</span>
+          <span className="text-3xl md:text-4xl font-black text-blue-600">R$ {formatPrice(product.price)}</span>
         </div>
-        <div className="ui-btn-accent w-full text-center py-3 rounded-md">
-          IR PARA A LOJA
+        <div className="bg-orange-500 text-white font-bold w-full text-center py-3 rounded-md uppercase text-sm">
+          Ir para a Loja
         </div>
       </div>
     </Link>
@@ -68,8 +68,8 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product
 
 const QuickDealCard = memo(function QuickDealCard({ product }: { product: Product }) {
   return (
-    <Link to={getProductPath(product)} className="flex items-center gap-4 p-4 border border-gray-100 bg-white hover:border-blue-200 rounded-lg group">
-      <div className="w-20 h-20 shrink-0 bg-white flex items-center justify-center">
+    <Link to={getProductPath(product)} className="flex items-center gap-4 p-4 border border-gray-100 bg-white hover:border-blue-300 rounded-lg group">
+      <div className="w-20 h-20 shrink-0 bg-white flex items-center justify-center p-1">
         <img src={resolveImageUrl(product.image_url)} alt={product.name} className="h-full w-full object-contain" />
       </div>
       <div className="min-w-0 flex-1 space-y-1">
@@ -85,9 +85,6 @@ export const HomeEditorial = memo(function HomeEditorial({
   loading,
   searchQuery,
   coupons,
-  availablePlatforms,
-  selectedPlatform,
-  onPlatformSelect,
   loadMoreRef,
   loadingMore,
   renderMode = 'full',
@@ -117,39 +114,39 @@ export const HomeEditorial = memo(function HomeEditorial({
   const showFeed = renderMode !== 'hero';
 
   return (
-    <div className="w-full space-y-12 px-4 py-8">
+    <div className="w-full space-y-8">
       {showHero && (
-        <section className="space-y-6">
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="text-orange-500" size={20} />
-            <h2 className="text-xl font-black text-gray-900 uppercase">Ofertas em Destaque</h2>
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="text-orange-500" size={18} />
+            <h2 className="text-lg font-bold text-gray-900 uppercase">Destaques</h2>
           </div>
 
           <div className="grid lg:grid-cols-[1fr_400px] gap-6">
             {loading ? (
-              <div className="h-[400px] bg-white border border-gray-100 animate-pulse rounded-lg" />
+              <div className="h-[300px] bg-white border border-gray-100 animate-pulse rounded-lg" />
             ) : spotlight ? (
               <SpotlightDealCard product={spotlight} />
             ) : null}
 
             <div className="space-y-3">
                 {loading ? (
-                  [0, 1, 2].map(i => <div key={i} className="h-28 bg-white border border-gray-100 animate-pulse rounded-lg" />)
+                  [0, 1, 2].map(i => <div key={i} className="h-24 bg-white border border-gray-100 animate-pulse rounded-lg" />)
                 ) : quickPicks.map(p => (
                   <QuickDealCard key={p.id} product={p} />
                 ))}
 
-                {/* WHATSAPP CALLOUT - Simple Style */}
+                {/* WHATSAPP CALLOUT */}
                 <button 
                   onClick={() => openWhatsappGroupDirect()}
-                  className="w-full p-6 bg-green-600 text-white rounded-lg flex items-center gap-4 hover:bg-green-700 transition-colors"
+                  className="w-full p-5 bg-green-600 text-white rounded-lg flex items-center gap-4 hover:bg-green-700 transition-colors shadow-sm"
                 >
-                  <MessageCircle size={32} />
+                  <MessageCircle size={28} />
                   <div className="text-left">
-                    <div className="text-sm font-bold uppercase">Grupo VIP no WhatsApp</div>
-                    <div className="text-xs opacity-90">Receba todas as ofertas no celular</div>
+                    <div className="text-xs font-bold uppercase">Grupo VIP WhatsApp</div>
+                    <div className="text-xs opacity-90">Receba ofertas no celular</div>
                   </div>
-                  <ArrowRight size={20} className="ml-auto" />
+                  <ArrowRight size={18} className="ml-auto" />
                 </button>
             </div>
           </div>
@@ -157,47 +154,45 @@ export const HomeEditorial = memo(function HomeEditorial({
       )}
 
       {showFeed && (
-        <section className="space-y-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-gray-200 pb-6">
-            <div className="flex items-center gap-3">
-              <ShoppingBag className="text-blue-600" size={24} />
-              <h2 className="text-2xl font-black text-gray-900 uppercase">Mais Ofertas</h2>
+        <section className="space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="text-blue-600" size={20} />
+              <h2 className="text-xl font-bold text-gray-900 uppercase">Todas as Ofertas</h2>
             </div>
 
-            <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg">
+            <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-md">
               <button
                 onClick={() => setFeedMode('offers')}
-                className={`px-6 py-2 text-xs font-bold uppercase rounded-md transition-all relative ${feedMode === 'offers' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-4 py-1.5 text-xs font-bold uppercase rounded-md transition-all ${feedMode === 'offers' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
               >
                 Ofertas
-                {feedMode === 'offers' && <div className="absolute -bottom-2.5 left-0 right-0 h-0.5 bg-blue-600" />}
               </button>
               <button
                 onClick={() => setFeedMode('coupons')}
-                className={`px-6 py-2 text-xs font-bold uppercase rounded-md transition-all relative ${feedMode === 'coupons' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-4 py-1.5 text-xs font-bold uppercase rounded-md transition-all ${feedMode === 'coupons' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
               >
                 Cupons
-                {feedMode === 'coupons' && <div className="absolute -bottom-2.5 left-0 right-0 h-0.5 bg-blue-600" />}
               </button>
             </div>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-4">
             {feedMode === 'coupons' ? (
               <div className="grid gap-4">
                 {feedCoupons.map(coupon => <CouponCard key={coupon.id} coupon={coupon} />)}
               </div>
             ) : (
-              <div className="grid gap-6">
+              <div className="grid gap-4">
                 {loading ? (
-                  [0, 1, 2, 3].map(i => <div key={i} className="h-44 bg-white border border-gray-100 animate-pulse rounded-lg" />)
+                  [0, 1, 2, 3].map(i => <div key={i} className="h-40 bg-white border border-gray-100 animate-pulse rounded-lg" />)
                 ) : (
                   feedProducts.map(p => <ProductListCard key={p.id} product={p} />)
                 )}
               </div>
             )}
             
-            <div ref={loadMoreRef} className="py-20 flex justify-center">
+            <div ref={loadMoreRef} className="py-12 flex justify-center">
               {loadingMore && <LoaderCircle className="animate-spin text-blue-600" size={32} />}
             </div>
           </div>

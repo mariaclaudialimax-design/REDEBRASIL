@@ -1,117 +1,94 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Check, Copy, ShieldCheck, ArrowRight, Ticket, Loader2 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { prepareOutboundRedirect } from '@/src/lib/tracking';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ExternalLink, ShoppingBag, Ticket, Loader2, CheckCircle2, Copy, AlertCircle } from 'lucide-react';
 
-export function Redirect() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const [entity, setEntity] = useState<any>(null);
-  const [countdown, setCountdown] = useState(2);
+export default function Redirect() {
+  const [searchParams] = useSearchParams();
+  const [countdown, setCountdown] = useState(3);
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState(false);
-  const [redirectUrl, setRedirectUrl] = useState<string>('');
-  const [type, setType] = useState<'product' | 'coupon'>('product');
-  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [entity, setEntity] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  const productId = searchParams.get('product_id');
+  const couponId = searchParams.get('coupon_id');
+  const type = productId ? 'product' : 'coupon';
+  const id = productId || couponId;
 
   useEffect(() => {
-    async function loadEntity() {
-      if (!id) return;
-      const normalizedId = String(id).trim().toLowerCase().replace(/^s/, '');
-      
+    async function fetchData() {
+      if (!id) {
+        setError('ID não fornecido');
+        setLoading(false);
+        return;
+      }
+
       try {
-        let res = await fetch(`/api/products?id=${normalizedId}&single=true`);
-        let json = await res.json();
-        let data = json.data || json;
+        const endpoint = type === 'product' ? `/api/products/${id}` : `/api/coupons/${id}`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
 
-        if (res.ok && data && data.id) {
-          setEntity(data);
-          setType('product');
-          setCountdown(data.coupon_code ? 3 : 2);
-          setRedirectUrl(`/api/redirect?id=${data.id}`);
-          return;
-        }
-
-        res = await fetch(`/api/public-coupons?id=${normalizedId}`);
-        json = await res.json();
-        const coupon = json.coupon || (Array.isArray(json.coupons) ? json.coupons[0] : null);
-
-        if (coupon) {
-          setEntity(coupon);
-          setType('coupon');
-          setCountdown(coupon.code ? 3 : 2);
-          setRedirectUrl(`/api/redirect?coupon_id=${coupon.id}`);
-          return;
-        }
-
-        setError(true);
-        setTimeout(() => navigate('/'), 2500);
-
-      } catch (err) {
-        console.error(err);
-        setError(true);
-        setTimeout(() => navigate('/'), 2500);
+        if (!res.ok) throw new Error(data.error || 'Erro ao carregar dados');
+        setEntity(type === 'product' ? data.product : data.coupon);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
       }
     }
 
-    loadEntity();
-  }, [id, navigate]);
-
-  const runRedirect = useCallback(async () => {
-    if (!entity || isRedirecting) return;
-    setIsRedirecting(true);
-
-    const fallbackUrl = redirectUrl || entity.affiliate_url;
-    if (!fallbackUrl) {
-      setIsRedirecting(false);
-      return;
-    }
-
-    try {
-      const prepared = await prepareOutboundRedirect({
-        redirectUrl: fallbackUrl,
-        productId: type === 'product' ? entity?.id : null,
-        value: type === 'product' ? Number(entity?.price || 0) : 0,
-        platform: type === 'product' ? entity?.platform : (entity?.store || entity?.platform),
-        pageType: 'redirect',
-      });
-      window.location.href = prepared.redirectUrl || fallbackUrl;
-    } catch (_error) {
-      setIsRedirecting(false);
-      window.location.href = fallbackUrl;
-    }
-  }, [entity, isRedirecting, redirectUrl, type]);
+    fetchData();
+  }, [id, type]);
 
   useEffect(() => {
-    if (!entity || countdown < 0 || isRedirecting) return;
-    if (countdown === 0) {
-      void runRedirect();
-      return;
-    }
-    const timer = setInterval(() => setCountdown((prev) => prev - 1), 1000);
-    return () => clearInterval(timer);
-  }, [countdown, entity, isRedirecting, runRedirect]);
+    if (loading || error || !entity) return;
 
-  function copyCode() {
+    const timer = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          handleRedirect();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [loading, error, entity]);
+
+  const handleRedirect = () => {
+    const url = type === 'product' ? entity.affiliate_url : entity.affiliate_url;
+    if (url) {
+      window.location.href = url;
+    }
+  };
+
+  const handleCopy = async () => {
     const code = type === 'product' ? entity?.coupon_code : entity?.code;
-    if (!code) return;
-    navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (code) {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Loader2 className="animate-spin text-blue-600" size={48} />
+      </div>
+    );
   }
 
-  if (error) {
+  if (error || !entity) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center px-4">
-        <div className="max-w-md w-full text-center space-y-6">
-          <div className="mx-auto w-16 h-16 bg-slate-50 rounded-xl flex items-center justify-center text-slate-300">
-            <Ticket size={32} />
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-slate-900">Link não encontrado</h1>
-            <p className="text-slate-500">Essa oferta pode ter expirado. Redirecionando para a página inicial...</p>
-          </div>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-100 text-center space-y-4 max-w-md">
+          <AlertCircle className="mx-auto text-red-500" size={48} />
+          <h1 className="text-xl font-bold text-gray-900">Ops! Algo deu errado</h1>
+          <p className="text-gray-500">{error || 'Não conseguimos encontrar o que você procurava.'}</p>
+          <a href="/" className="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg font-bold">Voltar para a Home</a>
         </div>
       </div>
     );
@@ -121,88 +98,40 @@ export function Redirect() {
   const storeName = type === 'product' ? entity?.platform : (entity?.store || entity?.platform);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-lg space-y-8">
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="bg-white border border-slate-200 rounded-xl shadow-xl shadow-slate-200/50 p-8 md:p-12 relative overflow-hidden"
-        >
-          {/* Top Progress Bar */}
-          <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100">
-            <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: '100%' }}
-                transition={{ duration: code ? 3 : 2, ease: 'linear' }}
-                className="h-full bg-slate-900"
-            />
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-lg bg-white rounded-xl shadow-xl border border-gray-100 p-8 md:p-12 text-center space-y-8">
+        <div className="space-y-4">
+          <div className="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto">
+            {type === 'product' ? <ShoppingBag size={40} /> : <Ticket size={40} />}
           </div>
+          <h1 className="text-2xl font-black text-gray-900">Redirecionando você...</h1>
+          <p className="text-gray-500">Você será levado para a loja <strong>{storeName}</strong> em {countdown} segundos.</p>
+        </div>
 
-          <div className="flex flex-col items-center text-center space-y-8">
-             {/* Icon/Image Slot */}
-             <div className="w-24 h-24 rounded-lg bg-white border border-slate-100 p-4 flex items-center justify-center shadow-sm">
-                {type === 'product' ? (
-                    <img src={entity?.image_url} alt="" className="w-full h-full object-contain" />
-                ) : (
-                    <Ticket size={40} className="text-slate-400" />
-                )}
-             </div>
-
-             <div className="space-y-3">
-               <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-50 text-slate-600 text-[10px] font-bold uppercase tracking-widest rounded border border-slate-100">
-                  <ShieldCheck size={14} /> Link Verificado
-               </div>
-               <h1 className="text-2xl font-bold text-slate-900">
-                  Encaminhando para {storeName || 'Loja'}
-               </h1>
-               <p className="text-slate-500 text-sm font-medium">
-                  Você será redirecionado em <span className="text-slate-900 font-bold">{countdown}s</span>
-               </p>
-             </div>
-
-             <AnimatePresence>
-                {code && (
-                    <motion.div 
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="w-full p-6 bg-slate-50 rounded-lg border border-slate-200 space-y-4"
-                    >
-                        <div className="space-y-1">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">CÓDIGO DO CUPOM</span>
-                          <div className="text-3xl font-black text-slate-900 uppercase tracking-tight">{code}</div>
-                        </div>
-                        <button 
-                            onClick={copyCode}
-                            className={`w-full h-12 rounded-md font-bold text-sm transition-all ${
-                                copied ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white hover:bg-slate-800'
-                            }`}
-                        >
-                            {copied ? 'CÓDIGO COPIADO!' : 'COPIAR CÓDIGO'}
-                        </button>
-                    </motion.div>
-                )}
-             </AnimatePresence>
-
-             <div className="flex flex-col items-center gap-4">
-               <button
-                  onClick={() => runRedirect()}
-                  disabled={isRedirecting}
-                  className="flex items-center gap-2 text-slate-400 font-bold text-xs hover:text-slate-900 transition-colors uppercase tracking-widest"
-               >
-                  {isRedirecting ? (
-                    <>Redirecionando <Loader2 size={14} className="animate-spin" /></>
-                  ) : (
-                    <>Ir agora sem esperar <ArrowRight size={14} /></>
-                  )}
-               </button>
-             </div>
+        {code && (
+          <div className="bg-blue-50 p-6 rounded-xl space-y-4 border border-blue-100">
+            <p className="text-sm font-bold text-blue-800 uppercase tracking-wider">Use este cupom no carrinho:</p>
+            <div className="flex items-center justify-center gap-4">
+              <span className="text-3xl font-black text-gray-900 tracking-widest">{code}</span>
+              <button 
+                onClick={handleCopy}
+                className={`p-2 rounded-lg transition-all ${copied ? 'bg-green-500 text-white' : 'bg-white text-blue-600 shadow-sm border border-blue-100'}`}
+              >
+                {copied ? <CheckCircle2 size={24} /> : <Copy size={24} />}
+              </button>
+            </div>
+            {copied && <p className="text-xs font-bold text-green-600 uppercase">Copiado com sucesso!</p>}
           </div>
-        </motion.div>
+        )}
 
-        <div className="flex items-center justify-center gap-4 text-[10px] font-bold text-slate-300 uppercase tracking-[0.2em]">
-            <span>Rede Brasil</span>
-            <div className="w-1 h-1 rounded-full bg-slate-200" />
-            <span>Sistema Seguro</span>
+        <div className="space-y-4">
+          <button 
+            onClick={handleRedirect}
+            className="w-full h-14 bg-blue-600 text-white rounded-xl font-bold text-lg flex items-center justify-center gap-2 hover:bg-blue-700 shadow-lg shadow-blue-100 transition-all"
+          >
+            Ir para a Loja <ExternalLink size={20} />
+          </button>
+          <a href="/" className="block text-sm text-gray-400 hover:text-gray-600 font-medium underline">Cancelar e voltar para a home</a>
         </div>
       </div>
     </div>

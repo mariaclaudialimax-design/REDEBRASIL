@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { auth } from '@/src/lib/auth';
@@ -6,7 +5,6 @@ import { getMyEmailPreferences, saveMyEmailPreferences } from '@/src/lib/emailAu
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { User, Bookmark, Settings, LogOut, ChevronRight, ShoppingBag, Camera, Loader2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { Helmet } from 'react-helmet-async';
 
 async function convertToWebP(file: File): Promise<Blob> {
@@ -90,19 +88,19 @@ export default function Profile() {
     finally { setUploading(false); }
   };
 
-  if (loading) return <div className="flex items-center justify-center min-h-screen"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div></div>;
-  if (!user) return <div className="max-w-7xl mx-auto px-4 py-20 text-center"><div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6"><User size={48} className="text-gray-400" /></div><h1 className="text-3xl font-black text-gray-900 mb-4">Acesso Restrito</h1><p className="text-gray-500 mb-8">Faça login para ver seu perfil.</p><a href="/" className="bg-primary px-8 py-4 rounded-2xl font-black text-gray-900 shadow-lg shadow-yellow-100">Voltar</a></div>;
+  if (loading) return <div className="flex items-center justify-center min-h-screen"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-600"></div></div>;
+  if (!user) return <div className="max-w-7xl mx-auto px-4 py-20 text-center"><div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6"><User size={48} className="text-gray-400" /></div><h1 className="text-3xl font-black text-gray-900 mb-4">Acesso Restrito</h1><p className="text-gray-500 mb-8">Faça login para ver seu perfil.</p><a href="/" className="bg-blue-600 px-8 py-4 rounded-xl font-black text-white shadow-lg">Voltar</a></div>;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 md:py-12">
       <Helmet><title>Meu Perfil | Rede Brasil Ofertas</title></Helmet>
       <div className="flex flex-col lg:flex-row gap-8">
         <aside className="w-full lg:w-80 shrink-0">
-          <div className="bg-white rounded-[2.5rem] p-8 shadow-sm border border-gray-100 text-center mb-6">
+          <div className="bg-white rounded-xl p-8 shadow-sm border border-gray-100 text-center mb-6">
             <div className="relative inline-block mb-6 group cursor-pointer">
               <input type="file" id="avatar-input" className="hidden" accept="image/*" onChange={handleAvatarChange} disabled={uploading} />
               <label htmlFor="avatar-input" className="cursor-pointer block relative">
-                <img src={user.avatar_url || user.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${user.email}&background=f97316&color=fff&size=128`} className="w-32 h-32 rounded-full border-4 border-primary shadow-xl object-cover transition-opacity group-hover:opacity-75" alt="Avatar" />
+                <img src={user.avatar_url || user.user_metadata?.avatar_url || `https://ui-avatars.com/api/?name=${user.email}&background=2563eb&color=fff&size=128`} className="w-32 h-32 rounded-full border-4 border-blue-600 shadow-xl object-cover transition-opacity group-hover:opacity-75" alt="Avatar" />
                 <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><Camera className="text-white" size={32} /></div>
                 {uploading && <div className="absolute inset-0 flex items-center justify-center bg-black/20 rounded-full"><Loader2 className="animate-spin text-white" size={24} /></div>}
               </label>
@@ -110,38 +108,36 @@ export default function Profile() {
             <h2 className="text-2xl font-black text-gray-900 mb-1 truncate">@{user.username || user.email.split('@')[0]}</h2>
             <p className="text-sm text-gray-400 font-medium mb-8">{user.email}</p>
             <div className="space-y-2">
-              <button onClick={() => setActiveTab('saved')} className={`w-full flex items-center justify-between px-6 py-4 rounded-2xl font-bold ${activeTab === 'saved' ? 'bg-orange-50 text-orange-600' : 'text-gray-500 hover:bg-gray-50'}`}><div className="flex items-center gap-3"><Bookmark size={20} />Salvas</div><ChevronRight size={16} /></button>
-              <button onClick={() => setActiveTab('settings')} className={`w-full flex items-center justify-between px-6 py-4 rounded-2xl font-bold ${activeTab === 'settings' ? 'bg-orange-50 text-orange-600' : 'text-gray-500 hover:bg-gray-50'}`}><div className="flex items-center gap-3"><Settings size={20} />Configurações</div><ChevronRight size={16} /></button>
-              <button onClick={handleSignOut} className="w-full flex items-center gap-3 px-6 py-4 rounded-2xl font-bold text-red-500 hover:bg-red-50 transition-all"><LogOut size={20} />Sair da conta</button>
+              <button onClick={() => setActiveTab('saved')} className={`w-full flex items-center justify-between px-6 py-4 rounded-xl font-bold ${activeTab === 'saved' ? 'bg-blue-50 text-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}><div className="flex items-center gap-3"><Bookmark size={20} />Salvas</div><ChevronRight size={16} /></button>
+              <button onClick={() => setActiveTab('settings')} className={`w-full flex items-center justify-between px-6 py-4 rounded-xl font-bold ${activeTab === 'settings' ? 'bg-blue-50 text-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}><div className="flex items-center gap-3"><Settings size={20} />Configurações</div><ChevronRight size={16} /></button>
+              <button onClick={handleSignOut} className="w-full flex items-center gap-3 px-6 py-4 rounded-xl font-bold text-red-500 hover:bg-red-50 transition-all"><LogOut size={20} />Sair da conta</button>
             </div>
           </div>
-          <div className="bg-gray-900 rounded-[2.5rem] p-8 text-white">
-            <h3 className="font-black text-lg mb-4 flex items-center gap-2"><ShoppingBag className="text-primary" />Estatísticas</h3>
+          <div className="bg-gray-900 rounded-xl p-8 text-white">
+            <h3 className="font-black text-lg mb-4 flex items-center gap-2"><ShoppingBag className="text-blue-500" />Estatísticas</h3>
             <div className="space-y-4">
-              <div className="flex justify-between items-center"><span className="text-gray-400 text-sm">Salvas</span><span className="font-black text-primary">{savedProducts.length}</span></div>
+              <div className="flex justify-between items-center"><span className="text-gray-400 text-sm">Salvas</span><span className="font-black text-blue-500">{savedProducts.length}</span></div>
             </div>
           </div>
         </aside>
         <main className="flex-grow">
-          <AnimatePresence mode="wait">
             {activeTab === 'saved' ? (
-              <motion.div key="saved" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
+              <div>
                 <div className="flex items-center justify-between mb-8"><h1 className="text-3xl font-black text-gray-900">Salvas</h1></div>
-                {savedProducts.length > 0 ? <div className="space-y-6">{savedProducts.map((p) => <ProductListCard key={p.id} product={p} />)}</div> : <div className="bg-white rounded-[2.5rem] p-20 text-center">Vazio</div>}
-              </motion.div>
+                {savedProducts.length > 0 ? <div className="space-y-6">{savedProducts.map((p) => <ProductListCard key={p.id} product={p} />)}</div> : <div className="bg-white rounded-xl p-20 text-center border border-gray-100">Nenhuma oferta salva.</div>}
+              </div>
             ) : (
-              <motion.div key="settings" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="bg-white rounded-[2.5rem] p-10 shadow-sm">
+              <div className="bg-white rounded-xl p-10 shadow-sm border border-gray-100">
                 <h1 className="text-3xl font-black text-gray-900 mb-8">Configurações</h1>
                 <div className="space-y-4">
-                  <label className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl cursor-pointer">
+                  <label className="flex items-center justify-between p-4 bg-gray-50 rounded-xl cursor-pointer">
                     <span className="font-bold text-gray-700">Newsletter</span>
-                    <input type="checkbox" checked={newsletterOptIn} onChange={(e) => setNewsletterOptIn(e.target.checked)} className="w-6 h-6 rounded border-gray-300 text-primary" />
+                    <input type="checkbox" checked={newsletterOptIn} onChange={(e) => setNewsletterOptIn(e.target.checked)} className="w-6 h-6 rounded border-gray-300 text-blue-600" />
                   </label>
-                  <button onClick={handleSavePreferences} disabled={savingPreferences} className="bg-gray-900 text-white px-10 py-4 rounded-2xl font-black">Salvar</button>
+                  <button onClick={handleSavePreferences} disabled={savingPreferences} className="bg-blue-600 text-white px-10 py-4 rounded-xl font-black">Salvar Alterações</button>
                 </div>
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
         </main>
       </div>
     </div>

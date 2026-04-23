@@ -1,12 +1,12 @@
+import React from 'react';
 import { Helmet } from 'react-helmet-async';
-import { motion } from 'motion/react';
 import { SITE_INFO } from '@/src/lib/site';
 
 export function Disclaimer() {
   const url = `${window.location.origin}/aviso-legal`;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-20 px-6">
+    <div className="min-h-screen bg-gray-50 py-12 px-4 md:py-20 md:px-6">
       <Helmet>
         <title>Aviso Legal | RedeBrasilOfertas</title>
         <meta
@@ -16,11 +16,7 @@ export function Disclaimer() {
         <link rel="canonical" href={url} />
       </Helmet>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="max-w-4xl mx-auto bg-white rounded-3xl shadow-sm border border-gray-100 p-8 md:p-12"
-      >
+      <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-sm border border-gray-100 p-8 md:p-12">
         <h1 className="text-3xl font-bold text-gray-900 mb-8">Aviso Legal</h1>
 
         <div className="prose prose-gray max-w-none space-y-6 text-gray-600">
@@ -68,7 +64,7 @@ export function Disclaimer() {
             </ul>
           </section>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { auth } from '@/src/lib/auth';
 import { X, Mail, ChevronLeft, CheckCircle2, AlertCircle } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+
 
 interface AuthModalProps { isOpen: boolean; onClose: () => void; initialStep?: AuthStep; }
 type AuthStep = 'initial' | 'email-entry' | 'register' | 'login' | 'confirmation-sent';
@@ -68,8 +68,8 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
 
   return createPortal((
     <div className="fixed inset-0 z-[100] grid place-items-center p-4">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={handleClose} className="absolute inset-0 bg-black/20 backdrop-blur-sm" />
-      <motion.div 
+      < initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={handleClose} className="absolute inset-0 bg-black/20 backdrop-blur-sm" />
+      < 
         initial={{ scale: 0.9, opacity: 0, y: 20 }} 
         animate={{ scale: 1, opacity: 1, y: 0 }} 
         className="relative w-full max-w-[400px] bg-white rounded-[32px] shadow-2xl overflow-hidden p-10"
@@ -78,7 +78,7 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
         
         <AnimatePresence mode="wait">
           {step === 'initial' && (
-            <motion.div key="initial" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="text-center space-y-6">
+            < key="initial" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="text-center space-y-6">
               <div className="space-y-2">
                 <h2 className="text-3xl font-black text-gray-900 tracking-tight">Bem-vindo(a)!</h2>
                 <p className="text-sm text-gray-400 font-medium">Economize, favorite ofertas e participe da nossa comunidade.</p>
@@ -97,11 +97,11 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                   <img src="https://www.google.com/favicon.ico" className="w-5 h-5" alt="Google" /> Continuar com Google
                 </button>
               </div>
-            </motion.div>
+            </>
           )}
 
           {step === 'email-entry' && (
-            <motion.div key="email" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
+            < key="email" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
               <button onClick={() => setStep('initial')} className="text-gray-400 font-bold text-xs flex items-center gap-1 hover:text-gray-900 transition-colors">
                 <ChevronLeft size={14} /> Voltar
               </button>
@@ -124,11 +124,11 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
               >
                 {loading ? 'Verificando...' : 'Continuar'}
               </button>
-            </motion.div>
+            </>
           )}
 
           {(step === 'login' || step === 'register') && (
-            <motion.div key="password" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
+            < key="password" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
               <div className="space-y-1">
                 <h2 className="text-2xl font-black text-gray-900 tracking-tight">{step === 'login' ? 'Que bom te ver de novo!' : 'Crie sua senha'}</h2>
                 <p className="text-sm text-gray-400 font-medium">{email}</p>
@@ -166,11 +166,11 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
               >
                 {loading ? 'Processando...' : step === 'login' ? 'Entrar' : 'Criar Conta'}
               </button>
-            </motion.div>
+            </>
           )}
 
           {step === 'confirmation-sent' && (
-            <motion.div key="success" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center space-y-6">
+            < key="success" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center space-y-6">
               <div className="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-3xl mx-auto flex items-center justify-center">
                 <CheckCircle2 size={40} />
               </div>
@@ -179,10 +179,10 @@ export function AuthModal({ isOpen, onClose, initialStep = 'initial' }: AuthModa
                 <p className="text-sm text-gray-400 font-medium">Enviamos um e-mail de confirmação. Verifique sua caixa de entrada para ativar sua conta.</p>
               </div>
               <button onClick={handleClose} className="w-full h-14 bg-gray-900 text-white rounded-2xl font-bold hover:bg-black transition-all">Entendido</button>
-            </motion.div>
+            </>
           )}
         </AnimatePresence>
-      </motion.div>
+      </>
     </div>
   ), document.body);
 }

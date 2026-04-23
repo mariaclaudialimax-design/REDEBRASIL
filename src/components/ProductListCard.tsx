@@ -20,61 +20,51 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
 }: ProductListCardProps) {
   
   return (
-    <div className="group">
+    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white hover:border-blue-300 transition-all shadow-sm">
       <Link
         to={getProductPath(product)}
-        className="ui-card flex flex-col sm:flex-row items-center gap-6 p-4 sm:p-5 bg-white hover:border-blue-300 transition-all"
+        className="flex flex-col sm:flex-row items-center gap-4 p-4"
         onClick={() => trackEvent('click_product', { product_id: product.id, element: 'card' })}
       >
         {/* Product Image */}
-        <div className="w-full sm:w-40 h-40 shrink-0 bg-white rounded-lg p-2 flex items-center justify-center overflow-hidden border border-gray-50">
+        <div className="w-full sm:w-32 h-32 shrink-0 bg-white flex items-center justify-center p-1">
           <img
             src={resolveImageUrl(product.image_url)}
             alt={product.name}
-            className="h-full w-full object-contain group-hover:scale-105 transition-transform duration-300"
+            className="h-full w-full object-contain"
             loading={prioritizeImage ? 'eager' : 'lazy'}
           />
         </div>
 
         {/* Content */}
-        <div className="flex-1 min-w-0 w-full space-y-3">
+        <div className="flex-1 min-w-0 w-full space-y-2">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{product.platform}</span>
+            <span className="text-[10px] font-bold text-gray-400 uppercase">{product.platform}</span>
             {product.coupon_code && (
               <span className="px-2 py-0.5 bg-green-50 text-green-700 text-[10px] font-bold rounded border border-green-200">
-                CUPOM: {product.coupon_code}
+                {product.coupon_code}
               </span>
             )}
           </div>
 
-          <h3 className="text-base font-bold text-gray-900 line-clamp-2 leading-tight group-hover:text-blue-600 transition-colors">
+          <h3 className="text-sm font-bold text-gray-800 line-clamp-2 leading-tight">
             {product.name}
           </h3>
 
-          <div className="flex items-end justify-between gap-4">
-            <div className="space-y-1">
+          <div className="flex items-center justify-between">
+            <div className="flex flex-col">
               {product.old_price && product.old_price > 0 && (
-                <span className="text-xs text-gray-400 line-through">
-                  De R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                <span className="text-[10px] text-gray-400 line-through">
+                  R$ {product.old_price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
               )}
-              <div className="flex items-baseline gap-1">
-                <span className="text-xs font-bold text-gray-400">R$</span>
-                <span className="text-2xl font-black text-[#2563eb] tracking-tight">
-                  {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
+              <span className="text-xl font-black text-blue-600">
+                R$ {product.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div 
-                className="hidden sm:flex h-10 px-6 items-center justify-center rounded-md bg-[#f97316] text-white text-xs font-bold hover:bg-[#ea580c] transition-all shadow-md"
-              >
-                IR PARA A LOJA
-              </div>
-              <div className="flex sm:hidden h-10 px-4 items-center justify-center rounded-md bg-[#2563eb] text-white text-xs font-bold">
-                OFERTA
-              </div>
+            <div className="bg-orange-500 text-white px-4 py-2 rounded font-bold text-xs uppercase shadow-sm">
+              Abrir
             </div>
           </div>
         </div>

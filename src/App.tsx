@@ -197,7 +197,7 @@ function AppContent() {
             <Routes>
               <Route path="/" element={
                 <MainLayout topContent={
-                  <HeroSlider />
+                  <div className="h-4 bg-gray-100 rounded-lg animate-pulse" />
                 } showSidebar={false}>
                   <Home 
                     searchQuery={searchQuery} 

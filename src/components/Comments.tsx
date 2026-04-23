@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { auth } from '@/src/lib/auth';
 import { MessageSquare, Send, User, AlertCircle } from 'lucide-react';
-import { motion } from 'motion/react';
+
 
 interface Comment {
   id: string;
@@ -69,7 +69,7 @@ export function Comments({ productId }: { productId: string }) {
 
       <div className="space-y-6">
         {loading ? <div className="text-center text-slate-400 font-bold py-10">Carregando...</div> : comments.map((c) => (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} key={c.id} className="flex gap-4">
+          < initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} key={c.id} className="flex gap-4">
             <div className="shrink-0">{c.profiles?.avatar_url ? <img src={c.profiles.avatar_url} className="w-10 h-10 rounded-full border border-slate-100 object-cover" alt="Avatar" /> : <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400"><User size={20} /></div>}</div>
             <div className="flex-grow">
               <div className="flex items-center gap-2 mb-1">
@@ -78,7 +78,7 @@ export function Comments({ productId }: { productId: string }) {
               </div>
               <div className="text-sm text-slate-600 leading-relaxed bg-slate-50/50 p-4 rounded-2xl rounded-tl-none border border-slate-100">{c.content}</div>
             </div>
-          </motion.div>
+          </>
         ))}
       </div>
     </div>

@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { Product } from '@/src/types';
 import { trackEvent } from '@/src/lib/tracking';
-import { AnimatePresence, motion } from 'motion/react';
+
 import { CheckCircle, ChevronRight, Share2, Copy, ExternalLink, ArrowLeft } from 'lucide-react';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { resolveImageUrl } from '@/src/lib/imageUrl';

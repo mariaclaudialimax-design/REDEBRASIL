@@ -1,74 +1,54 @@
+import React from 'react';
 import { Helmet } from 'react-helmet-async';
-import { motion } from 'motion/react';
-import { SITE_INFO } from '@/src/lib/site';
 
 export function PrivacyPolicy() {
   const url = `${window.location.origin}/politica-de-privacidade`;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-20 px-6">
+    <div className="min-h-screen bg-gray-50 py-12 px-4 md:py-20 md:px-6">
       <Helmet>
         <title>Política de Privacidade | RedeBrasilOfertas</title>
         <meta
           name="description"
-          content="Saiba como a RedeBrasilOfertas trata cookies, rastreamento e dados de navegação."
+          content="Conheça nossa política de privacidade e como tratamos seus dados na RedeBrasilOfertas."
         />
         <link rel="canonical" href={url} />
       </Helmet>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="max-w-4xl mx-auto bg-white rounded-3xl shadow-sm border border-gray-100 p-8 md:p-12"
-      >
+      <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-sm border border-gray-100 p-8 md:p-12">
         <h1 className="text-3xl font-bold text-gray-900 mb-8">Política de Privacidade</h1>
 
         <div className="prose prose-gray max-w-none space-y-6 text-gray-600">
           <section>
             <h2 className="text-xl font-bold text-gray-900 mb-4">1. Coleta de Informações</h2>
             <p>
-              O RedeBrasilOfertas não coleta informações pessoais sensíveis para fins de navegação. Também não solicitamos
-              dados de pagamento, pois as compras são feitas em lojas parceiras.
+              Coletamos informações básicas de navegação para melhorar sua experiência. Se você se cadastrar,
+              coletamos seu e-mail e nome de usuário.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-4">2. Cookies e Rastreamento</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">2. Uso de Dados</h2>
             <p>
-              Utilizamos cookies para melhorar a experiência e para análise de tráfego. Links de afiliados também podem
-              usar cookies para registrar a origem da indicação.
+              Seus dados são usados apenas para autenticação e envio de newsletter (caso solicitado). Não vendemos seus dados a terceiros.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-4">3. Links para Terceiros</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">3. Cookies</h2>
             <p>
-              Nosso site contém links para plataformas externas (Shopee, Amazon, Mercado Livre e outras). Recomendamos
-              a leitura da política de privacidade de cada uma delas.
+              Usamos cookies para manter sua sessão ativa e analisar o tráfego do site de forma anônima.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-4">4. Segurança</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">4. Links de Terceiros</h2>
             <p>
-              Adotamos medidas padrão de segurança para proteger o site e a navegação dos usuários.
+              Nosso site contém links para lojas parceiras. Uma vez que você sai do nosso site, não temos controle sobre a privacidade de outros domínios.
             </p>
-          </section>
-
-          <section>
-            <h2 className="text-xl font-bold text-gray-900 mb-4">5. Contato</h2>
-            <p>
-              Se tiver dúvidas sobre esta política, entre em contato pelos canais oficiais:
-            </p>
-            <ul className="mt-4 space-y-2">
-              {SITE_INFO.supportEmail ? <li>E-mail: {SITE_INFO.supportEmail}</li> : null}
-              {SITE_INFO.supportPhone ? <li>Telefone/WhatsApp: {SITE_INFO.supportPhone}</li> : null}
-              {SITE_INFO.addressCityState ? <li>Localização: {SITE_INFO.addressCityState}</li> : null}
-              {SITE_INFO.cnpj ? <li>CNPJ: {SITE_INFO.cnpj}</li> : null}
-            </ul>
           </section>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

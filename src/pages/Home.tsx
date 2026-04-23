@@ -5,7 +5,7 @@ import { Product } from '@/src/types';
 import { useInView } from 'react-intersection-observer';
 import { HomeEditorial } from '@/src/components/home/HomeEditorial';
 import { Sidebar } from '@/src/components/Sidebar';
-import { DynamicSection } from '@/src/components/home/DynamicSections';
+import { useVisitorId } from '@/src/hooks/useVisitorId';
 import { useVisitorId } from '@/src/hooks/useVisitorId';
 import { TrendingUp, Zap, MousePointer2, ChevronRight, Smartphone, Home as HomeIcon, Shirt, Sparkles, Gamepad2, Bike, Car, Baby, Utensils } from 'lucide-react';
 import useSWR from 'swr';

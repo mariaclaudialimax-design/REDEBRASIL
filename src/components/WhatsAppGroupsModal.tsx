@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+
 import { ArrowRight, ExternalLink, MessageCircle, X } from 'lucide-react';
 import { getPublicWhatsappGroups, type PublicWhatsappGroup } from '@/src/lib/whatsappGroups';
 import { SITE_INFO } from '@/src/lib/site';
@@ -91,7 +91,7 @@ export function WhatsAppGroupsModalProvider({ children }: { children: React.Reac
       <AnimatePresence>
         {open && (
           <>
-            <motion.button
+            <
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -101,7 +101,7 @@ export function WhatsAppGroupsModalProvider({ children }: { children: React.Reac
             />
 
             <div className="fixed inset-0 z-[121] flex items-end justify-center p-2.5 md:items-center md:p-6">
-              <motion.div
+              <
                 initial={{ opacity: 0, y: 28, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 18, scale: 0.98 }}
@@ -248,7 +248,7 @@ export function WhatsAppGroupsModalProvider({ children }: { children: React.Reac
                     </a>
                   </div>
                 )}
-              </motion.div>
+              </>
             </div>
           </>
         )}
