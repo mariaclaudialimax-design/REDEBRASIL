@@ -5,7 +5,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import { Home } from './pages/Home';
 import { CategoryPage } from './pages/CategoryPage';
 import { ProductDetail } from './pages/ProductDetail';
-import { Redirect } from './pages/Redirect';
+import Redirect from './pages/Redirect';
 import { useTrackingParams } from './hooks/useTrackingParams';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
