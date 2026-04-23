@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Copy, ExternalLink, MessageCircle, Store, Ticket, TrendingUp, X } from 'lucide-react';
+import { ArrowRight, Copy, ExternalLink, MessageCircle, Ticket, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BannerRenderer } from './BannerRenderer';
 import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
-import { motion } from 'motion/react';
 
 type CouponItem = {
   id: string;
@@ -124,11 +123,7 @@ export const Sidebar = React.memo(function Sidebar() {
       {/* POPUP - Simple Style */}
       {selectedCoupon && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-md bg-white p-8 rounded-lg shadow-2xl space-y-6"
-          >
+          <div className="relative w-full max-w-md bg-white p-8 rounded-lg shadow-2xl space-y-6">
             <button onClick={() => setSelectedCoupon(null)} className="absolute right-4 top-4 text-gray-400 hover:text-gray-600">
               <X size={24} />
             </button>
@@ -158,7 +153,7 @@ export const Sidebar = React.memo(function Sidebar() {
             >
               {currentHasCode ? (copied ? 'Copiado!' : 'Copiar Código') : 'Ativar Oferta'}
             </button>
-          </motion.div>
+          </div>
         </div>
       )}
     </>

@@ -1,7 +1,6 @@
 import React, { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { Product } from '@/src/types';
-import { motion } from 'motion/react';
 import { resolveImageUrl } from '@/src/lib/imageUrl';
 import { trackEvent } from '@/src/lib/tracking';
 
@@ -21,11 +20,7 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
 }: ProductListCardProps) {
   
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="group"
-    >
+    <div className="group">
       <Link
         to={getProductPath(product)}
         className="ui-card flex flex-col sm:flex-row items-center gap-6 p-4 sm:p-5 bg-white hover:border-blue-300 transition-all"
@@ -84,6 +79,6 @@ export const ProductListCard: React.FC<ProductListCardProps> = memo(function Pro
           </div>
         </div>
       </Link>
-    </motion.div>
+    </div>
   );
 });

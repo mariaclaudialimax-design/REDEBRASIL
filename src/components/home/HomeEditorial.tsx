@@ -6,7 +6,6 @@ import { ProductListCard } from '@/src/components/ProductListCard';
 import { CouponCard } from '@/src/components/CouponCard';
 import { resolveImageUrl } from '@/src/lib/imageUrl';
 import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
-import { motion } from 'motion/react';
 
 interface HomeEditorialProps {
   products: Product[];
@@ -168,15 +167,17 @@ export const HomeEditorial = memo(function HomeEditorial({
             <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg">
               <button
                 onClick={() => setFeedMode('offers')}
-                className={`px-6 py-2 text-xs font-bold uppercase rounded-md transition-all ${feedMode === 'offers' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-6 py-2 text-xs font-bold uppercase rounded-md transition-all relative ${feedMode === 'offers' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
               >
                 Ofertas
+                {feedMode === 'offers' && <div className="absolute -bottom-2.5 left-0 right-0 h-0.5 bg-blue-600" />}
               </button>
               <button
                 onClick={() => setFeedMode('coupons')}
-                className={`px-6 py-2 text-xs font-bold uppercase rounded-md transition-all ${feedMode === 'coupons' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-6 py-2 text-xs font-bold uppercase rounded-md transition-all relative ${feedMode === 'coupons' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
               >
                 Cupons
+                {feedMode === 'coupons' && <div className="absolute -bottom-2.5 left-0 right-0 h-0.5 bg-blue-600" />}
               </button>
             </div>
           </div>
