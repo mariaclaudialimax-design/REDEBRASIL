@@ -17,7 +17,7 @@ import { useState, useEffect } from 'react';
 import { getSettings, initAdvancedTracking, trackPageView } from './lib/tracking';
 import { GroupsHub } from './pages/GroupsHub';
 import { openWhatsappGroupDirect } from './lib/whatsappEntry';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MessageCircle } from 'lucide-react';
 
 function lazyWithReload<T extends ComponentType<any>>(
   importer: () => Promise<{ default: T }>,
