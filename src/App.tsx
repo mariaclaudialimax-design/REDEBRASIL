@@ -165,24 +165,24 @@ function AppContent() {
   }, [location.pathname, isAdminRoute]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-bg)]">
+    <div className="min-h-screen flex flex-col bg-white">
       {!isAdminRoute && !isGroupsRoute && (
         <>
-          {/* 📣 Barra Global WhatsApp (Vibrant Premium Style) */}
-          <div className="px-4 py-3 flex justify-center border-b border-slate-50 bg-white">
+          {/* 📣 Barra Global WhatsApp (Prestige Edition) */}
+          <div className="px-6 py-4 flex justify-center bg-black border-b border-white/5">
             <button
               type="button"
               onClick={() => {
                 void openWhatsappGroupDirect();
               }}
-              className="w-full max-w-[1280px] bg-gradient-to-r from-indigo-600 to-indigo-700 text-white py-2.5 px-6 flex items-center justify-center gap-4 rounded-lg relative z-10 hover:from-indigo-700 hover:to-indigo-800 transition-all shadow-xl shadow-indigo-600/20 active:scale-[0.98]"
+              className="w-full max-w-[1280px] flex items-center justify-between group"
             >
-               <div className="flex items-center gap-2 bg-white/10 px-3 py-1 rounded text-[9px] font-bold uppercase tracking-widest shrink-0 border border-white/10">
-                  WHATSAPP VIP
+               <div className="flex items-center gap-6">
+                 <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-black text-sm">R</div>
+                 <span className="text-[10px] font-bold text-white tracking-[0.4em] uppercase">Membro VIP: Receba ofertas de elite em tempo real</span>
                </div>
-               <span className="min-w-0 text-xs font-bold text-white tracking-wide truncate uppercase">Receba ofertas exclusivas em tempo real</span>
-               <div className="hidden sm:flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest bg-white text-indigo-700 px-3 py-1 rounded ml-2 shadow-sm">
-                  Participar <ArrowRight size={12} />
+               <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-600 group-hover:text-white transition-all">
+                  Participar <ArrowRight size={14} />
                </div>
             </button>
           </div>

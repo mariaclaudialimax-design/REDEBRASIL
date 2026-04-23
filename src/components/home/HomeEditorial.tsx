@@ -1,13 +1,11 @@
 import React, { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Flame, LoaderCircle, Sparkles, MessageCircle, X, Tag, ShoppingBag, LayoutGrid } from 'lucide-react';
+import { ArrowRight, LoaderCircle, Sparkles, MessageCircle, ShoppingBag } from 'lucide-react';
 import { Product } from '@/src/types';
 import { ProductListCard } from '@/src/components/ProductListCard';
 import { CouponCard } from '@/src/components/CouponCard';
 import { resolveImageUrl } from '@/src/lib/imageUrl';
 import { openWhatsappGroupDirect } from '@/src/lib/whatsappEntry';
-import { BannerRenderer } from '@/src/components/BannerRenderer';
-import { trackEvent } from '@/src/lib/tracking';
 
 interface HomeEditorialProps {
   products: Product[];
@@ -40,42 +38,44 @@ function getProductPath(product: Product) {
 
 const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product: Product }) {
   return (
-    <Link to={getProductPath(product)} className="ui-card block group overflow-hidden bg-white hover:border-slate-300 transition-all border-slate-100 rounded-lg p-6">
-      <div className="flex flex-col md:flex-row h-full gap-8">
+    <Link to={getProductPath(product)} className="ui-card block group overflow-hidden bg-white p-8 md:p-12 relative">
+      <div className="flex flex-col lg:flex-row gap-12 items-center">
+        {/* CONTENT AREA - Prestige Editorial */}
+        <div className="lg:w-1/2 flex flex-col justify-center order-2 lg:order-1">
+          <div className="space-y-8">
+            <div className="flex items-center gap-4">
+              <span className="w-12 h-0.5 bg-amber-800" />
+              <span className="text-[10px] font-bold text-amber-800 uppercase tracking-[0.4em]">Elite Pick</span>
+            </div>
+            
+            <h3 className="text-4xl md:text-6xl font-black text-black uppercase leading-[0.9] tracking-tighter">
+              {product.name}
+            </h3>
+            
+            <div className="pt-8">
+               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Preço Exclusivo</div>
+               <div className="flex items-baseline gap-2">
+                 <span className="text-xl font-bold text-black/30">R$</span>
+                 <span className="text-6xl md:text-8xl font-black text-black tracking-tighter">{formatPrice(product.price)}</span>
+               </div>
+            </div>
+
+            <div className="pt-12">
+              <div className="ui-btn-primary h-16 w-full md:w-auto px-12 group-hover:bg-amber-900 transition-all">
+                Explorar Oferta
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* IMAGE AREA */}
-        <div className="md:w-1/2 aspect-square bg-white rounded-md p-6 flex items-center justify-center overflow-hidden border border-slate-50">
+        <div className="lg:w-1/2 aspect-square flex items-center justify-center order-1 lg:order-2">
           <img
             src={resolveImageUrl(product.image_url)}
             alt={product.name}
-            className="h-full w-full object-contain transition-transform duration-700 group-hover:scale-105"
+            className="h-full w-full object-contain transition-transform duration-1000 group-hover:scale-105"
             loading="eager"
           />
-        </div>
-
-        {/* CONTENT AREA */}
-        <div className="md:w-1/2 flex flex-col justify-between py-2">
-          <div className="space-y-5">
-            <div className="flex items-center gap-3">
-              <span className="px-2.5 py-1 bg-indigo-600 text-white text-[9px] font-bold uppercase tracking-widest rounded shadow-lg shadow-indigo-600/20">OFERTA ELITE</span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{product.platform}</span>
-            </div>
-            <h3 className="text-2xl md:text-3xl font-black text-slate-900 group-hover:text-slate-700 transition-colors leading-tight tracking-tight">
-              {product.name}
-            </h3>
-          </div>
-
-          <div className="mt-8">
-            <div className="space-y-1 mb-8">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Preço de Hoje</span>
-              <div className="flex items-baseline gap-1">
-                <span className="text-sm font-bold text-slate-500">R$</span>
-                <span className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">{formatPrice(product.price)}</span>
-              </div>
-            </div>
-            <div className="w-full h-12 bg-indigo-600 text-white flex items-center justify-center rounded-md text-[11px] font-bold uppercase tracking-widest hover:bg-indigo-700 hover:shadow-xl hover:shadow-indigo-600/20 transition-all">
-              Acessar Oferta Agora
-            </div>
-          </div>
         </div>
       </div>
     </Link>
@@ -84,18 +84,14 @@ const SpotlightDealCard = memo(function SpotlightDealCard({ product }: { product
 
 const QuickDealCard = memo(function QuickDealCard({ product }: { product: Product }) {
   return (
-    <Link to={getProductPath(product)} className="ui-card flex items-center gap-4 p-3 hover:border-slate-300 group transition-all rounded-lg border-slate-100 bg-white">
-      <div className="w-20 h-20 shrink-0 bg-white rounded-md p-2 flex items-center justify-center overflow-hidden border border-slate-50">
-        <img src={resolveImageUrl(product.image_url)} alt={product.name} className="h-full w-full object-contain" />
+    <Link to={getProductPath(product)} className="flex items-center gap-6 p-6 hover:bg-slate-50 group transition-all">
+      <div className="w-24 h-24 shrink-0 bg-white flex items-center justify-center overflow-hidden border border-slate-50">
+        <img src={resolveImageUrl(product.image_url)} alt={product.name} className="h-full w-full object-contain group-hover:scale-110 transition-transform duration-500" />
       </div>
-      <div className="min-w-0 flex-1 space-y-1">
-        <h3 className="text-[13px] font-bold text-slate-900 line-clamp-1 group-hover:text-slate-700 transition-colors">{product.name}</h3>
-        <div className="flex items-center justify-between">
-          <div className="text-lg font-black text-slate-900 tracking-tight">R$ {formatPrice(product.price)}</div>
-          <div className="w-7 h-7 rounded bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-slate-900 group-hover:text-white transition-all">
-            <ArrowRight size={14} />
-          </div>
-        </div>
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="text-[8px] font-bold text-slate-300 uppercase tracking-widest">{product.platform}</div>
+        <h3 className="text-sm font-black text-black uppercase line-clamp-1">{product.name}</h3>
+        <div className="text-xl font-black text-black tracking-tight">R$ {formatPrice(product.price)}</div>
       </div>
     </Link>
   );
@@ -159,106 +155,101 @@ export const HomeEditorial = memo(function HomeEditorial({
   const showFeed = renderMode !== 'hero';
 
   return (
-    <div className="w-full space-y-20 px-4 md:px-0 py-8 md:py-0">
+    <div className="w-full space-y-32 px-6 md:px-12 py-12 md:py-20">
       {showHero && (
-        <section className="animate-fade-in">
-          <div className="flex items-center gap-3 mb-10">
-            <div className="w-10 h-10 rounded-lg bg-slate-900 flex items-center justify-center text-white">
-              <Sparkles size={18} />
+        <section className="animate-reveal">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-12 mb-16 border-b border-slate-100 pb-12">
+            <div className="space-y-4">
+               <h2 className="text-[10px] font-bold text-amber-800 uppercase tracking-[0.4em]">Curadoria de Prestígio</h2>
+               <h3 className="text-5xl md:text-7xl font-black text-black uppercase leading-none tracking-tighter">O Essencial.</h3>
             </div>
-            <div>
-              <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight uppercase">Destaques</h2>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Seleção premium do dia</p>
+            <div className="max-w-xs text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
+              Selecionamos apenas o topo. Sem distrações, apenas as melhores ofertas verificadas de elite.
             </div>
           </div>
 
-          <div className="grid lg:grid-cols-[1fr_400px] gap-8">
+          <div className="grid lg:grid-cols-[1fr_450px] gap-12 items-start">
             {loading ? (
-              <div className="h-[460px] bg-slate-50 rounded-lg animate-pulse border border-slate-100" />
+              <div className="aspect-video bg-slate-50 animate-pulse" />
             ) : spotlight ? (
               <SpotlightDealCard product={spotlight} />
             ) : null}
 
-            <div className="space-y-4">
-              <div className="grid gap-3">
+            <div className="divide-y divide-slate-100 border-t border-slate-100">
                 {loading ? (
-                  [0, 1, 2].map(i => <div key={i} className="h-28 bg-slate-50 rounded-lg animate-pulse border border-slate-100" />)
+                  [0, 1, 2].map(i => <div key={i} className="h-28 bg-slate-50 animate-pulse" />)
                 ) : quickPicks.map(p => (
                   <QuickDealCard key={p.id} product={p} />
                 ))}
-              </div>
 
-              {/* TELEGRAM CALLOUT */}
-              <a 
-                href="https://t.me/redebrasilofertas" 
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-gradient-to-br from-slate-900 to-slate-800 rounded-lg p-5 flex items-center gap-4 group hover:to-slate-700 transition-all shadow-xl shadow-slate-900/10 border border-slate-700/50"
-              >
-                <div className="w-10 h-10 shrink-0 bg-[#0088cc] text-white rounded flex items-center justify-center shadow-lg shadow-blue-500/20">
-                  <MessageCircle size={20} />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold text-white uppercase tracking-widest">Canal VIP Telegram</div>
-                  <div className="text-[10px] text-indigo-400 font-bold uppercase tracking-tighter mt-0.5">Alertas imediatos 24/7</div>
-                </div>
-                <div className="ml-auto w-8 h-8 rounded bg-white/10 flex items-center justify-center text-white transition-transform group-hover:translate-x-1">
-                   <ArrowRight size={14} />
-                </div>
-              </a>
+                {/* WHATSAPP CALLOUT - Prestige Style */}
+                <button 
+                  onClick={() => openWhatsappGroupDirect()}
+                  className="w-full p-8 bg-black text-white flex flex-col gap-4 group hover:bg-amber-900 transition-all"
+                >
+                  <div className="flex items-center gap-2 text-[8px] font-bold uppercase tracking-[0.4em] opacity-50">
+                    <MessageCircle size={10} /> Canal de Membros
+                  </div>
+                  <div className="text-2xl font-black uppercase tracking-tight leading-none">
+                    Junte-se ao Clube VIP
+                  </div>
+                  <div className="flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest mt-2">
+                    Receber Alertas <ArrowRight size={14} className="group-hover:translate-x-2 transition-transform" />
+                  </div>
+                </button>
             </div>
           </div>
         </section>
       )}
 
       {showFeed && (
-        <section className="space-y-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-slate-100 pb-10">
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100 shadow-sm">
-                  <ShoppingBag size={20} />
-                </div>
-                <h2 className="text-2xl md:text-4xl font-black text-slate-900 tracking-tight uppercase">
-                  {isSearchMode ? `BUSCA: ${searchQuery}` : 'VITRINE DE OFERTAS'}
-                </h2>
+        <section className="space-y-20">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-12">
+            <div className="flex items-center gap-6">
+              <div className="w-16 h-16 bg-black text-white flex items-center justify-center">
+                <ShoppingBag size={24} />
               </div>
-              <p className="text-slate-400 text-sm font-bold uppercase tracking-widest">A curadoria mais premiada de economia real</p>
+              <div>
+                <h2 className="text-4xl font-black text-black uppercase tracking-tighter leading-none">Vitrine</h2>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-2">Acesso total às ofertas de elite</p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-md border border-slate-100">
+            <div className="flex items-center gap-8 border-b border-black/5 pb-2">
               <button
                 onClick={() => setFeedMode('offers')}
-                className={`px-6 py-2 rounded text-[10px] font-bold uppercase tracking-widest transition-all ${feedMode === 'offers' ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-400 hover:text-slate-600'}`}
+                className={`text-[10px] font-bold uppercase tracking-[0.2em] transition-all relative ${feedMode === 'offers' ? 'text-black' : 'text-slate-300 hover:text-black'}`}
               >
                 Ofertas
+                {feedMode === 'offers' && <motion.div layoutId="active" className="absolute -bottom-2.5 left-0 right-0 h-0.5 bg-black" />}
               </button>
               <button
                 onClick={() => setFeedMode('coupons')}
-                className={`px-6 py-2 rounded text-[10px] font-bold uppercase tracking-widest transition-all ${feedMode === 'coupons' ? 'bg-white text-slate-900 shadow-sm border border-slate-200' : 'text-slate-400 hover:text-slate-600'}`}
+                className={`text-[10px] font-bold uppercase tracking-[0.2em] transition-all relative ${feedMode === 'coupons' ? 'text-black' : 'text-slate-300 hover:text-black'}`}
               >
                 Cupons
+                {feedMode === 'coupons' && <motion.div layoutId="active" className="absolute -bottom-2.5 left-0 right-0 h-0.5 bg-black" />}
               </button>
             </div>
           </div>
 
-          <div className="space-y-10">
+          <div className="grid gap-12">
             {feedMode === 'coupons' ? (
               <div className="grid gap-4">
                 {feedCoupons.map(coupon => <CouponCard key={coupon.id} coupon={coupon} />)}
               </div>
             ) : (
-              <div className="grid gap-6">
+              <div className="grid gap-8">
                 {loading ? (
-                  [0, 1, 2, 3].map(i => <div key={i} className="h-44 bg-slate-50 rounded-lg animate-pulse border border-slate-100" />)
+                  [0, 1, 2, 3].map(i => <div key={i} className="h-44 bg-slate-50 animate-pulse" />)
                 ) : (
                   feedProducts.map(p => <ProductListCard key={p.id} product={p} />)
                 )}
               </div>
             )}
             
-            <div ref={loadMoreRef} className="py-20 flex justify-center">
-              {loadingMore && <LoaderCircle className="animate-spin text-slate-400" size={32} />}
+            <div ref={loadMoreRef} className="py-24 flex justify-center">
+              {loadingMore && <LoaderCircle className="animate-spin text-black" size={32} />}
             </div>
           </div>
         </section>
